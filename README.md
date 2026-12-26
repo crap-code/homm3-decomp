@@ -170,6 +170,7 @@ A map can carry its texts in several languages.
 | `HOMM3_DATA=/path/to/Heroes3 nix run .#linux` | Linux: `build/linux/Game/heroes3`, and its tests |
 | `tools/mac/build.sh` | Mac: `build/mac/Game/Heroes III.app` |
 | `HOMM3_DATA=/path/to/Heroes3 nix run .#wasm` | Browser: `build/wasm/Game/heroes3.html` with the editors' pages, and their tests |
+| `tools/switch/build.sh` | [Nintendo Switch](docs/switch.md): `build/switch/Game/homm3.nro` |
 | `nix build .#windows` | Windows, 64-bit, built on Linux: `result/bin/Heroes III.exe` and its `licences` folder |
 | `nix run .#map-editor` | Linux: builds and starts the [map editor](docs/editors.md#the-map-editor) |
 | `nix run .#campaign-editor` | Linux: builds and starts the [campaign editor](docs/editors.md#the-campaign-editor) |
