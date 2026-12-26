@@ -3480,6 +3480,7 @@ i32 TSingleSelectionWindow::GetFileSpecNbr()
 void TSingleSelectionWindow::GetHeaders(
     std::vector<GameSelectionHeadersStruct>& headers)
 {
+    platform::RememberedFolders folders;
     language::MapsMayHaveChanged();
     headers.clear();
     const auto directory = get_file_directory();
