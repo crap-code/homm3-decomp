@@ -1,8 +1,9 @@
 # The game on every system: zlib, the resource manager, the platform layer
 # and the game with GCC or Clang and its C++ standard library, and the tests
 # in tests/posix. docs/porting.md describes the layering. HOMM3_PLATFORM is
-# Windows, Linux, Mac or Web. Windows takes a MinGW-w64 toolchain and Web
-# Emscripten's, whose wasm32 is a 32-bit little-endian target too.
+# Windows, Linux, Mac, Web or Switch. Windows takes a MinGW-w64 toolchain, the
+# Switch devkitPro's (cmake/switch.cmake) and Web Emscripten's, whose wasm32 is
+# a 32-bit little-endian target too.
 include(CTest)
 
 if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" OR NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -102,6 +103,10 @@ endfunction()
 add_subdirectory(src/Platform Platform)
 add_subdirectory(src/ResourceManager ResourceManager)
 add_subdirectory(src/Game Game)
+# The console has the game alone.
+if(HOMM3_PLATFORM STREQUAL "Switch")
+  return()
+endif()
 add_subdirectory(src/EditorResources EditorResources)
 include(src/CampaignEditor/Model.cmake)
 add_subdirectory(src/Dialogs Dialogs)

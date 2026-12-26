@@ -33,6 +33,7 @@ src/Platform/                that interface for the game (C++17): the window, cl
   Linux/                     that for Linux
   Mac/                       that for the Mac, and what the application says about itself
   Web/                       that for the browser: its turns, fibers, reads of the installed game
+  Switch/                    that for the Switch, which has the game alone (switch.md)
   Desktop/                   what Windows, Linux and the Mac have in common
 
 web/                         the browser build's pages, their JavaScript library, a server and the tests
@@ -40,7 +41,7 @@ tests/posix/                 tests of the game, and the gameplay replays
 tests/editor/                tests of the map editor ([the editors without MFC](editors.md))
 tools/mac/build.sh           the Mac application with its libraries
 tools/windows/build.sh       the Windows program, cross-compiled on a Mac
-cmake/game.cmake             the game's build (HOMM3_PLATFORM=Windows, Linux, Mac or Web)
+cmake/game.cmake             the game's build (HOMM3_PLATFORM=Windows, Linux, Mac, Web or Switch)
 ```
 
 ### One layer, and a folder for each system
