@@ -78,12 +78,10 @@ const Names& namesIn(const std::string& directory)
 
 // Whether the remembered names of directory answer for name without a question
 // to the host. A host can take two spellings of an accented letter for one
-// name, and may not list a folder that it opens files in. No folder lists the
-// drives of Windows, and "C:" alone is the current folder of that drive.
+// name, and may not list a folder that it opens files in.
 bool answersFor(const std::string& directory, const std::string& name)
 {
-    return g_remembered && !directory.empty() && directory.back() != ':'
-        && !namesIn(directory).empty()
+    return g_remembered && !directory.empty() && !namesIn(directory).empty()
         && std::none_of(name.begin(), name.end(), [](char value) { return value & 0x80; });
 }
 
@@ -360,10 +358,12 @@ const char platform::files::kGameFolder[] = "C:\\HEROES3";
 
 void platform::files::rememberFolders(bool remember)
 {
-    if (remember)
-        g_remembered.emplace();
-    else
+    static i32 depth = 0;
+    depth += remember ? 1 : -1;
+    if (!depth)
         g_remembered.reset();
+    else if (!g_remembered)
+        g_remembered.emplace();
 }
 
 std::string platform::files::currentFolder()
@@ -576,6 +576,23 @@ gzFile platform::openGzFile(const char* path, const char* mode)
     if (!file)
         reportUnwritten(written);
     return file;
+}
+
+gzFile platform::openGzFile(const char* path, FileStart* start)
+{
+    const FileHandle file = openForReading(path);
+    if (file == noFile)
+        return nullptr;
+    const i32 descriptor = files::descriptor(file);
+    getFileTime(file, &start->changed);
+    const ssize_t count = pread(descriptor, start->bytes, sizeof(start->bytes), 0);
+    start->count = count > 0 ? static_cast<u32>(count) : 0;
+    const i32 own = dup(descriptor);
+    closeFile(file);
+    gzFile opened = own < 0 ? nullptr : gzdopen(own, "rb");
+    if (!opened && own >= 0)
+        close(own);
+    return opened;
 }
 
 // Under a replay every file is as old as the replay's day, so that the
