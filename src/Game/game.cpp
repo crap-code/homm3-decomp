@@ -1631,9 +1631,9 @@ i32 game::get_new_boat_id()
 
     if (boatPool.size() < MAX_BUILT_BOATS) {
         boat newBoat;
-        // Retail bug: a growing list can move every boat in memory, but the
-        // turn replay keeps pointers to the boats. A later replay or save
-        // then uses freed memory.
+        // A growing list can move every boat in memory. The original's turn
+        // replay kept pointers to the boats, and a later replay or save used
+        // freed memory. Here it keeps their places in the list.
         boatPool.push_back(newBoat);
         return boatPool.size() - 1;
     }
