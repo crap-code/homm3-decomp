@@ -72,6 +72,7 @@ void SelectNextImport(const TMapOfText& map)
 void MapsMayHaveChanged()
 {
     using namespace maptext;
+    lookForTextsAgain();
     for (auto it = sources.begin(); it != sources.end();) {
         const auto& file = *it->second.file;
         if (file.stamp == stampOf(file.path) + stampOf(file.besidePath)) {

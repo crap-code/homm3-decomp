@@ -157,6 +157,15 @@ because the sizes in the campaign's header count from its start:
       catalog size:u32   CRC-32 of the catalog:u32   version:u32 = 2   "H3MTEXTS"
 ```
 
+The lists of maps would take long if every map were unpacked to its end to look
+for a section. A gzip file from the map editor, which drops sections, starts
+with `1f 8b 08 00 00 00 00 00 00 0b`. The game reads only the header of such a
+map for its name and description, if both are in ASCII and neither `NAME.lang`
+nor the language pack has texts for it. `insert` therefore starts a map with a
+section with `ff` in place of `0b`, and every other start means that the map is
+read whole. A map that an earlier `insert` wrote shows its own name in the lists
+until it is chosen; insert the texts once more to mend that.
+
 The original programs read a map to its last event and a campaign by
 its sizes. The original editors discard an embedded section when saving.
 The game writes version 43 saves with UTF-8 text.

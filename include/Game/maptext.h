@@ -53,6 +53,8 @@ namespace maptext {
 struct TMapFile;
 std::shared_ptr<const TMapFile> catalogFile(const TMapOfText& map);
 void forget(const utf8::Text& file);
+// The maps that had no translation may have one now.
+void lookForTextsAgain();
 }
 
 

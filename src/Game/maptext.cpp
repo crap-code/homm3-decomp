@@ -26,6 +26,8 @@
 #include <vector>
 
 #include "platform.h"
+#include "Platform/File.h"
+#include "Platform/Folder.h"
 #include "Platform/Utf8.h"
 #include "Platform/Report.h"
 
@@ -293,6 +295,24 @@ const TTranslation* TCatalog::find(TMark mark, EMapText kind, i32 scenario,
     return best;
 }
 
+// --- a map's files ---------------------------------------------------------
+
+utf8::Text pathOf(const TMapOfText& map)
+{
+    return map.folder + "\\" + map.file;
+}
+
+// NAME.lang
+utf8::Text besidePathOf(const TMapOfText& map)
+{
+    return map.folder + "\\" + map.file.substr(0, map.file.rfind('.')) + ".lang";
+}
+
+utf8::Text packPathOf(const TMapOfText& map)
+{
+    return PackFile("maps\\" + utf8::Text::lowerAscii(map.file) + ".lang");
+}
+
 // --- a map in the selected language ----------------------------------------
 
 struct TShownMap {
@@ -408,7 +428,7 @@ void TShownMap::read(const TMapOfText& of)
     file = catalogFile(map);
     add(map.file, file->section, false);
     add(file->besidePath, file->beside, false);
-    utf8::Text packed = PackFile("maps\\" + utf8::Text::lowerAscii(map.file) + ".lang");
+    utf8::Text packed = packPathOf(map);
     utf8::Text data;
     if (!packed.empty())
         readCatalog(packed, data);
@@ -432,10 +452,52 @@ void TShownMap::watch(const std::vector<TCatalog>& from, bool inEnglish)
     }
 }
 
+utf8::Text keyOf(const TMapOfText& map)
+{
+    return utf8::Text::lowerAscii(pathOf(map)) + "\n" + Code(Current());
+}
+
+// The maps that bring no translation, by the keys of g_shownMaps.
+std::set<utf8::Text> g_mapsWithoutTexts;
+
+// Whether a map has no translation, as far as that shows without unpacking all
+// of it, which takes the most time of a long list. The map editor drops the
+// section of a map, and its files start with these bytes; map_catalog.py starts
+// a map with a section in another way.
+bool bringsNoTexts(const TMapOfText& map)
+{
+    static const char start[] = { '\x1f', '\x8b', 8, 0, 0, 0, 0, 0, 0, 11 };
+    utf8::Text key = keyOf(map);
+    // A map that was read whole since then knows better.
+    TShownMaps::const_iterator shown = g_shownMaps.find(key);
+    if (shown != g_shownMaps.end() && shown->second)
+        return false;
+    if (g_mapsWithoutTexts.count(key))
+        return true;
+    if (!packPathOf(map).empty() || platform::fileExists(besidePathOf(map)))
+        return false;
+    FILE* file = platform::openFile(pathOf(map), "rb");
+    if (!file)
+        return false;
+    char bytes[sizeof(start)];
+    bool same = fread(bytes, 1, sizeof(bytes), file) == sizeof(bytes)
+        && memcmp(bytes, start, sizeof(start)) == 0;
+    fclose(file);
+    if (same)
+        g_mapsWithoutTexts.insert(key);
+    return same;
+}
+
+bool isAscii(utf8::View text)
+{
+    for (const char c : text.bytes())
+        if (c & 0x80)
+            return false;
+    return true;
+}
 TShownMap& shownMap(const TMapOfText& map)
 {
-    utf8::Text key = utf8::Text::lowerAscii(map.folder + "\\" + map.file) + "\n" + Code(Current());
-    TShownMap*& shown = g_shownMaps[key];
+    TShownMap*& shown = g_shownMaps[keyOf(map)];
     if (!shown) {
         shown = new TShownMap;
         shown->read(map);
@@ -475,6 +537,10 @@ utf8::View translatedAt(utf8::View original, EMapText kind, const TMapOfText& ma
     TMark mark = markOf(original);
     if (map.file.empty())
         return shownOfAnyMap(mark, original, kind);
+    // The lists ask for these of every map.
+    if ((kind == MAP_TEXT_NAME || kind == MAP_TEXT_DESCRIPTION) && !map.scenario
+            && isAscii(original) && bringsNoTexts(map))
+        return NULL;
     TShownMap& shown = shownMap(map);
     for (i32 choice = 0; choice < 2; ++choice) {
         const std::vector<TCatalog>& catalogs = choice == 0 ? shown.catalogs : shown.english;
@@ -555,6 +621,11 @@ utf8::View Translated(utf8::View original, EMapText kind)
 utf8::View Translated(utf8::View original, EMapText kind, const type_point& place)
 {
     return translatedAt(original, kind, RunningMap(), place.x, place.y, place.z);
+}
+
+void maptext::lookForTextsAgain()
+{
+    g_mapsWithoutTexts.clear();
 }
 
 void maptext::forget(const utf8::Text& file)
