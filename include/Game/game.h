@@ -932,7 +932,8 @@ public:
     void replace_recruit(i32 playerPos, i32 recruitSlot);
     bool GrowCoverOfDarkness();
     void initialize_new_game(i32 difficulty, i32 campaignMap,
-                             NewSMapHeader* psMapHeaderDefault);
+                             NewSMapHeader* psMapHeaderDefault,
+                             const TMapInput* input = NULL);
     void ResetGame(i32 difficulty, i32 campaignMap, NewSMapHeader* defaultMapHeader);
 
 private:

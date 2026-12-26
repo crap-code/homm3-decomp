@@ -8,6 +8,7 @@
 #include "game.h"
 #include "global.h"
 #include "mainmenu.h"
+#include "map_input.h"
 #include "misc.h"
 #include "savegame.h"
 #include "scenarioinfo.h"
@@ -50,9 +51,10 @@ TTownType pick_alignment(i32 legal_alignments, bool getFirstAvail)
 // sentinel for a slot the computer takes.
 const i32 g_setupPlayerPosComputer = 10;
 
-// Use the supplied header or the file selected in the setup dialog.
+// Use a supplied header first, then an open map, then the file
+// selected in the setup dialog.
 void game::initialize_new_game(i32 difficulty, i32 campaignMap,
-                               NewSMapHeader* psMapHeaderDefault)
+                               NewSMapHeader* psMapHeaderDefault, const TMapInput* input)
 {
     sSetup.bThisFileInitialized = 0;
     sSetup.curSelectedPlayer = -1;
@@ -61,6 +63,8 @@ void game::initialize_new_game(i32 difficulty, i32 campaignMap,
 
     if (psMapHeaderDefault) {
         this->sMapHeader = *psMapHeaderDefault;
+    } else if (input) {
+        this->sMapHeader.Read(*input, campaignMap);
     } else {
         this->sMapHeader.Get(sSetup.m_path, sSetup.cFilename, campaignMap);
     }

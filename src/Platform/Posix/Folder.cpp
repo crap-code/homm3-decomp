@@ -34,6 +34,7 @@ bool take(Search& search, platform::FoundFile* found)
     auto& entry = search.entries[search.next++];
     found->name = std::move(entry.name);
     found->time_write = static_cast<i32>(entry.modified);
+    found->size = static_cast<u32>(entry.size);
     return true;
 }
 

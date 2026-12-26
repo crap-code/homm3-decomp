@@ -4,7 +4,7 @@
 
 #include <memory>
 #include <string>
-
+#include <string_view>
 #include "fixed_ints.h"
 #include "Platform/Utf8.h"
 
@@ -55,6 +55,8 @@ std::shared_ptr<const TMapFile> catalogFile(const TMapOfText& map);
 void forget(const utf8::Text& file);
 // The maps that had no translation may have one now.
 void lookForTextsAgain();
+// Such a text is the same in every code page.
+bool isAscii(std::string_view text);
 }
 
 
@@ -85,6 +87,11 @@ void SelectNextImport(const TMapOfText& from);
 
 // The files of the maps folder may have changed: read them again when asked.
 void MapsMayHaveChanged();
+
+// Whether a file that starts with these bytes may have translations in it, for a
+// list that has opened the map already. It counts until MapsMayHaveChanged.
+bool MayBringTexts(const char* start, u32 count);
+void NoteMapStart(const TMapOfText& map, bool mayBringTexts);
 
 // Reports a text on the screen that a translation of the map was made for.
 void WatchMapText(utf8::View text);

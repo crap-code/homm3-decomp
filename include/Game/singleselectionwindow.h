@@ -20,6 +20,7 @@
 #include "struct.h"
 #include "town_type.h"
 #include "videogamestate.h"
+#include "Platform/Folder.h"
 
 // The briefing saves the current game headers while showing a campaign.
 extern game* saveHeader;
@@ -755,8 +756,10 @@ public:
     void GetHeaders(std::vector<GameSelectionHeadersStruct>& headers);
     void setMapHeaders(
         std::vector<GameSelectionHeadersStruct>* list);
+    // found is the file's entry in its folder, if the caller has it.
     i32 GetHeader(utf8::View dir, utf8::View cFilename,
-                  GameSelectionHeadersStruct* pHeader);
+                  GameSelectionHeadersStruct* pHeader,
+                  const platform::FoundFile* found = NULL);
     void SetupScenarioOptions(bool randomMaps);
     void SetupAdvancedOptions();
     void setup_random_map();

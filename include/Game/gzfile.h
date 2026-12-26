@@ -14,6 +14,8 @@ public:
     class TOpenFailure : public std::exception {
     };
     TGzFile(utf8::View path, const char* mode);
+    // Takes over a gzFile.
+    explicit TGzFile(void* opened);
     ~TGzFile();
     virtual u32 read(void* data, u32 size);
     virtual u32 write(const void* data, u32 size);

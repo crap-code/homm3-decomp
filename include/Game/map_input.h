@@ -9,15 +9,33 @@
 
 textimport::Map mapImporter(const TMapOfText& map);
 
+// A map of a list, of which only the header is read.
+struct TListedMap {
+    TMapOfText map;
+    bool imported = false;  // its header has a text that is not in ASCII
+};
+
 struct TMapInput {
     TAbstractFile* file;
     textimport::Map text;
+    // In place of text, for a list of many maps: an importer reads the whole
+    // file, so it is made at the first text that is not in ASCII.
+    TListedMap* listed = nullptr;
+
+    utf8::Text decode(std::string bytes) const
+    {
+        if (listed && !language::maptext::isAscii(bytes)) {
+            listed->imported = true;
+            return mapImporter(listed->map).decode(std::move(bytes));
+        }
+        return text.decode(std::move(bytes));
+    }
 
     utf8::Text readString() const
     {
         std::string bytes;
         read_bytes32(file, bytes);
-        return text.decode(std::move(bytes));
+        return decode(std::move(bytes));
     }
 
     // The scenario header and objects report a short transfer. The
@@ -27,7 +45,7 @@ struct TMapInput {
         std::string bytes;
         const i32 size = read_bytes32(file, bytes);
         if (size >= 0)
-            value = text.decode(std::move(bytes));
+            value = decode(std::move(bytes));
         return size;
     }
 };

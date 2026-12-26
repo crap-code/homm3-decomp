@@ -460,13 +460,13 @@ utf8::Text keyOf(const TMapOfText& map)
 // The maps that bring no translation, by the keys of g_shownMaps.
 std::set<utf8::Text> g_mapsWithoutTexts;
 
+// NoteMapStart, by the keys of g_shownMaps.
+std::map<utf8::Text, bool> g_mapStarts;
+
 // Whether a map has no translation, as far as that shows without unpacking all
-// of it, which takes the most time of a long list. The map editor drops the
-// section of a map, and its files start with these bytes; map_catalog.py starts
-// a map with a section in another way.
+// of it, which takes the most time of a long list.
 bool bringsNoTexts(const TMapOfText& map)
 {
-    static const char start[] = { '\x1f', '\x8b', 8, 0, 0, 0, 0, 0, 0, 11 };
     utf8::Text key = keyOf(map);
     // A map that was read whole since then knows better.
     TShownMaps::const_iterator shown = g_shownMaps.find(key);
@@ -476,21 +476,27 @@ bool bringsNoTexts(const TMapOfText& map)
         return true;
     if (!packPathOf(map).empty() || platform::fileExists(besidePathOf(map)))
         return false;
-    FILE* file = platform::openFile(pathOf(map), "rb");
-    if (!file)
-        return false;
-    char bytes[sizeof(start)];
-    bool same = fread(bytes, 1, sizeof(bytes), file) == sizeof(bytes)
-        && memcmp(bytes, start, sizeof(start)) == 0;
-    fclose(file);
-    if (same)
+    std::map<utf8::Text, bool>::const_iterator noted = g_mapStarts.find(key);
+    bool mayBring;
+    if (noted != g_mapStarts.end()) {
+        mayBring = noted->second;
+    } else {
+        FILE* file = platform::openFile(pathOf(map), "rb");
+        if (!file)
+            return false;
+        char bytes[10];
+        u32 count = fread(bytes, 1, sizeof(bytes), file);
+        fclose(file);
+        mayBring = MayBringTexts(bytes, count);
+    }
+    if (!mayBring)
         g_mapsWithoutTexts.insert(key);
-    return same;
+    return !mayBring;
 }
 
-bool isAscii(utf8::View text)
+bool isAscii(std::string_view text)
 {
-    for (const char c : text.bytes())
+    for (const char c : text)
         if (c & 0x80)
             return false;
     return true;
@@ -539,7 +545,7 @@ utf8::View translatedAt(utf8::View original, EMapText kind, const TMapOfText& ma
         return shownOfAnyMap(mark, original, kind);
     // The lists ask for these of every map.
     if ((kind == MAP_TEXT_NAME || kind == MAP_TEXT_DESCRIPTION) && !map.scenario
-            && isAscii(original) && bringsNoTexts(map))
+            && isAscii(original.bytes()) && bringsNoTexts(map))
         return NULL;
     TShownMap& shown = shownMap(map);
     for (i32 choice = 0; choice < 2; ++choice) {
@@ -623,9 +629,24 @@ utf8::View Translated(utf8::View original, EMapText kind, const type_point& plac
     return translatedAt(original, kind, RunningMap(), place.x, place.y, place.z);
 }
 
+// The map editor drops the section of a map, and its files start with these
+// bytes; map_catalog.py starts a map with a section in another way.
+bool MayBringTexts(const char* start, u32 count)
+{
+    static const char editor[] = { '\x1f', '\x8b', 8, 0, 0, 0, 0, 0, 0, 11 };
+    return count < sizeof(editor) || memcmp(start, editor, sizeof(editor)) != 0;
+}
+
+void NoteMapStart(const TMapOfText& map, bool mayBringTexts)
+{
+    if (!map.file.empty())
+        g_mapStarts[keyOf(map)] = mayBringTexts;
+}
+
 void maptext::lookForTextsAgain()
 {
     g_mapsWithoutTexts.clear();
+    g_mapStarts.clear();
 }
 
 void maptext::forget(const utf8::Text& file)
