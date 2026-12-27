@@ -193,7 +193,7 @@ bool spellHost(const Parsed& parsed, std::string& result)
         root = names[0] + "/";
         names.erase(names.begin());
     }
-    const bool found = spellIn(root, names, result);
+    const bool found = spellIn(root, names, result) && exists(root);
     if (parsed.trailing && result.back() != '/')
         result += '/';
     return found;

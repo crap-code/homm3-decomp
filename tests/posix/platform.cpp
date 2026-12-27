@@ -21,6 +21,7 @@
 #include "../../src/Platform/Host.h"
 #include "../../src/Platform/InputReplay.h"
 #include "../../src/Platform/Session.h"
+#include "text_compare.h"
 #include "Platform/File.h"
 #include "Platform/Utf8.h"
 #include "Platform/Folder.h"
@@ -193,6 +194,23 @@ void checkPaths()
               "a saved game is read back");
     }
     check(!platform::openGzFile(utf8::View::parse((root + "\\DATA\\none.gm1").c_str()), "rb"), "no such saved game");
+
+    // With its drive, where the host has them: "/C:/tmp/homm3-paths-1".
+    std::string hostRoot = std::filesystem::absolute(root).generic_string();
+    if (hostRoot[0] != '/')
+        hostRoot.insert(0, "/");
+    const std::string lod = resolved(hostRoot + "\\DATA\\h3bitmap.lod", &found);
+    check(found, "a file by its whole path");
+    std::filebuf stream;
+    check(stream.open(lod, std::ios::in | std::ios::binary) != nullptr,
+          "the system opens the resolved path " + lod);
+    stream.close();
+    platform::FoundFile listed;
+    const intptr_t search = platform::findFirst(utf8::View::parse((hostRoot + "\\DATA\\*.lod").c_str()), &listed);
+    check(search != -1 && compareIgnoringCase(listed.name.c_str(), "H3bitmap.lod") == 0,
+          "a folder by its whole path");
+    if (search != -1)
+        platform::closeFind(search);
 
     std::filesystem::remove_all(root);
 }
