@@ -201,7 +201,7 @@ bool spellHost(const Parsed& parsed, std::string& result)
         root = names[0] + "/";
         names.erase(names.begin());
     }
-    const bool found = spellIn(root, names, result);
+    const bool found = spellIn(root, names, result) && exists(root);
     if (parsed.trailing && result.back() != '/')
         result += '/';
     return found;
@@ -434,9 +434,7 @@ bool platform::resolvePath(const char* path, char* buffer, size_t size)
 {
     Parsed parsed = parse(path);
     const std::optional<std::string> found = spellForReading(parsed);
-    std::string result = found ? *found : spellForWriting(parsed, false);
-    if (hasDrive(result))
-        result.insert(0, "/");
+    const std::string result = found ? *found : spellForWriting(parsed, false);
     if (result.size() >= size)
         return false;
     result.copy(buffer, result.size());
