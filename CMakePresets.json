@@ -49,6 +49,7 @@
       "binaryDir": "${sourceDir}/build/switch",
       "cacheVariables": {
         "HOMM3_PLATFORM": "Switch",
+        "HOMM3_FIX_BUGS": "ON",
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/switch.cmake"
       }

@@ -2,12 +2,20 @@
 #include "../FileName.h"
 #include "../Host.h"
 #include "../System.h"
+#include "../Controls.h"
+#include "../Touch.h"
+#include "Overlay.h"
+#include "Platform/ScreenKeyboard.h"
+#include "Profile.h"
 
 #include <SDL3/SDL.h>
 #include <switch.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
+#include <string>
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
@@ -21,6 +29,82 @@ void showError(const char* title, const char* text)
     ErrorApplicationConfig config;
     errorApplicationCreate(&config, title, text);
     errorApplicationShow(&config);
+}
+
+// The next character of UTF-8 text, which the system wrote and is whole.
+char32_t nextCharacter(const char*& text)
+{
+    const u8 first = static_cast<u8>(*text++);
+    i32 more = first >= 0xf0 ? 3 : first >= 0xe0 ? 2 : first >= 0xc0 ? 1 : 0;
+    char32_t character = more == 0 ? first : first & (0x3fu >> more);
+    while (more-- > 0 && *text)
+        character = (character << 6) | (static_cast<u8>(*text++) & 0x3f);
+    return character;
+}
+
+void appendUtf8(std::string& text, char32_t character)
+{
+    if (character < 0x80) {
+        text += static_cast<char>(character);
+        return;
+    }
+    i32 more = character < 0x800 ? 1 : character < 0x10000 ? 2 : 3;
+    const i32 kFirst[] = { 0, 0xc0, 0xe0, 0xf0 };
+    text += static_cast<char>(kFirst[more] | (character >> (6 * more)));
+    while (more-- > 0)
+        text += static_cast<char>(0x80 | ((character >> (6 * more)) & 0x3f));
+}
+
+// The system's keyboard (Platform/ScreenKeyboard.h).
+bool editText(std::u32string& text, i32 longest)
+{
+    SwkbdConfig keyboard;
+    if (R_FAILED(swkbdCreate(&keyboard, 0)))
+        return false;
+    std::string old;
+    for (const char32_t character : text)
+        appendUtf8(old, character);
+    // It writes 500 characters at most.
+    longest = std::clamp(longest, 1, 500);
+    swkbdConfigMakePresetDefault(&keyboard);
+    swkbdConfigSetStringLenMax(&keyboard, static_cast<u32>(longest));
+    swkbdConfigSetReturnButtonFlag(&keyboard, 0);
+    swkbdConfigSetInitialText(&keyboard, old.c_str());
+    swkbdConfigSetInitialCursorPos(&keyboard, 1);  // behind the text
+    std::string edited(static_cast<std::size_t>(longest) * 4 + 1, '\0');
+    const bool done = R_SUCCEEDED(swkbdShow(&keyboard, edited.data(), edited.size()));
+    swkbdClose(&keyboard);
+    platform::controls::comeBackFromKeyboard();
+    platform::touch::comeBackFromKeyboard();
+    if (!done)
+        return false;
+    text.clear();
+    for (const char* at = edited.c_str(); *at;)
+        text += nextCharacter(at);
+    return true;
+}
+
+void countPicture()
+{
+    platform::console::countPicture();
+    platform::console::tellOverlay();
+}
+
+// The folder of the player's profile in the one of the saved games, or none
+// when the player chose none.
+std::optional<std::string> profileFolder(const std::string& saves)
+{
+    const std::optional<platform::console::Profile> profile = platform::console::chooseProfile();
+    if (!profile)
+        return std::nullopt;
+    const std::string folder = saves + "/" + profile->id;
+    mkdir(folder.c_str(), 0777);
+    // The folder's name tells a person nothing.
+    if (std::FILE* file = std::fopen((folder + "/profile.txt").c_str(), "w")) {
+        std::fprintf(file, "%s\n", profile->nickname.c_str());
+        std::fclose(file);
+    }
+    return folder;
 }
 
 // Sees every event before it is queued.
@@ -40,15 +124,16 @@ namespace platform::system {
 // SDL makes the window as large as the display: 1280 x 720 in the hand and
 // 1920 x 1080 in the dock. Its driver has no window without OpenGL.
 const WindowKind kWindow = { SDL_WINDOW_FULLSCREEN | SDL_WINDOW_OPENGL, SDL_SCALEMODE_PIXELART,
-                             FullScreen::ByPlayer, ScreenShape::Window };
+                             FullScreen::ByPlayer, ScreenShape::Window,
+                             Showing::WaitsForDisplay };
 
 void sleepUntil(std::chrono::steady_clock::time_point moment)
 {
     std::this_thread::sleep_until(moment);
 }
 
-// The system runs beside the program.
-void giveTurn() {}
+// The system runs beside the program and needs no turn.
+void giveTurn() { console::tellOverlay(); }
 
 // main, below, has named both folders.
 std::string playerFolder() { return host::environment("HOMM3_USER_DATA"); }
@@ -65,6 +150,8 @@ void setSdlHints()
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
     SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
     SDL_SetEventFilter(filterEvent, nullptr);
+    platform::editText = ::editText;
+    pictureShown = countPicture;
 }
 
 audio::SoundPointer movieSound(movie::Movie& movie) { return movie.sound(); }
@@ -83,9 +170,14 @@ extern "C" {
 int __real_main(int argc, char** argv);
 int __wrap_main(int argc, char** argv)
 {
+    // Beside the game, for what goes wrong before and after its window.
+    mkdir("/switch", 0777);
+    mkdir("/switch/homm3", 0777);
+    if (std::freopen("/switch/homm3/log.txt", "w", stderr))
+        std::setvbuf(stderr, nullptr, _IOLBF, 4096);
+    platform::console::openOverlay();
     mkdir("/switch/homm3-saves", 0777);
     setenv("HOMM3_DATA", "/switch/homm3", 1);
-    setenv("HOMM3_USER_DATA", "/switch/homm3-saves", 1);
     // The card is slow to write to, so sessions are not recorded.
     setenv("HOMM3_INPUT_RECORD", "off", 1);
     struct stat status;
@@ -94,6 +186,14 @@ int __wrap_main(int argc, char** argv)
                   "Copy its folders Data, Maps and Mp3 to sdmc:/switch/homm3/.");
         return 1;
     }
+    const std::optional<std::string> player = profileFolder("/switch/homm3-saves");
+    if (!player) {
+        showError("No user was chosen.",
+                  "Heroes III keeps the saved games of each user apart.\n"
+                  "Start it again and choose one.");
+        return 1;
+    }
+    setenv("HOMM3_USER_DATA", player->c_str(), 1);
     return __real_main(argc, argv);
 }
 

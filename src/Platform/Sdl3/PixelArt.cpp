@@ -1,0 +1,253 @@
+#include "PixelArt.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengles2.h>
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+
+namespace platform::window {
+
+namespace {
+
+bool flush(::SDL_Renderer* renderer) { return ::SDL_FlushRenderer(renderer); }
+
+bool outputSize(::SDL_Renderer* renderer, i32& width, i32& height)
+{
+    return ::SDL_GetRenderOutputSize(renderer, &width, &height);
+}
+
+bool drawsWith(::SDL_Renderer* renderer, const char* name)
+{
+    const char* const found = ::SDL_GetRendererName(renderer);
+    return found && std::strcmp(found, name) == 0;
+}
+
+// The functions of OpenGL ES that are used here, by SDL_GL_GetProcAddress, so
+// that a program without it still links.
+#define HOMM3_GL_FUNCTIONS(X) \
+    X(PFNGLACTIVETEXTUREPROC, glActiveTexture) \
+    X(PFNGLATTACHSHADERPROC, glAttachShader) \
+    X(PFNGLBINDATTRIBLOCATIONPROC, glBindAttribLocation) \
+    X(PFNGLBINDBUFFERPROC, glBindBuffer) \
+    X(PFNGLBINDTEXTUREPROC, glBindTexture) \
+    X(PFNGLBUFFERDATAPROC, glBufferData) \
+    X(PFNGLCOMPILESHADERPROC, glCompileShader) \
+    X(PFNGLCREATEPROGRAMPROC, glCreateProgram) \
+    X(PFNGLCREATESHADERPROC, glCreateShader) \
+    X(PFNGLDELETEBUFFERSPROC, glDeleteBuffers) \
+    X(PFNGLDELETEPROGRAMPROC, glDeleteProgram) \
+    X(PFNGLDELETESHADERPROC, glDeleteShader) \
+    X(PFNGLDELETETEXTURESPROC, glDeleteTextures) \
+    X(PFNGLDISABLEPROC, glDisable) \
+    X(PFNGLDISABLEVERTEXATTRIBARRAYPROC, glDisableVertexAttribArray) \
+    X(PFNGLDRAWARRAYSPROC, glDrawArrays) \
+    X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
+    X(PFNGLGENBUFFERSPROC, glGenBuffers) \
+    X(PFNGLGENTEXTURESPROC, glGenTextures) \
+    X(PFNGLGETERRORPROC, glGetError) \
+    X(PFNGLGETPROGRAMIVPROC, glGetProgramiv) \
+    X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) \
+    X(PFNGLLINKPROGRAMPROC, glLinkProgram) \
+    X(PFNGLPIXELSTOREIPROC, glPixelStorei) \
+    X(PFNGLSHADERSOURCEPROC, glShaderSource) \
+    X(PFNGLTEXIMAGE2DPROC, glTexImage2D) \
+    X(PFNGLTEXPARAMETERIPROC, glTexParameteri) \
+    X(PFNGLTEXSUBIMAGE2DPROC, glTexSubImage2D) \
+    X(PFNGLUNIFORM2FPROC, glUniform2f) \
+    X(PFNGLUSEPROGRAMPROC, glUseProgram) \
+    X(PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer) \
+    X(PFNGLVIEWPORTPROC, glViewport)
+
+struct Gl {
+#define HOMM3_GL_MEMBER(type, name) type name = nullptr;
+    HOMM3_GL_FUNCTIONS(HOMM3_GL_MEMBER)
+#undef HOMM3_GL_MEMBER
+
+    bool find()
+    {
+        bool found = true;
+#define HOMM3_GL_FIND(type, name) \
+        name = reinterpret_cast<type>(::SDL_GL_GetProcAddress(#name)); \
+        found = found && name;
+        HOMM3_GL_FUNCTIONS(HOMM3_GL_FIND)
+#undef HOMM3_GL_FIND
+        return found;
+    }
+};
+
+const char* const kVertex = R"(
+attribute vec2 corner;
+uniform vec2 shown;
+varying highp vec2 place;
+void main()
+{
+    place = vec2(corner.x, 1.0 - corner.y) * shown;
+    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+)";
+
+// A pixel keeps its color but for its last half, which blends into the next
+// one, as when every pixel is doubled and the result scaled:
+//
+//     pixel      |       a       |       b       |
+//     doubled    |   a   |   a   |   b   |   b   |
+//     blends         a   a   a>>>b   b   b   b>>>
+//
+// The texture's own blending does the mixing: it goes from a's middle to b's.
+const char* const kFragment = R"(
+precision highp float;
+uniform sampler2D picture;
+uniform vec2 size;
+varying highp vec2 place;
+void main()
+{
+    vec2 from = place - 0.25;
+    vec2 pixel = floor(from);
+    vec2 blend = clamp((from - pixel) * 2.0 - 1.0, 0.0, 1.0);
+    gl_FragColor = vec4(texture2D(picture, (pixel + 0.5 + blend) / size).rgb, 1.0);
+}
+)";
+
+const GLuint kCorner = 0;
+// SDL's renderer uses the first four and leaves some enabled.
+const GLuint kAttributes = 4;
+
+}
+
+struct PixelArt {
+    Gl gl;
+    ::SDL_Renderer* renderer = nullptr;
+    i32 width = 0;
+    i32 height = 0;
+    GLuint program = 0;
+    GLuint texture = 0;
+    GLuint corners = 0;
+    GLint shown = -1;
+
+    ~PixelArt()
+    {
+        if (texture)
+            gl.glDeleteTextures(1, &texture);
+        if (corners)
+            gl.glDeleteBuffers(1, &corners);
+        if (program)
+            gl.glDeleteProgram(program);
+    }
+
+    bool link()
+    {
+        program = gl.glCreateProgram();
+        const auto add = [this](GLenum kind, const char* source) {
+            const GLuint shader = gl.glCreateShader(kind);
+            gl.glShaderSource(shader, 1, &source, nullptr);
+            gl.glCompileShader(shader);
+            gl.glAttachShader(program, shader);
+            // It lives as long as the program.
+            gl.glDeleteShader(shader);
+        };
+        add(GL_VERTEX_SHADER, kVertex);
+        add(GL_FRAGMENT_SHADER, kFragment);
+        gl.glBindAttribLocation(program, kCorner, "corner");
+        gl.glLinkProgram(program);
+        // Fails too when a shader did not compile.
+        GLint linked = GL_FALSE;
+        gl.glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        return linked == GL_TRUE;
+    }
+
+    bool make()
+    {
+        while (gl.glGetError() != GL_NO_ERROR) {}
+        if (!link())
+            return false;
+        shown = gl.glGetUniformLocation(program, "shown");
+        gl.glUseProgram(program);
+        gl.glUniform2f(gl.glGetUniformLocation(program, "size"), static_cast<float>(width),
+                       static_cast<float>(height));
+
+        const float square[] = { 0, 0, 1, 0, 0, 1, 1, 1 };
+        gl.glGenBuffers(1, &corners);
+        gl.glBindBuffer(GL_ARRAY_BUFFER, corners);
+        gl.glBufferData(GL_ARRAY_BUFFER, sizeof(square), square, GL_STATIC_DRAW);
+        gl.glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+        gl.glGenTextures(1, &texture);
+        gl.glActiveTexture(GL_TEXTURE0);
+        gl.glBindTexture(GL_TEXTURE_2D, texture);
+        gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
+                        GL_UNSIGNED_SHORT_5_6_5, nullptr);
+        return gl.glGetError() == GL_NO_ERROR;
+    }
+};
+
+PixelArt* makePixelArt(::SDL_Renderer* renderer, i32 width, i32 height)
+{
+    if (!drawsWith(renderer, "opengles2") || !flush(renderer))
+        return nullptr;
+    auto art = std::make_unique<PixelArt>();
+    if (!art->gl.find())
+        return nullptr;
+    art->renderer = renderer;
+    art->width = width;
+    art->height = height;
+    return art->make() ? art.release() : nullptr;
+}
+
+void destroyPixelArt(PixelArt* art)
+{
+    delete art;
+}
+
+bool updatePixelArt(PixelArt& art, const void* pixels)
+{
+    if (!flush(art.renderer))
+        return false;
+    const Gl& gl = art.gl;
+    gl.glActiveTexture(GL_TEXTURE0);
+    gl.glBindTexture(GL_TEXTURE_2D, art.texture);
+    gl.glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+    gl.glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, art.width, art.height, GL_RGB,
+                       GL_UNSIGNED_SHORT_5_6_5, pixels);
+    return true;
+}
+
+bool drawPixelArt(PixelArt& art)
+{
+    i32 windowWidth;
+    i32 windowHeight;
+    // What SDL was told to draw comes first.
+    if (!flush(art.renderer) || !outputSize(art.renderer, windowWidth, windowHeight))
+        return false;
+    const float scale = std::min(static_cast<float>(windowWidth) / static_cast<float>(art.width),
+                                 static_cast<float>(windowHeight) / static_cast<float>(art.height));
+    // 1064 pixels times 1.2 are 1276.8. The part of one is left out, as another
+    // scale would make some pixels wider than others.
+    const float kRounding = 0.01f;
+    const i32 width = static_cast<i32>(static_cast<float>(art.width) * scale + kRounding);
+    const i32 height = static_cast<i32>(static_cast<float>(art.height) * scale + kRounding);
+
+    const Gl& gl = art.gl;
+    gl.glViewport((windowWidth - width) / 2, (windowHeight - height) / 2, width, height);
+    gl.glDisable(GL_BLEND);
+    gl.glUseProgram(art.program);
+    gl.glUniform2f(art.shown, static_cast<float>(width) / scale,
+                   static_cast<float>(height) / scale);
+    gl.glActiveTexture(GL_TEXTURE0);
+    gl.glBindTexture(GL_TEXTURE_2D, art.texture);
+    for (GLuint attribute = 0; attribute < kAttributes; ++attribute)
+        gl.glDisableVertexAttribArray(attribute);
+    gl.glBindBuffer(GL_ARRAY_BUFFER, art.corners);
+    gl.glEnableVertexAttribArray(kCorner);
+    gl.glVertexAttribPointer(kCorner, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    gl.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    gl.glBindBuffer(GL_ARRAY_BUFFER, 0);
+    return true;
+}
+
+}

@@ -8,10 +8,13 @@ target_include_directories(Ffmpeg SYSTEM INTERFACE ${FFMPEG_STATIC_INCLUDE_DIRS}
 target_link_libraries(Ffmpeg INTERFACE ${FFMPEG_STATIC_LDFLAGS})
 set(HOMM3_PLATFORM_LIBRARIES SDL3::SDL3 Ffmpeg)
 set(HOMM3_PLATFORM_SOURCES
+  Switch/Overlay.cpp
+  Switch/Profile.cpp
   Switch/System.cpp
+  Sdl3/PixelArt.cpp
   Desktop/Flow.cpp
   Desktop/Writer.cpp)
-set(HOMM3_PLATFORM_CXX "")
+set(HOMM3_PLATFORM_CXX -DHOMM3_PIXEL_ART)
 set(HOMM3_PLATFORM_GAME_CXX "")
 # System.cpp has these.
 set(HOMM3_PLATFORM_GAME_LINK
@@ -36,8 +39,31 @@ foreach(name
   target_compile_definitions(zlib PUBLIC ${name}=homm3_z_${name})
 endforeach()
 
+# homm3.nro, which the homebrew menu starts, and what the menu shows for it.
+# Empty means the default.
+set(HOMM3_TITLE "" CACHE STRING "Switch: the title in the homebrew menu (default: the game's name)")
+set(HOMM3_ICON "" CACHE FILEPATH "Switch: the icon, a 256x256 baseline JPEG (default: libnx's)")
+
 function(homm3_platform_program target name)
-  nx_generate_nacp(OUTPUT homm3.nacp NAME "${name}" AUTHOR "homm3-decomp" VERSION "0.1.0")
+  set(title "${name}")
+  if(NOT HOMM3_TITLE STREQUAL "")
+    set(title "${HOMM3_TITLE}")
+  endif()
+  set(icon "${NX_DEFAULT_ICON}")
+  if(NOT HOMM3_ICON STREQUAL "")
+    set(icon "${HOMM3_ICON}")
+    if(NOT EXISTS "${icon}")
+      message(FATAL_ERROR "HOMM3_ICON: no such file: ${icon}")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${icon}")
+    # The start of a JPEG, and the frame header of a baseline one with
+    # 8 bits, 256 rows, 256 columns and three components.
+    file(READ "${icon}" bytes HEX)
+    if(NOT bytes MATCHES "^ffd8ff.*ffc00011080100010003")
+      message(FATAL_ERROR "HOMM3_ICON: not a 256x256 baseline colour JPEG: ${icon}")
+    endif()
+  endif()
+  nx_generate_nacp(OUTPUT homm3.nacp NAME "${title}" AUTHOR "homm3-decomp" VERSION "0.1.0")
   nx_create_nro(${target} OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/homm3.nro"
-    NACP homm3.nacp ICON "${NX_DEFAULT_ICON}")
+    NACP homm3.nacp ICON "${icon}")
 endfunction()

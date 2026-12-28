@@ -71,6 +71,14 @@ target_link_libraries(homm3_touch_tests PRIVATE Platform)
 homm3_port_cpp(homm3_touch_tests)
 add_test(NAME touch COMMAND homm3_touch_tests)
 
+# Whose saved games the Switch uses, with users of the test's own.
+add_executable(homm3_profile_tests profile.cpp
+  "${PROJECT_SOURCE_DIR}/src/Platform/Switch/Profile.cpp")
+target_include_directories(homm3_profile_tests PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/switch" "${PROJECT_SOURCE_DIR}/include")
+homm3_port_cpp(homm3_profile_tests)
+add_test(NAME profile COMMAND homm3_profile_tests)
+
 # The text layer: double-byte characters, line breaking and messages.
 add_executable(homm3_text_tests text.cpp)
 homm3_game_cpp(homm3_text_tests)
