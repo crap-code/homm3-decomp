@@ -1324,15 +1324,28 @@ bool fieldTakesKey(platform::FieldKey key)
     return item == field || rows.has(item);
 }
 
+bool isChosenOption(heroWindow& window, const widget* item)
+{
+    if (dynamic_cast<const TRecruitWindow*>(&window))
+        return false;
+    for (const Choice& choice : { freeChoice(window), costlyChoice(window) }) {
+        if (choice.items.size() > 1 && choice.chosen >= 0 && choice.items[choice.chosen] == item)
+            return true;
+    }
+    return false;
+}
+
 // What lights or gets a frame from the game needs no second one: the line of a
-// menu, a campaign and a building with its outline. These follow the focus. The
-// frame of what is chosen does not, so that thing gets one too.
+// menu, a campaign and a building with its outline. Neither does what left and
+// right have chosen for the whole window. A creature to recruit has a frame of the
+// game's that does not tell where the focus is, so that one gets the light too.
 bool isMarked(heroWindow& window, const widget* item)
 {
     // The adventure options are the one menu that does not.
     return (isMenu(window) && !dynamic_cast<const TAdventureOptionsWindow*>(&window)
             && dynamic_cast<const button*>(item))
-        || isCampaign(window, item) || (isBuilding(window, item) && gConfig.TownOutlines);
+        || isCampaign(window, item) || (isBuilding(window, item) && gConfig.TownOutlines)
+        || isChosenOption(window, item);
 }
 
 platform::FocusFrame frameNow()
