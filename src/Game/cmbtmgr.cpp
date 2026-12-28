@@ -1717,7 +1717,8 @@ std::vector<const army*> combatManager::TurnOrder(size_t count) const
         return order;
     const army* const current = &Armies[currArmyGroup][currArmyIndex];
     ECombatSide lastSide = currArmyGroup;
-    if (!current->Is(creatureDead))
+    // A tower has no portrait, also when it is the one that shoots.
+    if (!current->Is(creatureDead) && current->armyType != eCreatureArrowTower)
         order.push_back(current);
 
     enum { REST, WAITED, NEXT_ROUND, PARTS };
@@ -1748,7 +1749,6 @@ std::vector<const army*> combatManager::TurnOrder(size_t count) const
             // The attacker's catapult hands the turn over (NextArmy).
             lastSide = stacks[best]->armyType == eCreatureCatapult && stacks[best]->group == COMBAT_ATTACKER
                 ? COMBAT_DEFENDER : stacks[best]->group;
-            // A tower has no portrait.
             if (stacks[best]->armyType != eCreatureArrowTower)
                 order.push_back(stacks[best]);
             if (order.size() >= count)
