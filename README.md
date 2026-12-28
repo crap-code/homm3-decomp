@@ -139,6 +139,11 @@ adventure map:
 | Save / load / new game / main menu | S / L / N / Escape |
 | Full screen or a window | F4 |
 
+## Gamepad
+
+Connect one at any time. The left stick moves the pointer, A clicks and B goes
+back. [What each button does](docs/porting.md#gamepads)
+
 ## Languages
 
 Besides English, the game can switch to Czech, French, German, Italian, Polish,

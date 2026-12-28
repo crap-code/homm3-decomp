@@ -128,6 +128,8 @@ sources are C++17.
 - [Focus.h](../include/Platform/Focus.h): the thing of a window that the
   player reaches without a mouse
   ([Windows without a mouse](#windows-without-a-mouse)).
+- [Gamepad.h](../include/Platform/Gamepad.h): what a gamepad needs to know of
+  the screen ([Gamepads](#gamepads)).
 - [Program.h](../include/Platform/Program.h) and
   [Report.h](../include/Platform/Report.h): the game's entry after the
   program's own, and the debug build's reports.
@@ -320,10 +322,46 @@ pointer Return is the game's, which ends the placement of the tactics skill.
 lies in a direction ([Platform/Focus.h](../include/Platform/Focus.h)).
 [Platform/Focus.cpp](../src/Platform/Focus.cpp) knows the keys. It sends
 the game's mouse to the focused thing, so that hints and clicks are a mouse's,
-and the pointer is still drawn where the player left it. Another device, such
-as a gamepad, would call its `start`, `step`, `press` and `release`. The keys
+and the pointer is still drawn where the player left it. The keys
 turn into moves and clicks on their way to the game, so a recording holds the
 player's own keys, and a replay can press Tab too.
+
+### Gamepads
+
+A gamepad plays the whole game, but for typing. The names are those of the
+Xbox gamepad; on Nintendo's the button at the right is A too.
+
+| Button | Does |
+| --- | --- |
+| left stick | moves the pointer, which slows down at things to click |
+| right stick | scrolls the map, a list or a text, at the Map Scroll Speed of the options; in the spell book turns the pages and, up and down, changes the school; on an enemy in battle, chooses the side to attack from |
+| cross | moves the focus of a window, goes from hex to hex in battle, moves View World. On the map up is the kingdom overview, left the quest log, right the adventure options, and down lets the hero sleep or wakes it |
+| A | clicks, or presses what has the focus |
+| B | goes back: closes or cancels a window |
+| X | the spell book |
+| Y | on the map and in View World, underground and back; held on the map, ends the turn. In battle the spell of a Faerie Dragon, in the spell book the other kind of spells. Deletes the chosen saved game |
+| LB, RB | the next hero and the next town; held, they open the chosen one. In a town or a hero's window the one before and the next one, in the spell book a page. In battle wait and defend. In View World the scale |
+| LT | the right button: hold it for the description |
+| RT | on the map, the hero goes on; elsewhere the left button at the pointer |
+| Menu | the options, on the map and in battle; held on the map, saves the game. The puzzle map in View World; elsewhere Return |
+| View | View World, and back |
+| left stick pressed | on the map, the hero visits the place it stands on once more; elsewhere Backspace |
+| right stick pressed | Tab, for the chat line and its codes |
+| touchpad | works as a laptop's: one finger points, a press clicks, two fingers scroll or change the scale |
+
+The mouse and the keys work beside it, and the one used last leads.
+
+```text
+SDL3 --> Gamepad.cpp --> Controls.cpp --> Focus.cpp --> the game's mouse and keys
+         the devices     the table        the focus
+                         above |
+                               +-- asks src/Game/gamepad.cpp what is on the screen
+```
+
+[Controls.h](../src/Platform/Controls.h) has the table in full. A
+recording holds what the gamepad gave, not its buttons, so it replays without
+one. Where a list or the map scrolls, the game does that between two messages,
+never in the middle of a move.
 
 ### Movies
 
@@ -811,6 +849,9 @@ of a message or of a key.
 +10 close                    asks the window to close
 +10 exit 0                   ends the program with that status
 +10 focus-lost               focus-gained, minimize and restore likewise
++0 gamepad leads             a gamepad is used; rests: the mouse is; none: gone
++10 focus-start              its cross gives a window's first thing the focus
++10 scroll 300 200 0 -1      its stick scrolls what is there, right and down
 +0 advance 25                the clock steps on: time spent computing
 0 date 1766400000            the time of day when the clock starts
 ```
