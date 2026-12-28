@@ -1028,6 +1028,17 @@ void town::update_shipyard()
 {
     if (!HasBuilding(DOCK_ID, true))
         return;
+#if HOMM3_FIX_BUGS
+    if (!CanBuildDock()) {
+        if (HasBuilding(DOCK_WITH_BOAT_ID, false)) {
+            populationMask &= ~bitNumber[DOCK_WITH_BOAT_ID];
+            update_full_building_mask();
+        }
+        return;
+    }
+#endif
+    // Retail bug: a town without water can have a shipyard, as from the cheat
+    // that builds everything. Its berth is 255, 255, outside the map.
     type_point point(boatX, boatY, mapZ);
 
     NewmapCell* cell = gpGame->get_cell(point);
