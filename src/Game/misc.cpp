@@ -20,6 +20,7 @@
 #include "Platform/Clock.h"
 #include "Platform/Program.h"
 #include "Platform/Random.h"
+#include "additions.h"
 #include "Platform/Folder.h"
 #include "language.h"
 
@@ -142,6 +143,7 @@ void ReadPrefs()
     auto& settings = gameSettings();
     preferences(settings, [](const auto& option, i32& current) { current = option.get(); });
 
+    ReadAdditions(settings);
     readPlayerName(settings);
     gConfig.lastMusicVolume = gConfig.musicOn;
     gConfig.lastSoundVolume = gConfig.soundOn;
@@ -167,12 +169,21 @@ std::string DefaultSettings()
     return GameSettings{}.toToml();
 }
 
+// Only when the player chooses it: the command line sets it for one start.
+void WriteShowIntro()
+{
+    auto& settings = gameSettings();
+    settings.showIntro.set(giShowIntro != 0);
+    settings.save();
+}
+
 void WritePrefs()
 {
     auto& settings = gameSettings();
     preferences(settings, [](auto& option, i32 current) {
         option.set(static_cast<decltype(option.get())>(current));
     });
+    WriteAdditions(settings);
     settings.systemId.set(gConfig.cUniqueSystemID);
     if (gConfig.cNetName != savedPlayerName) {
         savedPlayerName = gConfig.cNetName;

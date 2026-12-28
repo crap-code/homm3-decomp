@@ -1,18 +1,19 @@
 #ifndef HOMM3_MAPSCROLL_H
 #define HOMM3_MAPSCROLL_H
 
+#include "additions.h"
 #include "fixed_ints.h"
 
 class heroWindow;
 struct tilePoint;
 
 // How the adventure map and the world view scroll. As in Complete they jump by
-// squares. In builds with HOMM3_SMOOTH_MAP they go by the pixel at the same
+// squares. With smooth movement they go by the pixel at the same
 // pace, and come to rest on a whole square.
-constexpr bool ScrollsByPixel() { return HOMM3_SMOOTH_MAP; }
-// With HOMM3_FREE_MAP_SCROLL too, they stay where they stop, also between two
+inline bool ScrollsByPixel() { return gAdditions.smoothMap != 0; }
+// With free scrolling too, they stay where they stop, also between two
 // squares.
-constexpr bool StaysBetweenSquares() { return HOMM3_FREE_MAP_SCROLL; }
+inline bool StaysBetweenSquares() { return ScrollsByPixel() && gAdditions.freeScroll; }
 
 // A step of a hand that scrolls the maps, in pixels.
 i32 MapScrollStep(i32 square);

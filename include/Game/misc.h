@@ -17,6 +17,7 @@ void WritePrefs();
 u32 get_available_disk_space();
 
 extern i32 giShowIntro;
+void WriteShowIntro();
 
 i32 FileSize(utf8::View filename);
 

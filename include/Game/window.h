@@ -45,7 +45,7 @@ struct THelpText {
 class heroWindow {
 public:
     // DROP_SHADOW extends the saved background by eight pixels to the
-    // right and below the window, and with HOMM3_DIALOG_EFFECTS to all sides.
+    // right and below the window, and with soft shadows to all sides.
     enum TAttribute {
         NORMAL = 0,
         BACKDROP = 1,
@@ -97,23 +97,22 @@ protected:
 private:
     enum { DropShadowXOffset = 8, DropShadowYOffset = 8 };
     // How far the shadow reaches: to the left and above, to the right and below.
-#if HOMM3_DIALOG_EFFECTS
-    enum { ShadowBefore = 5, ShadowAfter = 29 };
-#else
-    enum { ShadowBefore = 0, ShadowAfter = 8 };
-#endif
-    i32 SpaceBefore() const { return type & DROP_SHADOW ? ShadowBefore : 0; }
-    i32 SpaceAfter() const { return type & DROP_SHADOW ? ShadowAfter : 0; }
+    // The soft one is 5 pixels wide to the left and above, and 29 to the right
+    // and below. A window keeps the shadow it was made with.
+    const bool m_softShadow;
+    i32 SpaceBefore() const { return type & DROP_SHADOW && m_softShadow ? 5 : 0; }
+    i32 SpaceAfter() const { return type & DROP_SHADOW ? (m_softShadow ? 29 : 8) : 0; }
     void DrawBackground() const;
     void GrabBackground();
     void DarkenShadow() const;
+    void DarkenSoftShadow() const;
     i32 SaveBackground();
     void RestoreBackground(bool update);
 
 public:
     // Shows the window with its shadow.
     void UpdateWindow() const;
-    // Whether the screen behind it goes dark with HOMM3_DIALOG_EFFECTS.
+    // Whether the screen behind it goes dark with soft shadows.
     bool HasBackdrop() const;
     void Sleep(bool sleep);
     // The window manager skips sleeping windows.

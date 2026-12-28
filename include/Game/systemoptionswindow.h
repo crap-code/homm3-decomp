@@ -39,6 +39,7 @@ private:
 
     std::vector<std::pair<textWidget*, i32> > m_labels;
     textButton* m_languageButton;
+    class TLeatherButton* m_moreButton;
     // The adventure window's help text on its status line when this window
     // opened, or -1.
     i32 m_adventureHelp;
@@ -91,10 +92,11 @@ public:
         ANIMATE_SPELLBOOK_ID = 242,
         LANGUAGE_ID = 243,
         PREVIOUS_LANGUAGE_ID = 244,
-        NEXT_LANGUAGE_ID = 245
+        NEXT_LANGUAGE_ID = 245,
+        MORE_OPTIONS_ID = 246
     };
 
-    enum { NWIDGETS = 44 };
+    enum { NWIDGETS = 45 };
 
     // Hero speeds run from walk (1) to jump (4). Computer speeds run
     // from canter (2) to hidden movement (5).

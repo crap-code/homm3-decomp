@@ -30,7 +30,8 @@ struct GameSettings final : textimport::MapSettings {
     Number armyInfo = range<Combat::CREATURE_INFO_LEVEL_NONE, Combat::CREATURE_INFO_LEVEL_COUNT - 1,
                             Combat::CREATURE_INFO_LEVEL_NONE>(
         "combat", "army_info");
-    Number combatSpeed = range<COMBAT_SPEED_SLOW, COMBAT_SPEED_FAST, COMBAT_SPEED_SLOW>(
+    Number combatSpeed = range<COMBAT_SPEED_SLOW, COMBAT_SPEED_FAST,
+                               HOMM3_CONSOLE_DEFAULTS ? COMBAT_SPEED_NORMAL : COMBAT_SPEED_SLOW>(
         "combat", "speed");
     Flag showGrid = field("combat", "show_grid", false);
     Flag showMouseHex = field("combat", "show_mouse_hex", false);

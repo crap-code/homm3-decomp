@@ -102,12 +102,10 @@ void RobAppBlit(tagRECT* comb_rect)
         || comb_rect->bottom <= comb_rect->top)
         return;
 
-#if HOMM3_DIALOG_EFFECTS
     RECT area = *comb_rect;
     WidenForBackdrop(&area);
     comb_rect = &area;
     const BackdropInBuffer backdrop(area);
-#endif
 
     // Both surfaces start with the left margin.
     RECT surfaceRect = *comb_rect;

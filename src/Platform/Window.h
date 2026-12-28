@@ -39,10 +39,12 @@ const i32 kMostMargin = 300;
 i32 margin();
 i32 width();
 // The margin of a screen that wide, or a little less: the width is a multiple
-// of four. Always 0 without HOMM3_WIDE_SCREEN.
+// of four. Always 0 unless setWide allows more.
 i32 marginOfWidth(i32 width);
 // The margin that shows no bars in a window of this size.
 i32 marginFor(i32 windowWidth, i32 windowHeight);
+// Whether there are margins at all: the player's choice, at first the build's.
+void setWide(bool wide);
 // Whether another margin waits. takeMargin makes the screen that wide, black.
 bool marginWaits();
 void takeMargin();

@@ -83,6 +83,11 @@ void takeWindowMargin()
     window::takeMargin();
 }
 
+void setWideWindow(bool wide)
+{
+    window::setWide(wide);
+}
+
 bool onWindowThread()
 {
     return host::currentTask() == host::kMainTask;

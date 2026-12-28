@@ -2,6 +2,8 @@
 #include <string.h>
 
 #include "window.h"
+
+#include "additions.h"
 #include "includes.h"
 
 #include "bitmap16.h"
@@ -42,7 +44,7 @@ SWinSetup gWinSetup[] = {
 };
 
 heroWindow::heroWindow(i32 winX, i32 winY, i32 winWidth, i32 winHeight, u32 winType)
-    : m_sleepCount(0)
+    : m_sleepCount(0), m_softShadow(gAdditions.softShadows != 0)
 {
     nextWindow = prevWindow = NULL;
     priority = -1;
@@ -63,7 +65,6 @@ heroWindow::~heroWindow()
         delete background;
 }
 
-#if HOMM3_DIALOG_EFFECTS
 // The light at each step across the edge of a blurred rectangle: the normal
 // distribution with a deviation of 7 pixels, in 256ths.
 static const i32 g_shadowEdge[] = {
@@ -92,14 +93,14 @@ static i32 ShadowCover(i32 step, i32 length)
 //     +----------------+#:.
 //       .:##############::.
 //        ..::::::::::::::.
-void heroWindow::DarkenShadow() const
+void heroWindow::DarkenSoftShadow() const
 {
     Bitmap16Bit* screen = gpWindowManager->screenBitmap;
     const i32 margin = screen->GetMargin();
-    const i32 left = x - ShadowBefore;
-    const i32 top = y - ShadowBefore;
-    const i32 shadowWidth = width + ShadowBefore + ShadowAfter;
-    const i32 shadowHeight = height + ShadowBefore + ShadowAfter;
+    const i32 left = x - SpaceBefore();
+    const i32 top = y - SpaceBefore();
+    const i32 shadowWidth = width + SpaceBefore() + SpaceAfter();
+    const i32 shadowHeight = height + SpaceBefore() + SpaceAfter();
     for (i32 row = 0; row < shadowHeight; ++row) {
         const i32 screenY = top + row;
         if (screenY < 0 || screenY >= SCREEN_HEIGHT)
@@ -123,7 +124,7 @@ void heroWindow::DarkenShadow() const
         }
     }
 }
-#else
+
 // A second pass over a smaller rectangle leaves a lighter rim on each
 // strip of the shadow.
 //
@@ -138,6 +139,10 @@ void heroWindow::DarkenShadow() const
 //     <8>
 void heroWindow::DarkenShadow() const
 {
+    if (m_softShadow) {
+        DarkenSoftShadow();
+        return;
+    }
     gpWindowManager->screenBitmap->Darken(x + width, y + DropShadowYOffset + 1,
                                            DropShadowXOffset - 1, height - DropShadowYOffset - 1);
     gpWindowManager->screenBitmap->Darken(x + width, y + DropShadowYOffset,
@@ -147,7 +152,6 @@ void heroWindow::DarkenShadow() const
     gpWindowManager->screenBitmap->Darken(x + DropShadowXOffset, y + height,
                                            width, DropShadowYOffset);
 }
-#endif
 
 void heroWindow::UpdateWindow() const
 {

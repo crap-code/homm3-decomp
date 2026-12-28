@@ -96,6 +96,8 @@ struct ScreenButton {
     KeyButton key;
 };
 const ScreenButton kScreenButtons[] = {
+    { Screen::Menu, { buttonSide, "G" } },   // the game that was saved last
+    { Screen::Menu, { buttonStart, "O" } },  // what the port adds
     // Escape would ask to leave the game, and a Back too many closes a window
     // and comes here. The options have that too. One that was pressed while the
     // window still closed waits for the map as Escape, which kBackButton tells.
@@ -231,6 +233,8 @@ const float kTakesLead = 0.3f;
 const float kPointer = 600.0f;
 const float kFarPointer = 1100.0f;
 const float kFarSeconds = 0.5f;
+const float kSlowPace = 0.65f;
+const float kFastPace = 1.5f;
 // From here on a stick counts as all the way over.
 const float kAllTheWay = 0.95f;
 
@@ -273,7 +277,9 @@ Point stickSpeed(Stick stick, float seconds)
     if (part == 0)
         return { 0, 0 };
     const float held = std::min(s_farSeconds / kFarSeconds, 1.0f);
-    const float scale = part * (kPointer + (kFarPointer - kPointer) * held * held) / stickWay(stick);
+    // The player's Pointer Speed.
+    const float pace = pointerPace <= 0 ? kSlowPace : pointerPace == 1 ? 1.0f : kFastPace;
+    const float scale = pace * part * (kPointer + (kFarPointer - kPointer) * held * held) / stickWay(stick);
     return { stick.x * scale, stick.y * scale };
 }
 

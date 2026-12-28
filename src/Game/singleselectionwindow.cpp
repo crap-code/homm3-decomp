@@ -1784,8 +1784,8 @@ public:
 //
 // Each 48 by 32 picture has a separate hotspot. Its arrows begin
 // three pixels below the top of the picture.
-TSingleSelectionWindow::TSingleSelectionWindow(i32 gameMode)
-    : CAdvPopup(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0), m_arrowButtons(LABEL_ARROW_WIDTH)
+TSingleSelectionWindow::TSingleSelectionWindow(i32 gameMode, const char* onlyFile)
+    : CAdvPopup(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0), m_onlyFile(onlyFile), m_arrowButtons(LABEL_ARROW_WIDTH)
 {
     i32 i;
     // Each picture is looked for as a file of its own first.
@@ -3503,6 +3503,8 @@ void TSingleSelectionWindow::GetHeaders(
     auto search = platform::findFirst(pattern, &found);
     if (search != -1) {
         do {
+            if (m_onlyFile && compareIgnoringCase(found.name, m_onlyFile) != 0)
+                continue;
             GameSelectionHeadersStruct header;
             if (GetHeader(directory, found.name, &header, &found) == 0
                     && (!IsMultiPlayer() || header.m_header.maxNumHumanPlayers >= 2))
@@ -6631,6 +6633,15 @@ bool TSingleSelectionWindow::OnBeginGame()
     if (loadGameMode)
         return BeginSavedGame();
     return BeginNewGame();
+}
+
+bool TSingleSelectionWindow::BeginOnlyGame()
+{
+    if (SelectionHeaders.empty()) {
+        NormalDialog((*GameText)[GENERAL_TEXT_MAP_DATA_INVALID], NORMAL_DIALOG_DEFAULT);
+        return false;
+    }
+    return OnBeginGame();
 }
 
 bool TSingleSelectionWindow::BeginSavedGame()

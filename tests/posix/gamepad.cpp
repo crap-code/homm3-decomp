@@ -193,6 +193,23 @@ void checkStates()
         check(platform::gamepad == Gamepad::Rests, "a mouse takes the lead");
         check(g_x == 100, "a mouse keeps its place");
 
+        i32 ways[3];
+        for (i32 pace = 0; pace < 3; ++pace) {
+            platform::pointerPace = pace;
+            g_x = 100;
+            pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 1);
+            pass(150);
+            pad.axis(SDL_GAMEPAD_AXIS_LEFTX, 0);
+            pass(20);
+            ways[pace] = g_x - 100;
+        }
+        platform::pointerPace = 1;
+        check(ways[0] > 0 && ways[0] < ways[1] && ways[1] < ways[2],
+              "Pointer Speed sets the pace of the pointer: " + std::to_string(ways[0]) + ", "
+              + std::to_string(ways[1]) + ", " + std::to_string(ways[2]));
+        check(platform::buttonName(platform::Button::Side) == std::string("X"),
+              "the hints name the buttons of the gamepad in use");
+
         given();
         pad.axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -0.2f);
         pass(20);
@@ -320,6 +337,10 @@ void checkMap()
     check(g_scrollEnds == 1, "and tells once that it was let go");
     platform::scrollStep = nullptr;
     platform::selected = nullptr;
+
+    platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Menu; };
+    check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "G", "X goes on with the last game in the main menu");
+    check(pad.press(SDL_GAMEPAD_BUTTON_START) == "O", "Start opens More Options there");
 
     platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Spellbook; };
     check(pad.press(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) == "Right", "R turns a page of the spell book");

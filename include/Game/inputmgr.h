@@ -38,6 +38,7 @@ enum EKeyCodes {
     KEYCODE_D = 0x20,
     // Cast the current Faerie Dragon spell.
     KEYCODE_F = 0x21,
+    KEYCODE_G = 0x22,
     KEYCODE_L = 0x26,
     KEYCODE_V = 0x2f,
     KEYCODE_N = 0x31,

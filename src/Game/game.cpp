@@ -41,7 +41,10 @@
 #include "initialize.h"
 #include "inputmgr.h"
 #include "kb.h"
+#include "mapscroll.h"
 #include "kbwin.h"
+#include "additions.h"
+#include "lastgame.h"
 #include "misc.h"
 #include "mousemgr.h"
 #include "netgame.h"
@@ -2798,6 +2801,12 @@ i32 game::Save(TAbstractFile* outfile)
     return 0;
 }
 
+// The autosave as a turn begins, beside the original's at its end.
+static utf8::Text turnStartSaveName()
+{
+    return (*GameText)[GENERAL_TEXT_AUTOSAVE_NAME] + language::Tr("autosave.turn_start");
+}
+
 // Use a human-player count for ordinary games and a dedicated extension
 // for campaign and tutorial saves. Network transfers go to DATA.
 bool game::SaveGame(utf8::View filename, bool bDetermineSuffix,
@@ -2830,7 +2839,8 @@ bool game::SaveGame(utf8::View filename, bool bDetermineSuffix,
         cBuf = gcGamePath + cBuf2;
         // Compare only the first eight characters of the reserved names.
         if (compareIgnoringCase(cBuf2, (*GameText)[GENERAL_TEXT_AUTOSAVE_NAME], 8)
-            && compareIgnoringCase(cBuf2, (*GameText)[GENERAL_TEXT_PLAYER_EXIT_SAVE_NAME], 8))
+            && compareIgnoringCase(cBuf2, (*GameText)[GENERAL_TEXT_PLAYER_EXIT_SAVE_NAME], 8)
+            && turnStartSaveName() != cBuf2)
             gpGame->cGameFilename = filename;
     }
 
@@ -2853,6 +2863,8 @@ bool game::SaveGame(utf8::View filename, bool bDetermineSuffix,
             NORMAL_DIALOG_DEFAULT);
         return false;
     }
+    if (!xferFile)
+        last_game::Note(cBuf2);
     saveGameTimer.stop();
     DEBUG_TRACE(("Saved Game Elapsed Time: %dms", saveGameTimer.elapsed()));
     return true;
@@ -8244,27 +8256,31 @@ void game::DoNewTurn()
     if (gpCurPlayer->IsLocalHuman())
         gpSoundManager->m_playSounds = 1;
     gpAdvManager->advWindow->UpdateResourceDisplay(true, true);
-#if HOMM3_SMOOTH_MAP
     const type_point lastOrigin = gpAdvManager->map_origin;
     const i32 lastScrollX = gpAdvManager->scrollX;
     const i32 lastScrollY = gpAdvManager->scrollY;
-#endif
     gpAdvManager->SetInitialMapOrigin();
-#if HOMM3_SMOOTH_MAP
     // The map stays where it was until the first hero or town is chosen below.
-    if ((gpCurPlayer->NextHero() >= 0 || gpCurPlayer->numTowns > 0)
+    if (ScrollsByPixel() && (gpCurPlayer->NextHero() >= 0 || gpCurPlayer->numTowns > 0)
         && gpAdvManager->GlidesFromLastTurn(lastOrigin)) {
         gpAdvManager->DemobilizeCurrHero(false, false);
         gpAdvManager->map_origin = lastOrigin;
         gpAdvManager->scrollX = lastScrollX;
         gpAdvManager->scrollY = lastScrollY;
     }
-#endif
     gpAdvManager->RedrawAdvScreen(false);
     gpAdvManager->OverrideBottomView(
         advManager::BVTYPE_NEW_TURN, advManager::BOTTOM_VIEW_DEFAULT_TIME);
     gpAdvManager->UpdBottomView(true, true, false);
     gpWindowManager->UpdateScreen();
+
+    // The events of the day have happened, and no hero is chosen yet: a loaded
+    // game goes on from here. The autosave at the end of a turn has another name.
+    if (gConfig.AutoSave && gAdditions.autosaveStart) {
+        gpAdvManager->DrawRolloverText((*GameText)[GENERAL_TEXT_AUTOSAVING]);
+        SaveGame(turnStartSaveName(), true, false, true, false);
+        gpAdvManager->DrawRolloverText("");
+    }
 
     if (gpCurPlayer->iDeathCountDown >= 0) {
         if (gpCurPlayer->iDeathCountDown == 1) {

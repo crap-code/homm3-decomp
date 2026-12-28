@@ -6,8 +6,8 @@
 #include "fixed_ints.h"
 #include "platform.h"
 
-// The dark and blurred screen behind a large window, in builds that set
-// HOMM3_DIALOG_EFFECTS. The game's buffer never has it: the pixels are put
+// The dark and blurred screen behind a large window, while the player has
+// soft shadows on. The game's buffer never has it: the pixels are put
 // there for a copy to the display and taken away again. So the game may draw
 // below an open window, and nothing is to be restored when it closes.
 //

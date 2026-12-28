@@ -209,6 +209,7 @@ SDL_Renderer* g_renderer = nullptr;
 SDL_Texture* g_texture = nullptr;
 i32 g_margin = 0;
 i32 g_wantedMargin = 0;
+bool g_wide = HOMM3_WIDE_SCREEN;
 std::vector<std::uint16_t> g_screen(kGameWidth * kHeight);
 bool g_dirty = true;
 // Drawn since the last picture; what was drawn twice counts twice.
@@ -865,7 +866,12 @@ i32 width()
 // Four pixels are a whole number of words in the lines of a BMP too.
 i32 marginOfWidth(i32 width)
 {
-    return HOMM3_WIDE_SCREEN ? std::clamp((width - kGameWidth) / 4 * 2, 0, kMostMargin) : 0;
+    return g_wide ? std::clamp((width - kGameWidth) / 4 * 2, 0, kMostMargin) : 0;
+}
+
+void setWide(bool wide)
+{
+    g_wide = wide;
 }
 
 i32 marginFor(i32 windowWidth, i32 windowHeight)

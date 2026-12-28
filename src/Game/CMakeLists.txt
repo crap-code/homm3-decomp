@@ -45,6 +45,12 @@ target_sources(Heroes3 PRIVATE
   ai_tactical.cpp
   army.cpp
   armygrp.cpp
+  additions.cpp
+  hintline.cpp
+  lastgame.cpp
+  leatherbutton.cpp
+  moreoptionswindow.cpp
+  sidepanel.cpp
   backdrop.cpp
   basemgr.cpp
   binkmanager.cpp

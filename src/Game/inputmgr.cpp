@@ -143,9 +143,7 @@ message inputManager::GetEvent()
     if (status != STATUS_ACTIVE || iHead == iTail) {
         localEvent.id = MESSAGE_NONE;
         localEvent.qualifier = localEvent.codeX = localEvent.codeY = 0;
-#if HOMM3_DIALOG_EFFECTS
         StepBackdrop();
-#endif
         redraw_check::idle();
     } else {
         localEvent = iBuffer[iHead];

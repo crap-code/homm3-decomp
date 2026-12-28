@@ -24,7 +24,11 @@
 #include "kbwin.h"
 #include "levelupwindow.h"
 #include "mapscroll.h"
+#include "additions.h"
+#include "hintline.h"
+#include "mainmenu.h"
 #include "message.h"
+#include "moreoptionswindow.h"
 #include "mousemgr.h"
 #include "overview.h"
 #include "prefs.h"
@@ -239,11 +243,14 @@ platform::Screen PLATFORM_CALL screenNow()
         return Screen::Saves;
     if (isTyping(*top))
         return Screen::Other;
+    if (dynamic_cast<const TMainMenu*>(top))
+        return Screen::Menu;
     if (isMap(*top))
         return Screen::Map;
     if (isBattle(*top))
         return Screen::Battle;
-    if (dynamic_cast<const TSystemOptionsWindow*>(top) || dynamic_cast<const TCombatOptionsWindow*>(top))
+    if (dynamic_cast<const TSystemOptionsWindow*>(top) || dynamic_cast<const TCombatOptionsWindow*>(top)
+        || dynamic_cast<const TMoreOptionsWindow*>(top))
         return Screen::Options;
     if (dynamic_cast<const TTownScreenWindow*>(top))
         return Screen::Town;
@@ -523,6 +530,7 @@ void OfferGamepad(bool offer)
 void CarryOutScroll()
 {
     g_asked = GameTime::Get();
+    hint_line::Refresh();
     heroWindow* top = topWindow();
     if (g_zoom.rows)
         carryOutZoom(top);
@@ -589,4 +597,23 @@ bool DeletesFile(const message& msg)
 bool GoesBackOnly(const message& msg)
 {
     return msg.extra == platform::kBackButton;
+}
+
+void Rumble(ERumble moment)
+{
+    // How strongly at Full, and for how long.
+    static const struct {
+        float strength;
+        i32 milliseconds;
+    } s_moments[] = {
+        { 0.5f, 120 },
+        { 0.6f, 350 },
+        { 1.0f, 700 }
+    };
+    const float LIGHT = 0.4f;
+    if (!platform::shake || gAdditions.rumble == RUMBLE_OFF
+        || platform::gamepad != platform::Gamepad::Leads)
+        return;
+    platform::shake(s_moments[moment].strength * (gAdditions.rumble == RUMBLE_LIGHT ? LIGHT : 1.0f),
+                    s_moments[moment].milliseconds);
 }

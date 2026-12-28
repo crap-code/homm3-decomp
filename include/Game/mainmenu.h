@@ -2,6 +2,7 @@
 #define HOMM3_MAINMENU_H
 
 #include "fixed_ints.h"
+#include "lastgame.h"
 #include "window.h"
 
 struct message;
@@ -26,7 +27,9 @@ public:
         QUIT_ID,
         SAVE_GAME_ID,
         RESTART_ID,
-        MAIN_MENU_ID
+        MAIN_MENU_ID,
+        // Goes on with the game that was saved last (lastgame.h).
+        CONTINUE_ID
     };
 
     enum EOtherWidgetIDs {
@@ -43,11 +46,15 @@ public:
     using heroWindow::DoModal;
     void DoModal();
 
+    // Which game Continue opens, for the window that comes after the menu.
+    const last_game::TLastGame& LastGame() const { return m_lastGame; }
+
     friend i32 MainMenuHandler(message& msg);
 
 private:
     // The menu keeps this slot in its layout and highlights buttons directly.
     [[maybe_unused]] widget* RolloverWidget;
+    last_game::TLastGame m_lastGame;
 };
 
 #endif

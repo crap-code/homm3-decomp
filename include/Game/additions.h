@@ -1,0 +1,48 @@
+#ifndef HOMM3_ADDITIONS_H
+#define HOMM3_ADDITIONS_H
+
+#include "fixed_ints.h"
+#include "Platform/Settings.h"
+
+// What this port adds to the original game, and the player can turn off. They
+// change how the game looks and what it tells, never its rules, its random
+// draws or a saved game.
+//
+//     cmake options --> DefaultAdditions --> "More Options" --> gAdditions
+//                                                 |                ^
+//                                                 +--> settings ---+
+//
+// All are 0 or 1 unless a comment says more.
+struct TAdditions {
+    i32 wideScreen;       // "Wide Screen"
+    i32 softShadows;      // "Soft Shadows": and the dim screen behind windows
+    i32 smoothMap;        // "Smooth Map"
+    i32 freeScroll;       // "Free Map Scroll": needs smoothMap
+    i32 autosaveStart;    // "Autosave Turn Start"
+    i32 smoothBattle;     // "Smooth Battle"
+    i32 turnOrder;        // "Show Turn Order"
+    i32 killsInEstimate;  // "Show Estimated Kills"
+    i32 buttonHints;      // "Button Hints"
+    i32 rumble;           // "Rumble": RUMBLE_OFF to RUMBLE_FULL
+    i32 pointerSpeed;     // "Pointer Speed": POINTER_SPEED_SLOW to _FAST
+};
+
+enum { RUMBLE_OFF, RUMBLE_LIGHT, RUMBLE_FULL };
+enum { POINTER_SPEED_SLOW, POINTER_SPEED_NORMAL, POINTER_SPEED_FAST };
+
+extern TAdditions gAdditions;
+
+// What a new player gets from this build.
+TAdditions DefaultAdditions();
+// Everything as in Complete.
+TAdditions OriginalAdditions();
+
+// A setting that is missing or has no such value keeps the default.
+void ReadAdditions(platform::Settings key);
+void WriteAdditions(platform::Settings key);
+
+// Takes other settings while the game runs, and shows them at once. The width
+// of the screen follows when heroWindowManager::FitScreen next can.
+void SetAdditions(const TAdditions& additions);
+
+#endif

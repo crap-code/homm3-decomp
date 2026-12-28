@@ -434,6 +434,7 @@ TAdventureMapWindow::TAdventureMapWindow()
         "smalfont.fnt",
         ResourceManager::ScreenWideName("AdRollvr.pcx").c_str(),
         font::PRIMARY, ROLLOVER_ID, font::CENTER_JUSTIFIED, widget::TEXT_WIDGET);
+    RolloverWidget->SetHints(hint_line::MAP_HINTS);
     Widgets.push_back(RolloverWidget);
 
     ChatTextWidget = new textWidget(
@@ -449,6 +450,7 @@ TAdventureMapWindow::TAdventureMapWindow()
         font::WHITE, font::LEFT_JUSTIFIED,
         ResourceManager::ScreenWideName("AdRollvr.pcx").c_str(),
         0, CHAT_EDIT_ID, widget::TEXT_ENTRY_WIDGET, 0, 7, 5);
+    chatEdit->SetHints(hint_line::MAP_HINTS);
     Widgets.push_back(chatEdit);
 
     for (std::vector<widget*>::iterator it = Widgets.begin();
