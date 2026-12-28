@@ -352,7 +352,11 @@ Xbox gamepad; on Nintendo's the button at the right is A too.
 The mouse and the keys work beside it, and the one used last leads.
 
 While a gamepad leads, an empty message line names the main buttons
-([hintline.h](../include/Game/hintline.h)). A gamepad shakes at a hit in battle,
+([hintline.h](../include/Game/hintline.h)): on the map and in View World, in a
+town, a hero's window, the kingdom overview, the spell book and in battle. It
+leaves out a button that does nothing at the moment, and waits until the line
+was empty for a third of a second, as the game often clears it only to write it
+again. A gamepad shakes at a hit in battle,
 a new level and a lost hero. Both, and the pace of the pointer, are in
 [More Options](#more-options).
 
@@ -638,8 +642,8 @@ size for a fifth of a second and the adventure map rests or a menu is there.
 In a town or a battle the old width stays until the map is back
 (`heroWindowManager::FitScreen`).
 
-Wide Screen in [More Options](#more-options) turns it off, and then the
-screen is the original's 800 x 600, as it always is in the browser. The CMake
+Wide Screen in [More Options](#more-options) turns it off at once, with the
+window open, and then the screen is the original's 800 x 600, as it always is in the browser. The CMake
 option `HOMM3_WIDE_SCREEN`, `ON` by default, sets what a new player gets. The environment variable `HOMM3_SCREEN_WIDTH` sets a width for one
 run, for the tests.
 
@@ -652,8 +656,8 @@ widths and compares the saved games byte for byte.
 
 ## More Options
 
-A line among the check boxes of the System Options, or O in the main menu, opens the window with
-what the port adds to the game. Its settings are in `registry.reg` with the
+The button below the check boxes of the System Options, or O in the main menu,
+opens the window with what the port adds to the game. Its settings are in `registry.reg` with the
 others. They change what is shown and told, never the rules, the random draws
 or the format of a saved game.
 
@@ -662,17 +666,23 @@ or the format of a saved game.
 | Wide Screen | `Wide Screen` | `HOMM3_WIDE_SCREEN` |
 | Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
 | Opening Movies | `Show Intro`, the original's | always |
-| Adventure Map: Smooth Movement | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
-| Free Scrolling | `Free Map Scroll` | `HOMM3_FREE_MAP_SCROLL` |
+| Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
+| Adventure Map: Smooth Movement Free | `Free Map Scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
 | Autosave: Off, End, Both | the original's autosave, and `Autosave Turn Start` | End; Both with `HOMM3_CONSOLE_DEFAULTS` |
 | Battle: Smooth Movement | `Smooth Battle` | `HOMM3_SMOOTH_BATTLE` |
 | Turn Order | `Show Turn Order` | never |
 | Kills in Estimate | `Show Estimated Kills` | never |
-| Button Hints, Rumble, Pointer Speed | the same names | on, Light, the middle |
+| Button Hints, Rumble, Pointer Speed | the same names | on, Low, the middle |
 
 Original Game turns all of it off and Default brings back what a new player
 gets. [additions.h](../include/Game/additions.h) holds the settings.
 `HOMM3_FIX_BUGS` stays an option of the build.
+
+The window has no picture of its own.
+[optionparts.h](../include/Game/optionparts.h) cuts the frames, the leather and
+the edges of the buttons from the installed game's System Options, and writes
+on the gold buttons with the letters of the original ones. A text with other
+letters, or a game in another language, gets the game's font there.
 
 The panel beside the main menu goes on with the game that was saved last; it
 needs the room of a wide screen, the key G does not. `lastgame.dat` in the
@@ -1366,8 +1376,8 @@ compares the port's screenshots with the hashes in
 `pictures --save-reference` writes for those that equalled the original's in
 every pixel. A second hash in a line is the picture of a build with
 `HOMM3_FIX_BUGS`, which tells another rumour in the tavern. The two pictures of
-the System Options are the port's: More Options stands among the check boxes,
-which are closer together for it. After a change
+the System Options are the port's: More Options stands below the check boxes,
+and the line under it is lower for that. After a change
 that means to alter the picture, compare with the original again.
 
 **The browser.** The `timing` run of `web/test/browser-test.mjs` clicks in
@@ -1655,7 +1665,7 @@ Names such as Smooth Movement are choices in [More Options](#more-options).
 | Shown parts of windows | marks, panels, bars, hints and buttons that keep an old picture ([Corrected drawing](#corrected-drawing)) | drawn or shown whole | faults of the original; pixels only |
 | Flags of the first hero in the briefing of a campaign that starts with a choice of heroes | reads the entry before the list, whatever is in memory there | takes the first choice | a read outside the list; it crashed the port |
 | Force feedback | an iFeel mouse if present | no such mouse; a gamepad shakes at a hit in battle, a new level and a lost hero | no device on the host |
-| Adventure map and world view under a finger, at the screen's edge and with Ctrl and the arrow keys | jumps from square to square; no touch | by squares too, and a finger moves them; with Smooth Movement, off by default, by the pixel at the same pace, and they settle on a whole square; with Free Scrolling, off too, they stay where they stop | touch screens; smooth scrolling is easier to follow, and the game sees whole squares |
+| Adventure map and world view under a finger, at the screen's edge and with Ctrl and the arrow keys | jumps from square to square; no touch | by squares too, and a finger moves them; with Smooth Movement, off by default, by the pixel at the same pace, and they settle on a whole square; with its choice Free, off too, they stay where they stop | touch screens; smooth scrolling is easier to follow, and the game sees whole squares |
 | Map that comes to a chosen hero or town, and to the first hero of a turn | jumps there | the same; with Smooth Movement it glides there in at most 0.45 s, except to the other level, and in a hot seat game it still jumps as a turn begins | the player sees where the place lies |
 | Heroes that walk, of the player and of others | two to four pictures for a square, 50 ms each | the same; with Smooth Movement as many as the display shows, in the same time and with the same pictures of the legs | the map moves with the hero, so the jumps are those of the whole view |
 | Screen behind large windows, such as the spell book and the tavern | as it was; dark by half behind the results of a battle | the same; with Soft Shadows, off by default, 35 percent darker and blurred, coming within 150 ms and going within 100, and only blurred behind the results; not behind messages, questions and the windows of the right button | the window stands out; only the display has it, the game's buffer does not |

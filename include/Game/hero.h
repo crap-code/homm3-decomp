@@ -147,6 +147,8 @@ extern bool gbSurrenderWin;
 
 // The town screen suppresses the hero list.
 extern i32 castleOpen;
+// Whether the hero's window can go to the hero before (-1) or after (1).
+bool HasHeroBeside(i32 step);
 // Campaign maps ignore custom experience below the starting roll's minimum.
 const i32 MIN_STARTING_HERO_EXPERIENCE = 40;
 

@@ -1,5 +1,8 @@
 #include <stdio.h>
 
+#include <utility>
+#include <vector>
+
 #include "winmgr.h"
 
 #include "additions.h"
@@ -401,6 +404,9 @@ bool heroWindowManager::IsTopWindow(const heroWindow* window) const
 //     display   |  4:3  |        16:9
 //     game      |  map  |  town  |  map
 //     margins   |   0   |   0    |  132
+//
+// The options windows may stay open meanwhile. They are drawn again on the
+// new map, from the lowest up, and keep that as what they stand on.
 void heroWindowManager::FitScreen()
 {
     // A click that still waits was meant for the screen as it is.
@@ -411,6 +417,12 @@ void heroWindowManager::FitScreen()
     MarginsAreOpenWithout(NULL, mapInStack);
     if (mapInStack && !gpAdvManager->MayFitScreen())
         return;
+    heroWindow* lowest = tailWindow;
+    while (lowest && lowest->LetsScreenFit())
+        lowest = lowest->prevWindow;
+    if (mapInStack ? !lowest || !(lowest->type & heroWindow::WIDE_MAP) : gbInDialog && lowest && !lowest->IsFullScreen())
+        return;
+    FinishBackdrop();
 
     const i32 marginBefore = screenMargin();
     const i32 columnsBefore = mapViewExtraColumns();
@@ -428,9 +440,29 @@ void heroWindowManager::FitScreen()
     if (!Bitmap16Bit::marginsOpen)
         FrameMargins();
     gpMouseManager->Enable();
+    // Those under a dialog sleep, once for each above them, and a sleeping
+    // widget takes no message, not even to draw itself.
+    std::vector<std::pair<heroWindow*, i32> > sleepers;
+    for (heroWindow* w = headWindow; w; w = w->nextWindow) {
+        i32 count = 0;
+        for (; w->IsAsleep(); ++count)
+            w->Sleep(false);
+        sleepers.push_back(std::make_pair(w, count));
+    }
     if (mapInStack)
         gpAdvManager->FitScreen(screenMargin() - marginBefore,
                                 mapViewExtraColumns() - columnsBefore);
+    else if (lowest)
+        lowest->MarginsChanged();
+    if (mapInStack) {
+        for (heroWindow* w = lowest->nextWindow; w; w = w->nextWindow) {
+            w->ReplaceBackground();
+            w->DrawWindow(false);
+        }
+    }
+    for (std::size_t i = 0; i < sleepers.size(); ++i)
+        for (i32 count = sleepers[i].second; count > 0; --count)
+            sleepers[i].first->Sleep(true);
     UpdateScreen();
 }
 
@@ -568,6 +600,8 @@ i32 heroWindowManager::DoDialog(heroWindow* dialogWindow,
                     while (!endFlag) {
                         PollSound();
                         Process1WindowsMessage();
+                        if (dialogWindow && dialogWindow->LetsScreenFit())
+                            FitScreen();
                         CarryOutScroll();
                         if (!TellMenuPointer(dialogWindow, told, msg))
                             msg = gpInputManager->GetEvent();

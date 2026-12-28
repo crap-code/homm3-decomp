@@ -134,6 +134,8 @@ public:
     {
         GotoPage(Page + 1);
     }
+    // Whether there is a page before (-1) or after (1) this one.
+    bool HasPageBeside(i32 step) const;
     static void Reset();
     virtual i32 WindowHandler(message& msg);
 

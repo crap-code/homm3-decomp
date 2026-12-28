@@ -153,6 +153,13 @@ void openMoreOptions()
 
 }
 
+// The panel lies on the leather.
+void TMainMenu::MarginsChanged()
+{
+    if (g_continue)
+        g_continue->Draw();
+}
+
 TMainMenu::TMainMenu()
     : heroWindow(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0)
 {

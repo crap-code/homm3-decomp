@@ -1731,9 +1731,12 @@ TOverviewWindow::TOverviewWindow()
     Widgets.push_back(new bitmapBorder(
         9, 555, 730, 19, OVERVIEW_ROLLOVER_BACK_ID,
         "TStatBar.pcx", widget::BITMAP_BORDER));
-    Widgets.push_back(new textWidget(
+    const widget* const lineBack = Widgets.back();
+    textWidget* const line = new textWidget(
         9, 556, 730, 18, NULL, "smalfont.fnt",
-        font::PRIMARY, OVERVIEW_ROLLOVER_TEXT_ID, font::CENTER_JUSTIFIED));
+        font::PRIMARY, OVERVIEW_ROLLOVER_TEXT_ID, font::CENTER_JUSTIFIED);
+    line->SetHints(hint_line::OVERVIEW_HINTS, lineBack);
+    Widgets.push_back(line);
 
     Widgets.push_back(new button(
         733, 4, 61, 18, OVERVIEW_FLAGGABLE_HOME_ID, "OvButn4.def"));

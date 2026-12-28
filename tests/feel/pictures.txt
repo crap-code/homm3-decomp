@@ -12,7 +12,7 @@ adventure/12-map-revealed bc731aa714a0ccef860b
 adventure/13-view-world 2017cadc726da8575e39
 adventure/14-puzzle 7ff099444c57e03b0f3f
 adventure/15-scenario-information 76f540a5aeb8ba37d469
-adventure/16-system-options 2072687d34ff16ab7c0e
+adventure/16-system-options aa51aa8428c265f1a77a
 adventure/17-spell-book f6d71e176fcff48f89cb
 adventure/19-underground d696d0d4254d303a1429
 adventure/20-elsewhere 715edf7be257959a2b74
@@ -61,7 +61,7 @@ new-game/03-scenario c61136d2affb9f977c57
 new-game/04-start 2ccb7299757f22d781c2
 new-game/05-end-turn 46a8bc76e6c6527371f7
 new-game/06-day-2 856189010aacca4c092d
-new-game/07-options 519d8213ca844a0b51c9
+new-game/07-options 4000e1da1abd0ffd9737
 new-game/08-save ba639b6ee3a77220b1e7
 panels/00 05675e4e11a81450c029
 panels/01-battle a2a362e6245ec77d796e

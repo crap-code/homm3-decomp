@@ -9,9 +9,9 @@
 #include "iconwdgt.h"
 #include "kb.h"
 #include "language.h"
-#include "leatherbutton.h"
 #include "message.h"
 #include "misc.h"
+#include "optionparts.h"
 #include "prefs.h"
 #include "resourcemanager.h"
 #include "sample.h"
@@ -22,16 +22,29 @@
 
 namespace {
 
-const i32 WINDOW_WIDTH = 512;
-const i32 WINDOW_HEIGHT = 448;
-const i32 LEFT = 30;
-const i32 RIGHT = 266;
-const i32 COLUMN_WIDTH = 216;
-const i32 HEADING_HEIGHT = 20;
-const i32 CHECK_STEP = 28;
+// The width of System Options, whose picture gives the parts.
+const char* const PICTURE = "SysOpBck.pcx";
+const i32 WINDOW_WIDTH = 481;
+const i32 WINDOW_HEIGHT = 447;
+const i32 PICTURE_HEIGHT = 487;
+const i32 BOTTOM_EDGE = 24;
+// Two columns with the same rows in both.
+const i32 LEFT = 24;
+const i32 RIGHT = 259;
+const i32 COLUMN_WIDTH = 198;
+const i32 CHECK_LEFT = 4;
+const i32 UPPER_SECTION = 55;
+const i32 FIRST_CHECK = 84;
+const i32 CHECK_STEP = 29;
+const i32 LOWER_SECTION = 177;
+const i32 FIRST_GROUP = 206;
+const i32 SECOND_GROUP = 269;
+const i32 LAST_CHECK = 332;
+const i32 LINE_TOP = 361;
+const i32 BUTTON_TOP = 374;
 
 struct TCheck {
-    i32 x;
+    i32 column;
     i32 y;
     const char* text;
     const char* help;
@@ -39,26 +52,37 @@ struct TCheck {
 };
 
 const TCheck g_checks[] = {
-    { LEFT, 80, HOMM3_CODE("options.wide_screen"), HOMM3_CODE("options.wide_screen.help"),
+    { LEFT, FIRST_CHECK, HOMM3_CODE("options.wide_screen"),
+      HOMM3_CODE("options.wide_screen.help"),
       &TAdditions::wideScreen },
-    { LEFT, 80 + CHECK_STEP, HOMM3_CODE("options.soft_shadows"),
-      HOMM3_CODE("options.soft_shadows.help"), &TAdditions::softShadows },
-    { LEFT, 80 + 2 * CHECK_STEP, HOMM3_CODE("options.opening_movies"),
+    { LEFT, FIRST_CHECK + CHECK_STEP, HOMM3_CODE("options.soft_shadows"),
+      HOMM3_CODE("options.soft_shadows.help"),
+      &TAdditions::softShadows },
+    { LEFT, FIRST_CHECK + 2 * CHECK_STEP, HOMM3_CODE("options.opening_movies"),
       HOMM3_CODE("options.opening_movies.help"), NULL },
-    { LEFT, 198, HOMM3_CODE("options.smooth_map"), HOMM3_CODE("options.smooth_map.help"),
-      &TAdditions::smoothMap },
-    { LEFT, 198 + CHECK_STEP, HOMM3_CODE("options.free_scrolling"),
-      HOMM3_CODE("options.free_scrolling.help"), &TAdditions::freeScroll },
-    { RIGHT, 80, HOMM3_CODE("options.smooth_battle"), HOMM3_CODE("options.smooth_battle.help"),
+    { RIGHT, FIRST_CHECK, HOMM3_CODE("options.smooth_battle"),
+      HOMM3_CODE("options.smooth_battle.help"),
       &TAdditions::smoothBattle },
-    { RIGHT, 80 + CHECK_STEP, HOMM3_CODE("options.turn_order"),
-      HOMM3_CODE("options.turn_order.help"), &TAdditions::turnOrder },
-    { RIGHT, 80 + 2 * CHECK_STEP, HOMM3_CODE("options.kills"), HOMM3_CODE("options.kills.help"),
+    { RIGHT, FIRST_CHECK + CHECK_STEP, HOMM3_CODE("options.turn_order"),
+      HOMM3_CODE("options.turn_order.help"),
+      &TAdditions::turnOrder },
+    { RIGHT, FIRST_CHECK + 2 * CHECK_STEP, HOMM3_CODE("options.kills"),
+      HOMM3_CODE("options.kills.help"),
       &TAdditions::killsInEstimate },
-    { RIGHT, 198, HOMM3_CODE("options.button_hints"), HOMM3_CODE("options.button_hints.help"),
+    { RIGHT, LAST_CHECK, HOMM3_CODE("options.button_hints"),
+      HOMM3_CODE("options.button_hints.help"),
       &TAdditions::buttonHints }
 };
 const i32 CHECK_COUNT = sizeof(g_checks) / sizeof(g_checks[0]);
+
+enum { MAP_BY_SQUARES, MAP_SMOOTH, MAP_FREE };
+
+i32 mapChoice()
+{
+    if (!gAdditions.smoothMap)
+        return MAP_BY_SQUARES;
+    return gAdditions.freeScroll ? MAP_FREE : MAP_SMOOTH;
+}
 
 enum { AUTOSAVE_OFF, AUTOSAVE_END, AUTOSAVE_BOTH };
 
@@ -69,31 +93,6 @@ i32 autosaveChoice()
     return gAdditions.autosaveStart ? AUTOSAVE_BOTH : AUTOSAVE_END;
 }
 
-class TField : public border {
-public:
-    TField(i32 x, i32 y, i32 w, i32 h) : border(x, y, w, h, NO_WIDGET_ID, widget::BORDER) {}
-    virtual void Draw() const
-    {
-        leather::DrawField(parentWindow->x + x, parentWindow->y + y, width, height);
-    }
-};
-
-// A line across the leather.
-class TGroove : public border {
-public:
-    TGroove(i32 x, i32 y, i32 w, i32 h) : border(x, y, w, h, NO_WIDGET_ID, widget::BORDER) {}
-    virtual void Draw() const
-    {
-        Bitmap16Bit* const screen = gpWindowManager->screenBitmap;
-        const i32 left = parentWindow->x + x;
-        const i32 top = parentWindow->y + y;
-        const bool lies = width > height;
-        screen->FillRect(left, top, lies ? width : 1, lies ? 1 : height, leather::Dark());
-        screen->FillRect(left + !lies, top + lies, lies ? width : 1, lies ? 1 : height,
-                         leather::Light());
-    }
-};
-
 }
 
 TMoreOptionsWindow::TMoreOptionsWindow()
@@ -101,49 +100,49 @@ TMoreOptionsWindow::TMoreOptionsWindow()
                 WINDOW_WIDTH, WINDOW_HEIGHT, SAVEBACK | DROP_SHADOW),
       m_changed(false)
 {
-    addFrame();
-    addHeading(LEFT, 20, language::Tr("options.more"), "bigfont.fnt", WINDOW_WIDTH - 2 * LEFT);
-    addHeading(LEFT, 56, language::Tr("options.picture"), "medfont.fnt", COLUMN_WIDTH);
-    addHeading(LEFT, 174, language::Tr("options.adventure_map"), "medfont.fnt", COLUMN_WIDTH);
-    addHeading(LEFT, 264, language::Tr("options.autosave"), "medfont.fnt", COLUMN_WIDTH);
-    addHeading(RIGHT, 56, language::Tr("options.battle"), "medfont.fnt", COLUMN_WIDTH);
-    addHeading(RIGHT, 174, language::Tr("options.controller"), "medfont.fnt", COLUMN_WIDTH);
-    addHeading(RIGHT, 232, language::Tr("options.rumble"), "medfont.fnt", COLUMN_WIDTH);
-    addHeading(RIGHT, 294, language::Tr("options.pointer_speed"), "medfont.fnt", COLUMN_WIDTH);
-    Widgets.push_back(new TGroove(WINDOW_WIDTH / 2 - 1, 56, 2, 296));
-    Widgets.push_back(new TGroove(LEFT, 360, WINDOW_WIDTH - 2 * LEFT, 2));
+    addBackground();
+    Widgets.push_back(new textWidget(26, 19, 432, 28, language::Tr("options.more"), "bigfont.fnt",
+                                     font::HEADING, NO_WIDGET_ID,
+                                     font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
+    addSection(LEFT, UPPER_SECTION, language::Tr("options.picture"));
+    addSection(RIGHT, UPPER_SECTION, language::Tr("options.battle"));
+    addSection(LEFT, LOWER_SECTION, language::Tr("options.adventure_map"));
+    addSection(RIGHT, LOWER_SECTION, language::Tr("options.controller"));
 
-    for (i32 i = 0; i < CHECK_COUNT; ++i) {
-        Widgets.push_back(new iconWidget(g_checks[i].x + 4, g_checks[i].y, 32, 24,
-                                         CHECK_FIRST_ID + i, "sysopchk.def"));
-        Widgets.push_back(new textWidget(
-            g_checks[i].x + 41, g_checks[i].y, COLUMN_WIDTH - 41, 24,
-            language::Tr(g_checks[i].text), "medfont.fnt", font::PRIMARY, NO_WIDGET_ID,
-            font::VERT_CENTER_JUSTIFIED));
-    }
-
+    const char* const map[] = { language::Tr("options.off"), language::Tr("options.on"),
+                                language::Tr("options.smooth_map.free") };
+    addGroup(LEFT, FIRST_GROUP, language::Tr("options.smooth_map"), MAP_FIRST_ID, map);
     const char* const autosave[] = { language::Tr("options.off"),
                                      language::Tr("options.autosave.end"),
                                      language::Tr("options.autosave.both") };
-    addRow(LEFT, 286, AUTOSAVE_FIRST_ID, autosave);
+    addGroup(LEFT, SECOND_GROUP, language::Tr("options.autosave"), AUTOSAVE_FIRST_ID, autosave);
+    addGroup(RIGHT, FIRST_GROUP, language::Tr("options.pointer_speed"), POINTER_SPEED_FIRST_ID,
+             NULL);
     const char* const rumble[] = { language::Tr("options.off"),
-                                   language::Tr("options.rumble.light"),
-                                   language::Tr("options.rumble.full") };
-    addRow(RIGHT, 254, RUMBLE_FIRST_ID, rumble);
-    static const char* const speeds[] = { "sysopb9.def", "sysob10.def", "sysob11.def" };
-    Widgets.push_back(new TField(RIGHT + 9, 315, 197, 34));
-    for (i32 i = 0; i < 3; ++i)
-        Widgets.push_back(new button(RIGHT + 11 + i * 65, 316, 62, 32,
-                                     POINTER_SPEED_FIRST_ID + i, speeds[i]));
+                                   language::Tr("options.rumble.low"),
+                                   language::Tr("options.rumble.high") };
+    addGroup(RIGHT, SECOND_GROUP, language::Tr("options.rumble"), RUMBLE_FIRST_ID, rumble);
 
-    Widgets.push_back(new TLeatherButton(LEFT, 384, 140, 24, ORIGINAL_ID,
-                                         language::Tr("options.original"), KEYCODE_O));
-    Widgets.push_back(new button(190, 372, 100, 48, DEFAULT_ID, "codefaul.def", 1, 0, false,
-                                 KEYCODE_D));
+    for (i32 i = 0; i < CHECK_COUNT; ++i) {
+        const TCheck& check = g_checks[i];
+        const i32 left = check.column + CHECK_LEFT;
+        Widgets.push_back(new iconWidget(left, check.y, 32, 24, CHECK_FIRST_ID + i,
+                                         "sysopchk.def"));
+        Widgets.push_back(new textWidget(left + 36, check.y, COLUMN_WIDTH - CHECK_LEFT - 36, 24,
+                                         language::Tr(check.text), "medfont.fnt", font::PRIMARY,
+                                         NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
+    }
+
+    const i32 WIDTH = TOptionButton::GOLD_WIDTH;
+    const i32 HEIGHT = TOptionButton::GOLD_HEIGHT;
+    Widgets.push_back(new TOptionButton(TOptionButton::GOLD, 28, BUTTON_TOP, WIDTH, HEIGHT,
+                                        ORIGINAL_ID, language::Tr("options.original"), KEYCODE_O));
+    Widgets.push_back(new button(246, BUTTON_TOP, WIDTH, HEIGHT, DEFAULT_ID, "codefaul.def", 1, 0,
+                                 false, KEYCODE_D));
     // The System Options or the main menu are behind this window, not the game.
-    button* const close = new button(316, 376, 166, 40, DIALOG_RETURN_OK, "scnrback.def",
-                                     button::eButtonNormal, button::eButtonSelected, false,
-                                     KEYCODE_ESCAPE);
+    TOptionButton* const close = new TOptionButton(
+        TOptionButton::GOLD, 357, BUTTON_TOP, WIDTH, HEIGHT, DIALOG_RETURN_OK,
+        language::Tr("options.return"), KEYCODE_ESCAPE);
     close->set_hotkey(KEYCODE_ENTER);
     Widgets.push_back(close);
 
@@ -162,59 +161,67 @@ TMoreOptionsWindow::~TMoreOptionsWindow()
         delete *it;
 }
 
-// The leather and the red edge of the game's message boxes, in the player's
-// color once there is a player. The pieces have no number, or the focus would
-// stop at them.
-void TMoreOptionsWindow::addFrame()
+// The frame and the title of System Options around plain leather. The frame has the player's color once there is a player.
+void TMoreOptionsWindow::addBackground()
 {
-    const i32 TILE = 256;
-    const i32 EDGE = 64;
-    for (i32 top = 0; top < WINDOW_HEIGHT; top += TILE)
-        for (i32 left = 0; left < WINDOW_WIDTH; left += TILE)
-            Widgets.push_back(new bitmapBorder(
-                left, top, TILE, WINDOW_HEIGHT - top < TILE ? WINDOW_HEIGHT - top : TILE, NO_WIDGET_ID,
-                "diboxbck.pcx", widget::BITMAP_BORDER));
-    const i32 columns = WINDOW_WIDTH / EDGE;
-    const i32 rows = WINDOW_HEIGHT / EDGE;
-    for (i32 row = 0; row < rows; ++row) {
-        for (i32 column = 0; column < columns; ++column) {
-            const bool isLeft = column == 0;
-            const bool isRight = column == columns - 1;
-            const bool isTop = row == 0;
-            const bool isBottom = row == rows - 1;
-            if (!isLeft && !isRight && !isTop && !isBottom)
-                continue;
-            i32 frame;
-            if (isTop)
-                frame = isLeft ? 0 : isRight ? 1 : 6;
-            else if (isBottom)
-                frame = isLeft ? 2 : isRight ? 3 : 7;
-            else
-                frame = isLeft ? 4 : 5;
-            iconWidget* const edge = new iconWidget(column * EDGE, row * EDGE, EDGE, EDGE, NO_WIDGET_ID,
-                                                    "dialgbox.def", frame);
-            Widgets.push_back(edge);
-            if (gpAdvManager && gpAdvManager->advWindow && gpGame)
-                edge->send_message(widget::WIDGET_SET_PLAYER_PALETTE_COLORS,
-                                   gpGame->GetLocalPlayerGamePos());
-        }
-    }
+    const i32 edgeTop = WINDOW_HEIGHT - BOTTOM_EDGE;
+    bitmapBorder* const top = new bitmapBorder(0, 0, WINDOW_WIDTH, edgeTop, NO_WIDGET_ID, PICTURE,
+                                               widget::BITMAP_BORDER);
+    if (gpAdvManager && gpAdvManager->advWindow && gpGame)
+        top->SetPlayerPaletteColors(gpGame->GetLocalPlayerGamePos());
+    Widgets.push_back(top);
+    Widgets.push_back(new TPicturePiece(0, edgeTop, WINDOW_WIDTH, BOTTOM_EDGE, PICTURE, 0,
+                                        PICTURE_HEIGHT - BOTTOM_EDGE));
+    const i32 TITLE_BOTTOM = 53;
+    Widgets.push_back(new TLeatherArea(LEFT, TITLE_BOTTOM, 437, edgeTop - TITLE_BOTTOM));
+    // The upright line, from the picture's part without a crossing one.
+    const i32 PART = 180;
+    for (i32 y = TITLE_BOTTOM; y < LINE_TOP; y += PART)
+        Widgets.push_back(new TPicturePiece(239, y, 4, LINE_TOP - y < PART ? LINE_TOP - y : PART,
+                                            PICTURE, 232, 60));
+    Widgets.push_back(new TPicturePiece(26, LINE_TOP, 218, 3, PICTURE, 238, 266));
+    Widgets.push_back(new TPicturePiece(244, LINE_TOP, 217, 3, PICTURE, 244, 266));
 }
 
-void TMoreOptionsWindow::addHeading(i32 x, i32 y, const char* text, const char* fontName, i32 width)
+// The dark box of the window's title, as small as its corners allow.
+void TMoreOptionsWindow::addSection(i32 x, i32 y, const char* heading)
 {
-    const i32 height = width > COLUMN_WIDTH ? 28 : HEADING_HEIGHT;
-    Widgets.push_back(new TField(x, y, width, height));
-    Widgets.push_back(new textWidget(x, y, width, height, text, fontName, font::HEADING,
-                                     NO_WIDGET_ID,
+    const i32 TITLE_TOP = 18;
+    const i32 TITLE_BOTTOM = 47;
+    const i32 TITLE_RIGHT = 461;
+    const i32 HALF = 12;
+    const i32 WIDTH = COLUMN_WIDTH / 2;
+    for (i32 lower = 0; lower < 2; ++lower) {
+        const i32 from = lower ? TITLE_BOTTOM - HALF : TITLE_TOP;
+        Widgets.push_back(new TPicturePiece(x, y + lower * HALF, WIDTH, HALF, PICTURE, 24, from));
+        Widgets.push_back(new TPicturePiece(x + WIDTH, y + lower * HALF, WIDTH, HALF, PICTURE,
+                                            TITLE_RIGHT - WIDTH, from));
+    }
+    Widgets.push_back(new textWidget(x + 2, y, COLUMN_WIDTH - 4, 2 * HALF, heading,
+                                     "medfont.fnt", font::HEADING, NO_WIDGET_ID,
                                      font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
 }
 
-void TMoreOptionsWindow::addRow(i32 x, i32 y, i32 firstID, const char* const* texts)
+// Without texts the choices are the arrows of the scroll speed.
+void TMoreOptionsWindow::addGroup(i32 x, i32 y, const char* heading, i32 firstID,
+                                  const char* const* texts)
 {
-    const i32 width = COLUMN_WIDTH / 3;
-    for (i32 i = 0; i < 3; ++i)
-        Widgets.push_back(new TLeatherButton(x + i * width, y, width, 30, firstID + i, texts[i], 0, true));
+    static const char* const speeds[] = { "sysopb9.def", "sysob10.def", "sysob11.def" };
+    const i32 WIDTH = TOptionButton::CHOICE_WIDTH;
+    const i32 HEIGHT = TOptionButton::CHOICE_HEIGHT;
+    // The scroll speed's frame, which has three places.
+    Widgets.push_back(new TPicturePiece(x, y, COLUMN_WIDTH, 58, PICTURE, 24, 187));
+    Widgets.push_back(new textWidget(x + 2, y + 1, 193, 20, heading, "medfont.fnt", font::HEADING,
+                                     NO_WIDGET_ID,
+                                     font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
+    for (i32 i = 0; i < 3; ++i) {
+        const i32 left = x + 4 + i * (WIDTH + 2);
+        if (texts)
+            Widgets.push_back(new TOptionButton(TOptionButton::CHOICE, left, y + 23, WIDTH,
+                                                HEIGHT, firstID + i, texts[i]));
+        else
+            Widgets.push_back(new button(left, y + 23, WIDTH, HEIGHT, firstID + i, speeds[i]));
+    }
 }
 
 void TMoreOptionsWindow::showRow(i32 firstID, i32 chosen)
@@ -231,6 +238,7 @@ void TMoreOptionsWindow::showAll()
         const i32 value = g_checks[i].value ? gAdditions.*g_checks[i].value : giShowIntro != 0;
         GetWidget(CHECK_FIRST_ID + i)->send_message(widget::WIDGET_SET_ICON_FRAME, value);
     }
+    showRow(MAP_FIRST_ID, mapChoice());
     showRow(AUTOSAVE_FIRST_ID, autosaveChoice());
     showRow(RUMBLE_FIRST_ID, gAdditions.rumble);
     showRow(POINTER_SPEED_FIRST_ID, gAdditions.pointerSpeed);
@@ -247,11 +255,10 @@ bool TMoreOptionsWindow::choose(i32 id)
             return true;
         }
         wanted.*value ^= 1;
+    } else if (id >= MAP_FIRST_ID && id < MAP_FIRST_ID + 3) {
         // A map that jumps by squares cannot stay between two.
-        if (value == &TAdditions::smoothMap && !wanted.smoothMap)
-            wanted.freeScroll = 0;
-        if (value == &TAdditions::freeScroll && wanted.freeScroll)
-            wanted.smoothMap = 1;
+        wanted.smoothMap = id != MAP_FIRST_ID + MAP_BY_SQUARES;
+        wanted.freeScroll = id == MAP_FIRST_ID + MAP_FREE;
     } else if (id >= AUTOSAVE_FIRST_ID && id < AUTOSAVE_FIRST_ID + 3) {
         gConfig.AutoSave = id != AUTOSAVE_FIRST_ID + AUTOSAVE_OFF;
         wanted.autosaveStart = id == AUTOSAVE_FIRST_ID + AUTOSAVE_BOTH;
@@ -275,6 +282,8 @@ const char* TMoreOptionsWindow::helpOf(i32 id) const
 {
     if (id >= CHECK_FIRST_ID && id < CHECK_FIRST_ID + CHECK_COUNT)
         return language::Tr(g_checks[id - CHECK_FIRST_ID].help);
+    if (id >= MAP_FIRST_ID && id < MAP_FIRST_ID + 3)
+        return language::Tr("options.smooth_map.help");
     if (id >= AUTOSAVE_FIRST_ID && id < AUTOSAVE_FIRST_ID + 3)
         return language::Tr("options.autosave.help");
     if (id >= RUMBLE_FIRST_ID && id < RUMBLE_FIRST_ID + 3)

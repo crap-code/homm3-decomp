@@ -391,7 +391,7 @@ void textEntryWidget::Draw() const
 
     // The chat's field covers the message line. Nobody writes in it now.
     if (Hints() != hint_line::NO_HINTS && !focus && Text.empty()) {
-        hint_line::Draw(Hints(), gpWindowManager->screenBitmap,
+        hint_line::Draw(*this, gpWindowManager->screenBitmap,
                         parentWindow->x + x, parentWindow->y + y, width, height);
         return;
     }

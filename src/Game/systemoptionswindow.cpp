@@ -14,12 +14,12 @@
 #include "language.h"
 #include "mainmenu.h"
 #include "message.h"
-#include "leatherbutton.h"
 #include "misc.h"
 #include "moreoptionswindow.h"
 #include "prefs.h"
 #include "remote.h"
 #include "netmsg.h"
+#include "optionparts.h"
 #include "sample.h"
 #include "soundmgr.h"
 #include "terrain.h"
@@ -49,13 +49,6 @@ static i32 shownAdventureHelp()
 // The options menu applies changes as the player makes them. DoModal
 // writes the preferences when the window closes and sends any change
 // to Quick Combat to the other players.
-// Seven lines stand where the original has six, which are 32 pixels apart. The
-// port's language switch needs the room below them, if there is one.
-static i32 checkRow(i32 row)
-{
-    return 55 + row * (language::Count() > 1 ? 27 : 30);
-}
-
 TSystemOptionsWindow::TSystemOptionsWindow()
     : CAdvPopup(159, 56, 481, 487,
                 SAVEBACK | DROP_SHADOW),
@@ -71,6 +64,12 @@ TSystemOptionsWindow::TSystemOptionsWindow()
         0, 0, 481, 487, BACKGROUND_ID, "SysOpBck.pcx", widget::BITMAP_BORDER);
     backgroundBorder->SetPlayerPaletteColors(gpGame->GetLocalPlayerGamePos());
     Widgets.push_back(backgroundBorder);
+    // The line above the gold buttons lies lower than in the picture, which
+    // makes room for More Options over it.
+    const bool hasLanguages = language::Count() > 1;
+    Widgets.push_back(new TPicturePiece(234, 266, 228, 3, "SysOpBck.pcx", 234, 270));
+    Widgets.push_back(new TPicturePiece(234, hasLanguages ? 292 : 287, 227, 3, "SysOpBck.pcx",
+                                        234, 266));
 
     // These two-frame buttons show frame 1 at rest and frame 0 when pressed.
     Widgets.push_back(new button(246, 298, 100, 48,
@@ -129,22 +128,22 @@ TSystemOptionsWindow::TSystemOptionsWindow()
         VIDEO_QUALITY_LOW, "sysob13.def"));
 
     Widgets.push_back(new iconWidget(
-        246, checkRow(0), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, 55, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         SHOW_PATH_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, checkRow(1), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, 87, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         MOVE_REMINDER_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, checkRow(2), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, 119, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         QUICK_COMBAT_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, checkRow(3), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, 151, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         VIDEO_SUBTITLES_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, checkRow(4), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, 183, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         TOWN_OUTLINES_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, checkRow(5), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, 215, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         ANIMATE_SPELLBOOK_ID, "sysopchk.def"));
 
     Widgets.push_back(label(
@@ -170,22 +169,22 @@ TSystemOptionsWindow::TSystemOptionsWindow()
         font::HEADING, font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
 
     Widgets.push_back(label(
-        282, checkRow(0), 182, 24, GENERAL_TEXT_SHOW_MOVE_PATH, "medfont.fnt",
+        282, 55, 182, 24, GENERAL_TEXT_SHOW_MOVE_PATH, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, checkRow(1), 182, 24, GENERAL_TEXT_SHOW_HERO_REMINDER, "medfont.fnt",
+        282, 87, 182, 24, GENERAL_TEXT_SHOW_HERO_REMINDER, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, checkRow(2), 182, 24, GENERAL_TEXT_QUICK_COMBAT, "medfont.fnt",
+        282, 119, 182, 24, GENERAL_TEXT_QUICK_COMBAT, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, checkRow(3), 182, 24, GENERAL_TEXT_VIDEO_SUBTITLES, "medfont.fnt",
+        282, 151, 182, 24, GENERAL_TEXT_VIDEO_SUBTITLES, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, checkRow(4), 182, 24, GENERAL_TEXT_TOWN_BUILDING_OUTLINES, "medfont.fnt",
+        282, 183, 182, 24, GENERAL_TEXT_TOWN_BUILDING_OUTLINES, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, checkRow(5), 182, 24, GENERAL_TEXT_SPELL_BOOK_ANIMATION, "medfont.fnt",
+        282, 215, 182, 24, GENERAL_TEXT_SPELL_BOOK_ANIMATION, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
 
     // The port's language switch, below the check boxes: the name of the
@@ -197,7 +196,7 @@ TSystemOptionsWindow::TSystemOptionsWindow()
     // The left arrow selects the previous language, the right arrow and
     // the button the next one.
     m_languageButton = NULL;
-    if (language::Count() > 1) {
+    if (hasLanguages) {
         m_languageButton = new textButton(
             301, 245, 108, 16, LANGUAGE_ID, "ovbutn3.def",
             language::Name(language::Current()), "smalfont.fnt",
@@ -210,8 +209,9 @@ TSystemOptionsWindow::TSystemOptionsWindow()
     }
 
     // Opens what the port adds to the original (additions.h).
-    m_moreButton = new TOpeningLine(246, checkRow(6), 210, MORE_OPTIONS_ID,
-                                    language::Tr("options.more"));
+    m_moreButton = new TOptionButton(TOptionButton::LEATHER, 246, hasLanguages ? 267 : 248, 211,
+                                     hasLanguages ? 24 : 32, MORE_OPTIONS_ID,
+                                     language::Tr("options.more.button"));
     Widgets.push_back(m_moreButton);
 
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {
@@ -343,7 +343,7 @@ void TSystemOptionsWindow::ShowLanguage()
         it->first->SetText((*GameText)[it->second]);
     if (m_languageButton)
         m_languageButton->SetText(language::Name(language::Current()));
-    m_moreButton->SetText(language::Tr("options.more"));
+    m_moreButton->SetText(language::Tr("options.more.button"));
     ReplaceBackground();
     DrawWindow(false);
     gpWindowManager->UpdateScreen();

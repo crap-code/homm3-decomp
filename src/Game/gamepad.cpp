@@ -601,7 +601,7 @@ bool GoesBackOnly(const message& msg)
 
 void Rumble(ERumble moment)
 {
-    // How strongly at Full, and for how long.
+    // How strongly at HIGH, and for how long.
     static const struct {
         float strength;
         i32 milliseconds;
