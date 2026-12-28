@@ -943,7 +943,8 @@ bool open(const char* title, bool fullscreen)
     const bool known = SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &bounds);
     if (const std::optional<i32> fixed = fixedMargin())
         g_wantedMargin = *fixed;
-    else if (known && fills)
+    // A console's window has the size of the display from the start.
+    else if (known && (flags & SDL_WINDOW_FULLSCREEN))
         g_wantedMargin = marginFor(bounds.w, bounds.h);
     if (g_replay) {
         for (const ReplayAction& action : g_replay->actions) {
