@@ -87,8 +87,11 @@ public:
         UpdateScreen(limits.iMinX, limits.iMinY, limits.Width(), limits.Height());
     }
     // The pointer's x for a window. Beside a window that fills the game's
-    // screen the pointer holds to the edge.
+    // screen the pointer holds to the edge, but beside a battle and the main
+    // menu it is where it is.
     i32 PointerX(i32 x) const;
+    // False beside a town: a click there would reach a building at the edge.
+    bool TakesClickAt(i32 x) const;
     // Draws the leather beside a window that fills the game's screen. What
     // stood on it (sidepanel.h) is gone.
     void FrameMargins();

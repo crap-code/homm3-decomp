@@ -38,4 +38,22 @@ private:
     bool m_isChoice;
 };
 
+// A line among check boxes that opens a window: an arrow stands in place of the
+// mark. The whole line takes the click.
+//
+//     [ v ]  Quick Combat
+//     [ > ]  More Options
+class TOpeningLine : public button {
+public:
+    TOpeningLine(i32 x, i32 y, i32 width, i32 id, const char* text);
+    virtual ~TOpeningLine();
+    virtual void Draw() const;
+    void SetText(const char* text) { m_text = text; }
+
+private:
+    std::string m_text;
+    font* m_font;
+    Bitmap816* m_leather;
+};
+
 #endif

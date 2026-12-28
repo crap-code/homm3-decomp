@@ -28,6 +28,7 @@
 #include "soundmgr.h"
 #include "spelleffect_flags.h"
 #include "terrain.h"
+#include "text.h"
 #include "textresource.h"
 #include "textwdgt.h"
 #include "town.h"
@@ -421,6 +422,11 @@ void combatManager::CombatMessage(i32 command)
 
     case SELECT_TENT:
         strcpy(gText, (*GameText)[GENERAL_TEXT_VIEW_HERO_STATS]);
+#if HOMM3_FIX_BUGS
+        // The click opens the spell book; only the right button shows the stats.
+        if (!InPlacementPhase)
+            strcpy(gText, gCombatWindowHelp[COMBAT_HELP_CAST_SPELL].Rollover);
+#endif
         break;
 
     case SELECT_ENEMY_TENT:

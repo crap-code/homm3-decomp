@@ -4,6 +4,7 @@
 #include "army.h"
 #include "cmbtmgr.h"
 #include "font.h"
+#include "game.h"
 #include "language.h"
 #include "resourcemanager.h"
 #include "screen.h"
@@ -23,7 +24,10 @@ const i32 PORTRAIT_HEIGHT = 64;
 const i32 ROW = 70;
 const i32 FIRST_ROW = 30;
 const i32 ROWS = 8;
-const i32 ORDER_WIDTH = PORTRAIT_WIDTH + 8;
+const i32 BAND = 6;
+const i32 ORDER_WIDTH = PORTRAIT_WIDTH + 2 * BAND + 8;
+// How far the two sides stand apart, where there is room.
+const i32 LONGEST_SHIFT = 40;
 
 struct TShownTurn {
     i32 creature;
@@ -41,22 +45,62 @@ u16 shade(i32 red, i32 green, i32 blue)
     return static_cast<u16>(RGBto16(red, green, blue));
 }
 
+// The colors of the players' flags; creatures without a player are grey.
+u16 colorOf(i32 side)
+{
+    static const u8 s_colors[][3] = { { 255, 0, 0 }, { 49, 82, 255 }, { 156, 115, 82 },
+                                      { 66, 148, 41 }, { 255, 132, 0 }, { 140, 41, 165 },
+                                      { 8, 156, 165 }, { 198, 123, 140 }, { 148, 148, 148 } };
+    const i32 NOBODY = 8;
+    const i32 player = gpCombatManager->iPlayer[side];
+    const u8* const color = s_colors[player >= 0 && player < NOBODY ? player : NOBODY];
+    return shade(color[0], color[1], color[2]);
+}
+
+bool isLocal(i32 side)
+{
+    const i32 player = gpCombatManager->iPlayer[side];
+    return player >= 0 && player < kNumPlayers && gpGame->IsLocalHuman(player);
+}
+
+// Who acts now. Two players at one computer are told apart by their names.
+const char* headingOf(i32 side)
+{
+    if (isLocal(COMBAT_ATTACKER) && isLocal(COMBAT_DEFENDER))
+        return gpGame->player[gpCombatManager->iPlayer[side]].GetName();
+    return isLocal(side) ? language::Tr("battle.your_turn") : language::Tr("battle.enemy_turn");
+}
+
+// The sides stand as on the battlefield, each with its player's color:
+//
+//     Your Turn
+//     |[portrait]
+//     |[portrait]
+//           [portrait]|
+//     |[portrait]
 void drawOrder(const std::vector<TShownTurn>& order)
 {
     // Between the picture's edge and the end of the display.
-    const i32 left = EDGE + (screenMargin() - EDGE - PORTRAIT_WIDTH) / 2;
+    const i32 room = screenMargin() - EDGE - ORDER_WIDTH;
+    const i32 shift = room < LONGEST_SHIFT ? room : LONGEST_SHIFT;
+    const i32 left = EDGE + (screenMargin() - EDGE - PORTRAIT_WIDTH - shift) / 2;
     Painting painting(EDGE, 0, screenMargin() - EDGE, SCREEN_HEIGHT);
     Bitmap16Bit& canvas = painting.Canvas();
-    const i32 x = painting.X() - EDGE + left;
-    smallFont->DrawBoundedString(language::Tr("battle.turn_order"), &canvas, x - 4, 10,
-                                 PORTRAIT_WIDTH + 8, 16, font::HEADING, font::CENTER_JUSTIFIED);
+    const i32 first = painting.X() - EDGE + left;
+    smallFont->DrawBoundedString(headingOf(order[0].side), &canvas, painting.X() + 2, 10,
+                                 screenMargin() - EDGE - 4, 16, font::HEADING,
+                                 font::CENTER_JUSTIFIED);
     CSprite* const portraits = ResourceManager::GetSprite("twcrport.def");
     for (size_t i = 0; i < order.size(); ++i) {
         const i32 y = FIRST_ROW + static_cast<i32>(i) * ROW;
+        const bool defends = order[i].side == COMBAT_DEFENDER;
+        const i32 x = first + (defends ? shift : 0);
         portraits->DrawInterface(order[i].creature + 2, 0, 0, PORTRAIT_WIDTH, PORTRAIT_HEIGHT,
                                  &canvas, x, y, false);
-        const u16 frame = i ? shade(132, 99, 49) : shade(255, 226, 140);
+        const u16 frame = i ? colorOf(order[i].side) : shade(255, 226, 140);
         canvas.FrameRect(x - 1, y - 1, PORTRAIT_WIDTH + 2, PORTRAIT_HEIGHT + 2, frame);
+        canvas.FillRect(defends ? x + PORTRAIT_WIDTH + 2 : x - 2 - BAND, y - 2, BAND,
+                        PORTRAIT_HEIGHT + 4, colorOf(order[i].side));
         if (!i)
             canvas.FrameRect(x - 2, y - 2, PORTRAIT_WIDTH + 4, PORTRAIT_HEIGHT + 4, frame);
         char count[16];
@@ -106,7 +150,7 @@ void ShowTurnOrder()
     if (gAdditions.turnOrder && Fits(ORDER_WIDTH) && gpCombatManager->mainWindow
         && !gpCombatManager->IsQuickCombat() && !gpCombatManager->InPlacementPhase) {
         for (const army* stack : gpCombatManager->TurnOrder(ROWS)) {
-            const TShownTurn turn = { stack->armyType, stack->numTroops, stack->group };
+            const TShownTurn turn = { stack->armyType, stack->numTroops, stack->get_controlling_side() };
             order.push_back(turn);
         }
     }

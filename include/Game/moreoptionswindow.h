@@ -28,7 +28,6 @@ public:
     virtual i32 WindowHandler(message& msg);
 
     enum EWidgetIDs {
-        FRAME_ID = 200,
         // The check boxes, in the order of g_checks.
         CHECK_FIRST_ID = 300,
         // Three in a row for each of these.

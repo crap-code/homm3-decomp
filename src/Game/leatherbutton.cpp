@@ -72,3 +72,48 @@ void TLeatherButton::Draw() const
                               height, chosen || pressed || !m_isChoice ? font::PRIMARY : font::PRIMARY_DIM,
                               font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED);
 }
+
+namespace {
+
+// As sysopchk.def and the text beside it.
+const i32 BOX_WIDTH = 32;
+const i32 BOX_HEIGHT = 24;
+const i32 TEXT_LEFT = 36;
+
+}
+
+TOpeningLine::TOpeningLine(i32 x, i32 y, i32 width, i32 id, const char* text)
+    : button(x, y, width, BOX_HEIGHT, id, "ovbutn3.def", 0, 1, false, 0), m_text(text),
+      m_font(ResourceManager::GetFont("medfont.fnt")),
+      m_leather(ResourceManager::GetBitmap816("diboxbck.pcx"))
+{
+}
+
+TOpeningLine::~TOpeningLine()
+{
+    ResourceManager::Dispose(m_font);
+    ResourceManager::Dispose(m_leather);
+}
+
+void TOpeningLine::Draw() const
+{
+    if (!(status & WIDGET_DRAWN))
+        return;
+    Bitmap16Bit* const screen = gpWindowManager->screenBitmap;
+    const i32 left = parentWindow->x + x;
+    const i32 top = parentWindow->y + y;
+    const bool pressed = (status & WIDGET_SELECTED) != 0;
+    m_leather->Draw(0, 0, BOX_WIDTH, BOX_HEIGHT, screen, left, top, false);
+    leather::DrawField(left, top, BOX_WIDTH, BOX_HEIGHT);
+    // The arrow gets shorter by the column, over its own shadow.
+    const i32 HALF = 6;
+    const i32 arrow = left + BOX_WIDTH / 2 - HALF / 2 + pressed;
+    const i32 middle = top + BOX_HEIGHT / 2 + pressed;
+    for (i32 shift = 1; shift >= 0; --shift) {
+        for (i32 i = 0; i < HALF; ++i)
+            screen->FillRect(arrow + i + shift, middle - (HALF - i) + shift, 1, 2 * (HALF - i),
+                             shift ? leather::Dark() : leather::Gold());
+    }
+    m_font->DrawBoundedString(m_text.c_str(), screen, left + TEXT_LEFT, top, width - TEXT_LEFT,
+                              height, font::PRIMARY, font::VERT_CENTER_JUSTIFIED);
+}

@@ -630,6 +630,7 @@ most, for 21:9. Nothing is stretched. A narrower window has bars.
   the game's own pictures.
 - Towns, battles, the kingdom overview, the puzzle map and the menus keep
   their size in the middle, between the dialog boxes' leather.
+- A click beside a town or a battle does nothing.
 - Smaller windows stand on the wide map.
 
 A window that changes its shape changes the screen too, once it has kept its
@@ -651,7 +652,7 @@ widths and compares the saved games byte for byte.
 
 ## More Options
 
-A button in the System Options, or O in the main menu, opens the window with
+A line among the check boxes of the System Options, or O in the main menu, opens the window with
 what the port adds to the game. Its settings are in `registry.reg` with the
 others. They change what is shown and told, never the rules, the random draws
 or the format of a saved game.
@@ -1365,8 +1366,8 @@ compares the port's screenshots with the hashes in
 `pictures --save-reference` writes for those that equalled the original's in
 every pixel. A second hash in a line is the picture of a build with
 `HOMM3_FIX_BUGS`, which tells another rumour in the tavern. The two pictures of
-the System Options are the port's: they have the button for More Options, and
-equal the original's without it. After a change
+the System Options are the port's: More Options stands among the check boxes,
+which are closer together for it. After a change
 that means to alter the picture, compare with the original again.
 
 **The browser.** The `timing` run of `web/test/browser-test.mjs` clicks in
@@ -1659,7 +1660,7 @@ Names such as Smooth Movement are choices in [More Options](#more-options).
 | Heroes that walk, of the player and of others | two to four pictures for a square, 50 ms each | the same; with Smooth Movement as many as the display shows, in the same time and with the same pictures of the legs | the map moves with the hero, so the jumps are those of the whole view |
 | Screen behind large windows, such as the spell book and the tavern | as it was; dark by half behind the results of a battle | the same; with Soft Shadows, off by default, 35 percent darker and blurred, coming within 150 ms and going within 100, and only blurred behind the results; not behind messages, questions and the windows of the right button | the window stands out; only the display has it, the game's buffer does not |
 | Creatures that walk or fly and missiles in a battle | a new place with each picture of the animation | the same; with Smooth Movement as many places as the display shows, in the same time | movement is easier to follow; the battle is decided before it is drawn |
-| Order of the turns in a battle | not shown | the same; with Turn Order, off by default, the next stacks beside the battlefield, if the screen is wide enough | what the player can work out from the speeds; good and bad morale are not foretold |
+| Order of the turns in a battle | not shown | the same; with Turn Order, off by default, the next stacks beside the battlefield, each on its side and in its player's color, if the screen is wide enough | what the player can work out from the speeds; good and bad morale are not foretold |
 | Estimate of an attack | the damage | the same; with Kills in Estimate, off by default, the creatures that would die too | what the player can work out from the health |
 | Autosave | as a turn ends | the same; with Both, also as a turn begins, after the events of the day, as another file | a turn can be played again |
 | Main menu | five entries | a panel beside them on a wide screen goes on with the last game | fewer steps |
