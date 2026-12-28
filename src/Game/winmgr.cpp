@@ -5,6 +5,7 @@
 #include "bitmap16.h"
 #include "bitmap816.h"
 #include "focus.h"
+#include "gamepad.h"
 #include "global.h"
 #include "inputmgr.h"
 #include "kb.h"
@@ -247,6 +248,7 @@ i32 heroWindowManager::DoDialog(heroWindow* dialogWindow,
                     while (!endFlag) {
                         PollSound();
                         Process1WindowsMessage();
+                        CarryOutScroll();
                         if (!TellMenuPointer(dialogWindow, told, msg))
                             msg = gpInputManager->GetEvent();
                         msg.window = dialogWindow;
@@ -331,6 +333,7 @@ i32 heroWindowManager::DoDialogDraw(heroWindow* dialogWindow,
                     while (!endFlag) {
                         PollSound();
                         Process1WindowsMessage();
+                        CarryOutScroll();
                         msg = gpInputManager->GetEvent();
                         msg.window = dialogWindow;
                         gpMouseManager->Main(msg);

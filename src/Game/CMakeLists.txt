@@ -88,6 +88,7 @@ target_sources(Heroes3 PRIVATE
   focus.cpp
   ../ResourceManager/font.cpp
   game.cpp
+  gamepad.cpp
   gametypewindow.cpp
   ../ResourceManager/genericresource.cpp
   global.cpp
