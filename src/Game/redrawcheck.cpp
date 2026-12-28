@@ -93,7 +93,7 @@ Picture gamesBuffer()
     return { buffer->GetMap(), buffer->GetPitch() / 2 };
 }
 
-void compare(const char* where, const SLimitData& area, const Picture& picture,
+void compare(utf8::View where, const SLimitData& area, const Picture& picture,
              const Picture& reference, bool leaveOutPointer);
 
 // The buffer as the display shows it, behind a large window too.
