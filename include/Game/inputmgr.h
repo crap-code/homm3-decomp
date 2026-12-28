@@ -133,6 +133,8 @@ public:
     i32 GetCurrQuals();
     void SetKeyCodeType(i32 newType);
     void ForceMouseMove();
+    // Queues a key's press and release, as if the player had pressed it.
+    void PressKey(i32 key);
 };
 
 extern inputManager* gpInputManager;

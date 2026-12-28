@@ -239,6 +239,7 @@ class CHighScoreEdit : public textEntryWidget {
 public:
     CHighScoreEdit* m_nextEdit;
     CHighScoreEdit* m_prevEdit;
+    bool m_offered = false;  // the keyboard on the screen
 
     CHighScoreEdit(i32 textWidgetX, i32 textWidgetY,
         i32 textWidgetWidth, i32 textWidgetHeight, i32 textStringSize,
@@ -253,6 +254,23 @@ public:
     {
         m_nextEdit = NULL;
         m_prevEdit = NULL;
+    }
+
+    // There is nothing else to do here, so that the keyboard on the screen
+    // opens by itself, once the window is there.
+    virtual i32 Main(message& msg)
+    {
+        if (!m_offered && focus && msg.id == MESSAGE_NONE) {
+            m_offered = true;
+            EditWholeText();
+        }
+        return textEntryWidget::Main(msg);
+    }
+
+    virtual void OnWholeText(bool accepted)
+    {
+        if (accepted)
+            gpInputManager->PressKey(KEYCODE_ENTER);
     }
 
     virtual i32 OnKeyPress(message& msg)

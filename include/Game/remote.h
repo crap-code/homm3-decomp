@@ -219,11 +219,23 @@ public:
         if (activated)
             return CChatEdit::OnKeyPress(msg);
 
+        const bool wholeText = AsksForWholeText(msg);
         if (GetCharPressed(msg) == KEYCODE_TAB) {
             Activate();
+            if (wholeText)
+                EditWholeText();
             return 1;
         }
         return 0;
+    }
+
+    // Return leaves an empty line open, so that one closes like a cancelled one.
+    virtual void OnWholeText(bool accepted)
+    {
+        if (accepted && Text.length() > 0)
+            OnEnter(message());
+        else
+            OnEscape(message());
     }
 
     virtual i32 OnEscape(message msg)

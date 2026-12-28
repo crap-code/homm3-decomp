@@ -34,6 +34,10 @@ void up(Finger finger, std::uint64_t time, const Give& give);
 // The system took the finger away, and it does not click.
 void cancel(Finger finger, const Give& give);
 
+// The system had a window of its own over the game. A finger that is still down
+// from there does nothing.
+void comeBackFromKeyboard();
+
 // To be called often, for what only takes time.
 void poll(std::uint64_t time, const Give& give);
 

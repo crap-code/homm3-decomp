@@ -143,6 +143,10 @@ void start();
 // when the player used the mouse since the last call.
 void poll(bool mouse, const Give& give);
 
+// The system had a window of its own over the game, whose buttons are not for
+// the game.
+void comeBackFromKeyboard();
+
 // The steps of a scroll that a replay's drag gives, whose rest waits for the
 // next one until the scroll ends.
 void drag(const ReplayAction& action, const Give& give);

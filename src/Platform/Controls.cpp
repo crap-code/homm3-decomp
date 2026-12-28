@@ -3,6 +3,7 @@
 #include "Platform/Focus.h"
 #include "Platform/Gamepad.h"
 #include "Platform/Input.h"
+#include "Platform/ScreenKeyboard.h"
 #include "Window.h"
 
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include <cstdlib>
 #include <iterator>
 #include <optional>
+#include <utility>
 
 namespace platform::controls {
 namespace {
@@ -66,7 +68,8 @@ const KeyButton kKeyButtons[] = {
     // Elsewhere Backspace, which repeats (kRepeatingButtons).
     { buttonStickL, nullptr },
     { buttonStickR, "Tab", kForWindow },
-    { buttonSelect, nullptr },
+    // Where a text field has the keys, the keyboard on the screen.
+    { buttonSelect, "F12", kEditWholeText },
     // Elsewhere the focus or the arrow keys (kRepeatingButtons).
     { buttonLeft, nullptr },
     { buttonUp, nullptr },
@@ -101,6 +104,8 @@ const ScreenButton kScreenButtons[] = {
     { Screen::Map, { buttonStart, nullptr } },
     { Screen::Map, { buttonSide, "C" } },     // the spell book
     { Screen::Map, { buttonZR, "M" } },       // the hero goes on
+    { Screen::Map, { buttonStickR, "Tab", kEditWholeText } },  // the chat line
+    { Screen::Battle, { buttonStickR, "Tab", kEditWholeText } },
     { Screen::Map, { buttonSelect, "V" } },   // the world view
     // The cross opens what else has only a small button beside the map. The
     // arrow keys would move the hero, and a slip would cost movement.
@@ -152,6 +157,9 @@ struct Pad {
     u32 up() const { return before & ~now.buttons; }
 };
 Pad g_pad;
+// The system's window was over the game, and what is held down since.
+bool g_wasAway = false;
+u32 g_unseen = 0;
 std::uint64_t g_lastTime = 0;  // nanoseconds
 
 // --- The drawn pointer ------------------------------------------------------------
@@ -942,11 +950,21 @@ void drag(const ReplayAction& action, const Give& give)
                   static_cast<float>(-action.columns), static_cast<float>(-action.rows), give);
 }
 
+void comeBackFromKeyboard()
+{
+    g_wasAway = true;
+}
+
 void poll(bool mouse, const Give& give)
 {
     const Devices before = g_pad.now;
     g_pad.before = before.buttons;
     g_pad.now = readDevices();
+    // What went down in the keyboard on the screen was not for the game.
+    if (std::exchange(g_wasAway, false))
+        g_unseen = g_pad.now.buttons & ~before.buttons;
+    g_unseen &= g_pad.now.buttons;
+    g_pad.now.buttons &= ~g_unseen;
     // A game that computed for long does not make the pointer jump.
     const float seconds = std::min(static_cast<float>(g_pad.now.time - g_lastTime) / 1e9f, 0.05f);
     g_lastTime = g_pad.now.time;

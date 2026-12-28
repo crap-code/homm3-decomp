@@ -52,6 +52,14 @@ public:
     i8 cursorFlashOn;
     bool focus;
     char GetCharPressed(message& msg);
+    // The player edits the whole text in the keyboard on the screen, if there is
+    // one (Platform/ScreenKeyboard.h). True if the text changed.
+    bool EditWholeText();
+    // The key asks for that keyboard.
+    static bool AsksForWholeText(const message& msg);
+    // It was closed: accepted, or else cancelled. Where the text is the window's
+    // whole answer, the field gives it.
+    virtual void OnWholeText(bool accepted) {}
     virtual void OnSetFocus();
     virtual void OnKillFocus();
     virtual void SetText(utf8::View new_text);

@@ -1759,6 +1759,13 @@ public:
             g_scenarioSelectionWindow->SetCurrentMap(-1, true);
         return ret;
     }
+
+    // Saves. The window asks first when there is a game of that name.
+    virtual void OnWholeText(bool accepted)
+    {
+        if (accepted)
+            gpInputManager->PressKey(KEYCODE_ENTER);
+    }
 };
 
 // The right panel shows the selected scenario or the network chat. Chat

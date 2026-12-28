@@ -87,6 +87,7 @@ public:
         if (activated)
             return CGameChatEdit::OnKeyPress(msg);
 
+        const bool wholeText = AsksForWholeText(msg);
         if (GetCharPressed(msg) == KEYCODE_TAB) {
             g_combatWindow->OnChatActivate(true);
             activated = true;
@@ -95,6 +96,8 @@ public:
             Draw();
             gpWindowManager->UpdateScreen(
                 x + parentWindow->x, y + parentWindow->y, width, height);
+            if (wholeText)
+                EditWholeText();
             return 1;
         }
         return 0;
