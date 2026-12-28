@@ -157,7 +157,7 @@ std::uint64_t g_lastTime = 0;  // nanoseconds
 // --- The drawn pointer ------------------------------------------------------------
 
 // Between two pixels; the game keeps whole ones.
-Point g_pointer = { window::kWidth / 2.0f, window::kHeight / 2.0f };
+Point g_pointer = { window::kGameWidth / 2.0f, window::kHeight / 2.0f };
 
 struct Place {
     i32 x = 0;
@@ -192,7 +192,9 @@ void followPointer()
 void placePointer(Point at, const Give& give)
 {
     const Place before = whole(g_pointer);
-    g_pointer = { std::clamp(at.x, 0.0f, window::kWidth - 1.0f), std::clamp(at.y, 0.0f, window::kHeight - 1.0f) };
+    const float margin = static_cast<float>(window::margin());
+    g_pointer = { std::clamp(at.x, -margin, window::kGameWidth + margin - 1.0f),
+                  std::clamp(at.y, 0.0f, window::kHeight - 1.0f) };
     if (whole(g_pointer) != before)
         give(pointerAction(Kind::Move, g_pointer));
 }

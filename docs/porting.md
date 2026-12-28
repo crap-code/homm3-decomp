@@ -588,6 +588,42 @@ same saved games as the Linux build, byte for byte. Wine does not pass
 there cannot use SDL's dummy drivers. Network play is not available, as on
 the other systems.
 
+## The width of the screen
+
+The game's screen takes the shape of the window: 800 x 600 on a 4:3 display,
+about 960 x 600 on a 16:10 one, 1064 x 600 on a 16:9 one and 1400 x 600 at
+most, for 21:9. Nothing is stretched. A narrower window has bars.
+
+    x -margin    0                          800   800 + margin
+          +-------+---------------------------+-------+
+          |       |  every screen of 800x600  |       |
+          +-------+---------------------------+-------+
+          |<------------ the adventure map ---------->|
+
+- The adventure map and View World are as wide as the screen, with their panel
+  at the right edge. The outermost columns may be cut; the middle one is where
+  it always was. The frame, rollover strip and resource bar are widened from
+  the game's own pictures.
+- Towns, battles, the kingdom overview, the puzzle map and the menus keep
+  their size in the middle, between the dialog boxes' leather.
+- Smaller windows stand on the wide map.
+
+A window that changes its shape changes the screen too, once it has kept its
+size for a fifth of a second and the adventure map rests or a menu is there.
+In a town or a battle the old width stays until the map is back
+(`heroWindowManager::FitScreen`).
+
+The CMake option `HOMM3_WIDE_SCREEN` has it, `ON` by default; with `OFF` the
+screen is always the original's 800 x 600, as it is in the browser. The environment variable `HOMM3_SCREEN_WIDTH` sets a width for one
+run, for the tests.
+
+The width is only what the player sees. The computer players, the path search
+and the random numbers know nothing of it. Dimension Door and Scuttle Boat
+reached any square on the original's screen; they still reach those 19
+columns, and no more on a wider one. The test `widths` plays a week at several
+widths and compares the saved games byte for byte.
+
+
 ## The browser
 
 The browser build is the same program compiled by Emscripten for
@@ -1518,6 +1554,8 @@ Windows path needs it; each keeps the Windows behaviour.
   code that has nothing to do with Windows are the C++ they stand for;
   [packed_words.h](../include/Game/packed_words.h) packs the two numbers
   of a reward.
+- `screen.h` has the margins beside the 800 columns
+  ([The width of the screen](#the-width-of-the-screen)).
 - `lodfile.cpp` calls `platform::beforeLoading` before it looks for an
   item, which shows the last drawing.
 - `mapcell.cpp` draws as many random numbers as VC6's code does: `resize`
@@ -1559,6 +1597,7 @@ Windows path needs it; each keeps the Windows behaviour.
 | Shown parts of windows | marks, panels, bars, hints and buttons that keep an old picture ([Corrected drawing](#corrected-drawing)) | drawn or shown whole | faults of the original; pixels only |
 | Flags of the first hero in the briefing of a campaign that starts with a choice of heroes | reads the entry before the list, whatever is in memory there | takes the first choice | a read outside the list; it crashed the port |
 | Force feedback | an iFeel mouse if present | never present | no device on the host |
+| Width of the adventure map and world view (not in the browser) | 19 columns, 800 pixels | as wide as the display's shape, up to 1400 pixels ([The width of the screen](#the-width-of-the-screen)) | wide displays; the rules still use the 19 |
 
 ## Assumptions about the processor
 

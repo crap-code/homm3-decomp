@@ -36,6 +36,7 @@ const platform::system::WindowKind platform::system::kWindow = {
     SDL_WINDOW_HIGH_PIXEL_DENSITY,
     SDL_SCALEMODE_NEAREST,
     FullScreen::ByGame,
+    ScreenShape::Window,
 };
 
 void platform::system::sleepUntil(std::chrono::steady_clock::time_point moment)

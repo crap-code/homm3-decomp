@@ -199,6 +199,15 @@ void mouseManager::SetPointer(i32 new_frame, mouseManager::EPointerSet new_set)
 
 static bool InUpdate = false;
 
+// Where the game's rectangle is on a surface: the display starts with the
+// screen's left margin.
+static RECT PlaceOn(platform::Surface surface, RECT area)
+{
+    if (surface == lpFrontBuffer)
+        platform::offsetRect(&area, screenMargin(), 0);
+    return area;
+}
+
 // Separate rectangles let us save and draw the new pointer on the front
 // buffer before restoring the old background. Where the rectangles
 // overlap, erase and redraw in a work surface and post their union once.
@@ -248,12 +257,12 @@ void mouseManager::Update(bool bForceIt)
     new_rect.top = ImageY;
     new_rect.right = ImageX + Sprite->GetWidth();
     new_rect.bottom = ImageY + Sprite->GetHeight();
-    if (new_rect.left < 0)
-        new_rect.left = 0;
+    if (new_rect.left < -screenMargin())
+        new_rect.left = -screenMargin();
     if (new_rect.top < 0)
         new_rect.top = 0;
-    if (new_rect.right > SCREEN_WIDTH)
-        new_rect.right = SCREEN_WIDTH;
+    if (new_rect.right > SCREEN_WIDTH + screenMargin())
+        new_rect.right = SCREEN_WIDTH + screenMargin();
     if (new_rect.bottom > SCREEN_HEIGHT)
         new_rect.bottom = SCREEN_HEIGHT;
 
@@ -280,7 +289,7 @@ void mouseManager::Update(bool bForceIt)
         work_rect.top = 0;
         work_rect.right = screen_rect.right - screen_rect.left;
         work_rect.bottom = screen_rect.bottom - screen_rect.top;
-        platform::blitSurface(MouseWorkSurface, work_rect, lpFrontBuffer, screen_rect);
+        platform::blitSurface(MouseWorkSurface, work_rect, lpFrontBuffer, PlaceOn(lpFrontBuffer, screen_rect));
 
         RECT old_rect;
         old_rect = LastDraw;
@@ -293,7 +302,7 @@ void mouseManager::Update(bool bForceIt)
             new_rect, ImageX - screen_rect.left,
             ImageY - screen_rect.top);
 
-        platform::blitSurface(lpFrontBuffer, screen_rect, MouseWorkSurface, work_rect);
+        platform::blitSurface(lpFrontBuffer, PlaceOn(lpFrontBuffer, screen_rect), MouseWorkSurface, work_rect);
     }
 
     InUpdate = false;
@@ -319,9 +328,10 @@ void mouseManager::SaveAndDraw(
                          dst_rect.bottom - dst_rect.top};
         RECT src_rect = save_rect;
         platform::offsetRect(&src_rect, dst_rect.left - x, dst_rect.top - y);
-        platform::blitSurface(save_surface, save_rect, dst_surface, dst_rect);
+        const RECT place = PlaceOn(dst_surface, dst_rect);
+        platform::blitSurface(save_surface, save_rect, dst_surface, place);
         if (iHideCount == 0)
-            platform::blitSurface(dst_surface, dst_rect, MouseSurface, src_rect, true);
+            platform::blitSurface(dst_surface, place, MouseSurface, src_rect, true);
     }
 }
 
@@ -334,7 +344,7 @@ void mouseManager::RestoreUnderlying(
         src_rect.top = 0;
         src_rect.right = dst_rect.right - dst_rect.left;
         src_rect.bottom = dst_rect.bottom - dst_rect.top;
-        platform::blitSurface(surface, dst_rect, SaveMouseSurface, src_rect);
+        platform::blitSurface(surface, PlaceOn(surface, dst_rect), SaveMouseSurface, src_rect);
     }
 }
 
@@ -383,7 +393,7 @@ void mouseManager::CheckUpdate()
         update_time = GameTime::NextFrameTime(update_time, kUpdatePeriod);
         Update(false);
         if (platform::onWindowThread()) {
-            if (CurrentX < 0 || CurrentX >= SCREEN_WIDTH
+            if (CurrentX < -screenMargin() || CurrentX >= SCREEN_WIDTH + screenMargin()
                 || CurrentY < 0 || CurrentY >= SCREEN_HEIGHT) {
                 if (!SystemPointerIsOn) {
                     ShowSystemCursor(true);

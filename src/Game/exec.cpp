@@ -226,6 +226,7 @@ void executive::MainLoop()
     i32 told = 0;
     while (!done) {
         Process1WindowsMessage();
+        gpWindowManager->FitScreen();
         CarryOutScroll();
         if (!TellMenuPointer(gpWindowManager->GetTopWindow(), told, execMessage))
             execMessage = gpInputManager->GetEvent();

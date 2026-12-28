@@ -18,6 +18,7 @@
 #include "../../src/Platform/Files.h"
 #include "../../src/Platform/Host.h"
 #include "../../src/Platform/InputReplay.h"
+#include "../../src/Platform/Window.h"
 #include "text_compare.h"
 #include "Platform/File.h"
 #include "Platform/Folder.h"
@@ -229,6 +230,8 @@ void checkReplayFormat()
         "+1 key-down \"Left Shift\" U+0444\n"
         "+1 right-down 1 2\n"
         "+1 right-up 1 2\n"
+        "+0 screen 1064\n"
+        "+1 move 725r 305\n"
         "+1 focus-lost\n"
         "+1 focus-gained\n"
         "+1 minimize\n"
@@ -243,7 +246,7 @@ void checkReplayFormat()
     std::vector<platform::ReplayAction> actions;
     std::string error;
     check(platform::parseReplay(script, actions, error), "the replay parses: " + error);
-    check(actions.size() == 20, "twenty actions");
+    check(actions.size() == 22, "twenty-two actions");
     std::string written;
     for (const platform::ReplayAction& action : actions)
         written += platform::formatAction(action) + "\n";
@@ -252,14 +255,23 @@ void checkReplayFormat()
     bool same = again.size() == actions.size();
     for (std::size_t i = 0; same && i < actions.size(); ++i) {
         same = again[i].time == actions[i].time && again[i].kind == actions[i].kind
-            && again[i].x == actions[i].x && again[i].y == actions[i].y
+            && again[i].x == actions[i].x && again[i].fromRight == actions[i].fromRight && again[i].y == actions[i].y
             && again[i].columns == actions[i].columns && again[i].rows == actions[i].rows
+            && again[i].width == actions[i].width
             && again[i].name == actions[i].name && again[i].status == actions[i].status
             && again[i].seconds == actions[i].seconds && again[i].typed == actions[i].typed;
     }
     check(same, "formatAction and parseReplay agree");
     check(!actions.empty() && actions[0].seconds == 1766400000, "the date");
+    check(!platform::parseReplay("0 screen 799\n", again, error)
+              && !platform::parseReplay("0 screen 1401\n", again, error),
+          "a screen is 800 to 1400 wide");
     check(!platform::parseReplay("5 date 1\n", again, error), "a date belongs at time 0");
+    check(platform::parseReplay("0 move 725r 305\n0 move 725 305\n", again, error)
+              && again[0].x == 725 && again[0].fromRight && again[1].x == 725
+              && !again[1].fromRight,
+          "an x with an r goes with the right edge");
+    check(!platform::parseReplay("0 move 725 305r\n", again, error), "a y has no r");
 }
 
 i32 encoded(u32 character, i32 codePage)

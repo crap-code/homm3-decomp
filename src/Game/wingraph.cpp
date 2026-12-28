@@ -56,6 +56,26 @@ void SetPlayerPaletteColors(TPalette24& pal, i32 whichPlayer)
            32 * 3);
 }
 
+// Both bitmaps draw into the memory of the back buffer.
+static void MakeBackBuffer()
+{
+    lpBackBuffer = platform::createSurface(canvasWidth(), SCREEN_HEIGHT);
+    const platform::SurfacePixels surface = platform::surfacePixels(lpBackBuffer);
+    if (gpWindowManager->screenBitmap)
+        gpWindowManager->screenBitmap->referenceScreen(surface.width, surface.height,
+                                                       surface.pitch, surface.pixels,
+                                                       screenMargin());
+    InitWin.referenceScreen(surface.width, surface.height, surface.pitch, surface.pixels,
+                            screenMargin());
+}
+
+// The screen changed its width.
+void FitBackBuffer()
+{
+    platform::releaseSurface(lpBackBuffer);
+    MakeBackBuffer();
+}
+
 // Copy the changed part of the back buffer to the display. If the pointer
 // overlaps it, save the pixels underneath, draw the pointer for the copy,
 // then put the original pixels back.
@@ -81,11 +101,14 @@ void RobAppBlit(tagRECT* comb_rect)
         || comb_rect->bottom <= comb_rect->top)
         return;
 
+    // Both surfaces start with the left margin.
+    RECT surfaceRect = *comb_rect;
+    platform::offsetRect(&surfaceRect, screenMargin(), 0);
     if (gpMouseManager->LastDraw.right <= comb_rect->left
         || comb_rect->right <= gpMouseManager->LastDraw.left
         || gpMouseManager->LastDraw.bottom <= comb_rect->top
         || comb_rect->bottom <= gpMouseManager->LastDraw.top) {
-        platform::blitSurface(lpFrontBuffer, *comb_rect, lpBackBuffer, *comb_rect);
+        platform::blitSurface(lpFrontBuffer, surfaceRect, lpBackBuffer, surfaceRect);
     } else {
         while (gpMouseManager->isBusy())
             ;
@@ -93,7 +116,9 @@ void RobAppBlit(tagRECT* comb_rect)
         sourceRect = pointerRect;
         platform::offsetRect(&sourceRect, -gpMouseManager->LastDraw.left,
                    -gpMouseManager->LastDraw.top);
-        platform::blitSurface(SaveMouseSurface, sourceRect, lpBackBuffer, pointerRect);
+        RECT backPointerRect = pointerRect;
+        platform::offsetRect(&backPointerRect, screenMargin(), 0);
+        platform::blitSurface(SaveMouseSurface, sourceRect, lpBackBuffer, backPointerRect);
         const bool showsPointer = gpMouseManager->IsVis() && gpMouseManager->Sprite
             && gpMouseManager->GetFrame() >= 0;
         if (showsPointer)
@@ -101,14 +126,14 @@ void RobAppBlit(tagRECT* comb_rect)
                 pointerRect.left - gpMouseManager->ImageX,
                 pointerRect.top - gpMouseManager->ImageY,
                 pointerRect.right - pointerRect.left, pointerRect.bottom - pointerRect.top,
-                InitWin.GetMap(),
-                pointerRect.left, pointerRect.top, InitWin.GetWidth(),
+                InitWin.GetMap() - screenMargin(),
+                backPointerRect.left, pointerRect.top, canvasWidth(),
                 InitWin.GetHeight(), InitWin.GetPitch(), false, true);
 
-        platform::blitSurface(lpFrontBuffer, *comb_rect, lpBackBuffer, *comb_rect);
+        platform::blitSurface(lpFrontBuffer, surfaceRect, lpBackBuffer, surfaceRect);
 
         if (showsPointer)
-            platform::blitSurface(lpBackBuffer, pointerRect, SaveMouseSurface, sourceRect);
+            platform::blitSurface(lpBackBuffer, backPointerRect, SaveMouseSurface, sourceRect);
     }
 }
 
@@ -118,9 +143,7 @@ void InitGraphics()
     lpFrontBuffer = platform::openScreen(&PixelFormat);
     ResourceManager::SetPixelFormat(PixelFormat.red, PixelFormat.green, PixelFormat.blue);
 
-    lpBackBuffer = platform::createSurface(SCREEN_WIDTH, SCREEN_HEIGHT);
-    const platform::SurfacePixels surface = platform::surfacePixels(lpBackBuffer);
-    InitWin.reference(surface.width, surface.height, surface.pitch, surface.pixels);
+    MakeBackBuffer();
 
     // The pointer image, drawn with cyan as its transparent colour.
     MouseSurface = platform::createSurface(64, 64);
