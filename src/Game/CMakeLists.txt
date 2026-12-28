@@ -48,7 +48,7 @@ target_sources(Heroes3 PRIVATE
   additions.cpp
   hintline.cpp
   lastgame.cpp
-  leatherbutton.cpp
+  optionparts.cpp
   moreoptionswindow.cpp
   sidepanel.cpp
   backdrop.cpp

@@ -2766,6 +2766,14 @@ static void handle_backpack_click(i32 code, u8 right_mouse)
     }
 }
 
+// Other heroes are not on show in a town (SetupHeroView).
+bool HasHeroBeside(i32 step)
+{
+    const i32 index = g_selectedHeroIndex + step;
+    return !castleOpen && g_selectedHeroIndex >= 0 && index >= 0
+        && index < gpGame->GetLocalPlayer()->numHeroes;
+}
+
 i32 THeroScreenWindow::ExitDialog(message& msg)
 {
     gpWindowManager->dialogReturn = DIALOG_RETURN_OK;
@@ -2804,11 +2812,9 @@ i32 THeroScreenWindow::WindowHandler(message& msg)
     }
 
     if (msg.id == MESSAGE_KEY_UP) {
-        // Other heroes are not on show then (SetupHeroView).
-        if (const i32 step = castleOpen ? 0 : HeroStep(msg.codeX)) {
-            const i32 index = g_selectedHeroIndex + step;
-            if (g_selectedHeroIndex >= 0 && index >= 0 && index < localPlayer->numHeroes)
-                ShowHero(index);
+        if (const i32 step = HeroStep(msg.codeX)) {
+            if (HasHeroBeside(step))
+                ShowHero(g_selectedHeroIndex + step);
         }
         switch (msg.codeX) {
         case KEYCODE_LEFT_SHIFT:
@@ -3488,9 +3494,12 @@ THeroScreenWindow::THeroScreenWindow()
         "hpsyyy.pcx", widget::BITMAP_BORDER));
     Widgets.push_back(new bitmapBorder(
         8, 559, 656, 19, STATUS_BAR_BORDER_ID, "HeroBar.pcx", widget::BITMAP_BORDER));
-    Widgets.push_back(new textWidget(
+    const widget* const lineBack = Widgets.back();
+    textWidget* const line = new textWidget(
         8, 559, 656, 19, NULL, "smalfont.fnt",
-        font::PRIMARY, STATUS_BAR_ID, font::CENTER_JUSTIFIED));
+        font::PRIMARY, STATUS_BAR_ID, font::CENTER_JUSTIFIED);
+    line->SetHints(hint_line::HERO_HINTS, lineBack);
+    Widgets.push_back(line);
     Widgets.push_back(new textWidget(
         68, 204, 90, 18, NULL, "smalfont.fnt",
         font::PRIMARY, SPECIALTY_TEXT_ID, font::LEFT_JUSTIFIED));

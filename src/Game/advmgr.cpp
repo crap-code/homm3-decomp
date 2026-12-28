@@ -7840,8 +7840,7 @@ void advManager::PlaceMap(type_point point, i32 x, i32 y)
 
 bool advManager::MayFitScreen() const
 {
-    return status == STATUS_ACTIVE && advWindow && gpWindowManager->IsTopWindow(advWindow)
-        && !bHeroMoving && gpCurPlayer && gpCurPlayer->IsLocalHuman();
+    return status == STATUS_ACTIVE && advWindow && !bHeroMoving && gpCurPlayer && gpCurPlayer->IsLocalHuman();
 }
 
 void advManager::FitScreen(i32 wider, i32 moreColumns)
@@ -7850,8 +7849,12 @@ void advManager::FitScreen(i32 wider, i32 moreColumns)
     map_origin.x -= moreColumns;
     lastHoverX = lastHoverY = NO_HOVER;
     advWindow->FitScreen(wider);
-    RedrawAdvScreen();
-    ForceNewHover();
+    // With a window above it the window manager shows the whole, and the pointer
+    // is that window's.
+    const bool onTop = gpWindowManager->IsTopWindow(advWindow);
+    RedrawAdvScreen(onTop);
+    if (onTop)
+        ForceNewHover();
 }
 
 bool advManager::InSpellRange(i32 column)

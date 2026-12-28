@@ -377,6 +377,12 @@ void TSpellbookWindow::Close(bool update)
     heroWindow::Close(update);
 }
 
+bool TSpellbookWindow::HasPageBeside(i32 step) const
+{
+    const bitmapBorder* const corner = step < 0 ? PreviousPageWidget : NextPageWidget;
+    return (corner->status & widget::WIDGET_ACTIVE) != 0;
+}
+
 // A spell in several schools uses the hero's best school on the All tab.
 // On a single school's tab the same spell uses that school's frame.
 void TSpellbookWindow::GotoPage(i32 page)

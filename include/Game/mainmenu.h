@@ -32,6 +32,8 @@ public:
         CONTINUE_ID
     };
 
+    virtual void MarginsChanged();
+
     enum EOtherWidgetIDs {
         BACKGROUND_ID = 200,
         TITLE_ID,

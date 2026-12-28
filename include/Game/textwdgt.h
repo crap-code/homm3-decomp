@@ -46,11 +46,20 @@ public:
     utf8::View GetText() { return Text; }
 
     // A message line that shows the gamepad's buttons while it is empty.
-    void SetHints(hint_line::EHints hints) { m_hints = hints; }
+    // One without its own background names the widget that has it.
+    void SetHints(hint_line::EHints hints, const widget* back = NULL)
+    {
+        m_hints = hints;
+        m_hintsBack = back;
+        hint_line::AddLine(this);
+    }
     hint_line::EHints Hints() const { return m_hints; }
+    const widget* HintsBack() const { return m_hintsBack; }
+    mutable hint_line::TState m_hintState;
 
 private:
     hint_line::EHints m_hints = hint_line::NO_HINTS;
+    const widget* m_hintsBack = NULL;
 };
 
 inline void textWidget::SetColor(font::TColor new_color)

@@ -117,6 +117,11 @@ public:
     void Sleep(bool sleep);
     // The window manager skips sleeping windows.
     bool IsAsleep() const { return m_sleepCount > 0; }
+    // Whether the screen may take another width under this open window
+    // (heroWindowManager::FitScreen).
+    virtual bool LetsScreenFit() const { return false; }
+    // The leather beside the window was drawn again.
+    virtual void MarginsChanged() {}
     bool IsFullScreen() const { return width >= SCREEN_WIDTH && height >= SCREEN_HEIGHT; }
 
     virtual ~heroWindow();

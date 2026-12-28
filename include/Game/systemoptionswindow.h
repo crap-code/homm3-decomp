@@ -9,6 +9,7 @@
 #include "advmgr_popup.h"
 #include "font.h"
 
+class TOptionButton;
 class textButton;
 class textWidget;
 
@@ -21,6 +22,7 @@ public:
     using CAdvPopup::DoModal;
     void DoModal();
     virtual i32 WindowHandler(message& msg);
+    virtual bool LetsScreenFit() const { return true; }
 
     bool bPrefsChanged;
 
@@ -39,7 +41,7 @@ private:
 
     std::vector<std::pair<textWidget*, i32> > m_labels;
     textButton* m_languageButton;
-    class TOpeningLine* m_moreButton;
+    TOptionButton* m_moreButton;
     // The adventure window's help text on its status line when this window
     // opened, or -1.
     i32 m_adventureHelp;

@@ -210,6 +210,7 @@ SDL_Texture* g_texture = nullptr;
 i32 g_margin = 0;
 i32 g_wantedMargin = 0;
 bool g_wide = HOMM3_WIDE_SCREEN;
+bool g_wideChanged = false;  // by the player, not by the window
 std::vector<std::uint16_t> g_screen(kGameWidth * kHeight);
 bool g_dirty = true;
 // Drawn since the last picture; what was drawn twice counts twice.
@@ -539,6 +540,7 @@ void followWindow()
     static i32 seen = -1;
     static i32 told = -1;
     static std::uint64_t since = 0;
+    static bool rests = false;
     i32 w;
     i32 h;
     if (g_minimized || !g_renderer || fixedMargin() || !SDL_GetRenderOutputSize(g_renderer, &w, &h)
@@ -548,10 +550,12 @@ void followWindow()
     if (now != seen) {
         seen = now;
         since = SDL_GetTicksNS();
+        rests = g_wideChanged;
     }
+    g_wideChanged = false;
     if (told < 0)
         told = g_wantedMargin;
-    if (seen == told || SDL_GetTicksNS() - since < kSizeRests)
+    if (seen == told || (!rests && SDL_GetTicksNS() - since < kSizeRests))
         return;
     told = seen;
     ReplayAction action;
@@ -871,6 +875,7 @@ i32 marginOfWidth(i32 width)
 
 void setWide(bool wide)
 {
+    g_wideChanged = g_wideChanged || (g_renderer && g_wide != wide);
     g_wide = wide;
 }
 

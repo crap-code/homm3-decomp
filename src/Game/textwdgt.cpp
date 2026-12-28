@@ -41,6 +41,8 @@ textWidget::textWidget(i32 textWidgetX, i32 textWidgetY,
 
 textWidget::~textWidget()
 {
+    if (m_hints != hint_line::NO_HINTS)
+        hint_line::RemoveLine(this);
     ResourceManager::Dispose(Font);
 }
 
@@ -159,10 +161,9 @@ void textWidget::Draw() const
             drawX, drawY, width, height,
             gGamePalette->Palette[BackColor]);
     }
-    if (m_hints != hint_line::NO_HINTS && Text.empty()) {
-        hint_line::Draw(m_hints, gpWindowManager->screenBitmap, drawX, drawY, width, height);
+    if (m_hints != hint_line::NO_HINTS
+        && hint_line::Draw(*this, gpWindowManager->screenBitmap, drawX, drawY, width, height))
         return;
-    }
     i32 colorScheme;
     if (status & WIDGET_DIMMED)
         colorScheme = Color + font::DIM_COLOR_OFFSET;

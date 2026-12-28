@@ -10,14 +10,18 @@
 //
 //     +------------- More Options -------------+
 //     |     Picture       |      Battle        |
+//     | [v] Wide Screen   | [v] Turn Order     |
+//     |  ...              |  ...               |
 //     |  Adventure Map    |    Controller      |
-//     |     Autosave      |  Rumble, Pointer   |
+//     | Smooth Movement   | Pointer Speed      |
+//     | Autosave          | Rumble             |
+//     |                   | [v] Button Hints   |
 //     +----------------------------------------+
-//     | Original Game      DEFAULT      RETURN |
+//     | ORIGINAL GAME        DEFAULT    RETURN |
 //     +----------------------------------------+
 //
-// System Options opens it, and the main menu. A change shows at once, but the
-// screen takes another width only when the window has closed.
+// System Options opens it, and the main menu. A change shows at once, the
+// width of the screen too.
 class TMoreOptionsWindow : public CAdvPopup {
 public:
     TMoreOptionsWindow();
@@ -26,11 +30,13 @@ public:
     // Shows the window and saves what the player changed.
     void DoModal();
     virtual i32 WindowHandler(message& msg);
+    virtual bool LetsScreenFit() const { return true; }
 
     enum EWidgetIDs {
         // The check boxes, in the order of g_checks.
         CHECK_FIRST_ID = 300,
         // Three in a row for each of these.
+        MAP_FIRST_ID = 320,
         AUTOSAVE_FIRST_ID = 330,
         RUMBLE_FIRST_ID = 340,
         POINTER_SPEED_FIRST_ID = 350,
@@ -39,9 +45,10 @@ public:
     };
 
 private:
-    void addFrame();
-    void addHeading(i32 x, i32 y, const char* text, const char* fontName, i32 width);
-    void addRow(i32 x, i32 y, i32 firstID, const char* const* texts);
+    void addBackground();
+    void addSection(i32 x, i32 y, const char* heading);
+    void addGroup(i32 x, i32 y, const char* heading, i32 firstID,
+                  const char* const* texts);
     void showAll();
     void showRow(i32 firstID, i32 chosen);
     // False for a widget that sets nothing.
