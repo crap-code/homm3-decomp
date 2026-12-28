@@ -90,6 +90,8 @@ const std::uint64_t kHomeTime = 250000000;
 bool g_away = false;
 std::uint64_t g_lifted = 0;
 
+bool g_wasAway = false;
+
 ReplayAction plainAction(Kind kind)
 {
     ReplayAction action;
@@ -294,8 +296,15 @@ void remove(Finger finger, bool clicks, std::uint64_t time, const Give& give)
 
 }
 
+void comeBackFromKeyboard()
+{
+    g_wasAway = true;
+}
+
 void down(Finger finger, Point at, std::uint64_t time, const Give& give)
 {
+    if (g_wasAway)
+        return;
     remove(finger, false, time, give);
     g_held.push_back({ finger, at });
     if (g_held.size() == 1) {
@@ -346,6 +355,7 @@ void cancel(Finger finger, const Give& give)
 
 void poll(std::uint64_t time, const Give& give)
 {
+    g_wasAway = false;
     if (const Resting* resting = std::get_if<Resting>(&g_state)) {
         if (secondsBetween(resting->since, time) >= kRestSeconds) {
             press(Kind::RightDown, resting->start, give);

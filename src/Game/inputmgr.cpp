@@ -379,3 +379,21 @@ void inputManager::ForceMouseMove()
     }
     bufferBusy = 0;
 }
+
+void inputManager::PressKey(i32 key)
+{
+    const i32 ids[] = { MESSAGE_KEY_DOWN, MESSAGE_KEY_UP };
+    for (const i32 id : ids) {
+        message* e = &iBuffer[iTail];
+        *e = message();
+        e->id = id;
+        e->codeX = key;
+        e->codeY = e->mouseX = e->mouseY = e->qualifier = e->extra = 0;
+        iTail++;
+        iTail %= MAX_NUM_MESSAGES;
+        if (iHead == iTail) {
+            iHead++;
+            iHead %= MAX_NUM_MESSAGES;
+        }
+    }
+}

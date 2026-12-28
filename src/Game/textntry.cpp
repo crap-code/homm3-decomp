@@ -2,6 +2,9 @@
 
 #include "textntry.h"
 
+#include "Platform/CodePages.h"
+#include "Platform/ScreenKeyboard.h"
+
 #include "bitmap16.h"
 #include "bitmap816.h"
 #include "global.h"
@@ -9,6 +12,7 @@
 #include "inputmgr.h"
 #include "kb.h"
 #include "kbwin.h"
+#include "language.h"
 #include "message.h"
 #include "resourcemanager.h"
 #include "window.h"
@@ -167,6 +171,14 @@ i32 textEntryWidget::OnKeyPress(message& msg)
 {
     if (!focus)
         return 0;
+    if (AsksForWholeText(msg)) {
+        if (!EditWholeText())
+            return MESSAGE_DISPATCH_CONSUME;
+        msg.id = MESSAGE_WIDGET;
+        msg.codeX = WIDGET_SELECT;
+        msg.codeY = id;
+        return MESSAGE_DISPATCH_FORWARD;
+    }
     if (IgnoreKey(msg))
         return 0;
 
@@ -342,6 +354,8 @@ i32 textEntryWidget::Main(message& msg)
                     if (parentWindow)
                         parentWindow->SetFocus(id);
                 }
+                // The parent reads the new text for the selection below.
+                EditWholeText();
                 msg.id = MESSAGE_WIDGET;
                 msg.codeX = WIDGET_SELECT;
                 msg.codeY = id;
@@ -502,4 +516,64 @@ void textEntryWidget::SetAutoDraw(bool b)
     autoDraw = b;
     if (autoDraw && !textBack && !saveBack)
         saveBack = new CTextEntrySave(textWidth, textHeight);
+}
+
+bool textEntryWidget::AsksForWholeText(const message& msg)
+{
+    return msg.extra == platform::kEditWholeText;
+}
+
+// The new text goes in as keystrokes, so that each kind of field applies its own
+// rules to it: End, Backspace until nothing is left, then the characters.
+bool textEntryWidget::EditWholeText()
+{
+    if (!platform::editText)
+        return false;
+    const auto press = [this](i32 scanCode, u32 typed) {
+        message key;
+        key.id = MESSAGE_KEY_DOWN;
+        key.codeX = scanCode;
+        key.codeY = key.mouseX = key.mouseY = key.qualifier = 0;
+        key.extra = typed;
+        return OnKeyPress(key) != 0;
+    };
+    // A chat line that is not open takes no keys.
+    if (!press(KEYCODE_END, 0))
+        return false;
+
+    std::u32string text;
+    for (const char* at = Text.c_str(); *at; ++at) {
+        const u32 character = platform::characterOfByte(language::CodePage(), static_cast<u8>(*at));
+        // The keyboard starts empty for a text of double-byte characters.
+        if (!character) {
+            text.clear();
+            break;
+        }
+        text += static_cast<char32_t>(character);
+    }
+    const std::u32string before = text;
+    const bool accepted = platform::editText(text, bufferSize - 1);
+    if (!accepted || text == before) {
+        OnWholeText(accepted);
+        return false;
+    }
+
+    const i32 backspace = 0x0e;  // its scan code
+    while (Text.length() > 0) {
+        const std::size_t length = Text.length();
+        press(backspace, 0);
+        if (Text.length() >= length)
+            break;
+    }
+    for (const char32_t character : text) {
+        if (character < ' ')
+            continue;
+        // The field of a save's name goes by the key: of these two it
+        // refuses the first, for what no file name may have.
+        const bool notInNames = character < 128
+            && strchr("\\/.:*?\"<>|@%~", static_cast<char>(character)) != NULL;
+        press(notInNames ? KEYCODE_SLASH : KEYCODE_A, character);
+    }
+    OnWholeText(true);
+    return true;
 }
