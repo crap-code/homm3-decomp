@@ -94,6 +94,9 @@ if(NOT status EQUAL 0)
   message(FATAL_ERROR "focus: the map did not come back as it should\n${output}")
 endif()
 message(STATUS "focus: ${output}")
+# With the order of the turns, which a new player does not see. A tower has a
+# turn but no portrait.
+file(APPEND "${WORK}/start/user/registry.reg" "\"Show Turn Order\"=dword:00000001\n")
 run(battles redraw-battles.replay "HOMM3_REDRAW_CHECK=${WORK}/battles/check"
     HOMM3_REDRAW_COMBATS=1-9)
 checked(battles DrawFrame 5000 PlayAnimation 1000 PowEffect 500)
