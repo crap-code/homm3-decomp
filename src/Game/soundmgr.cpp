@@ -71,6 +71,24 @@ char currentStream[260] = {0};
 char waitingStream[260] = {0};
 i32 g_mp3ResumePositionCount = 0;
 
+#if HOMM3_FIX_BUGS
+// The game does not wait for a track that fades. What it asks for meanwhile is
+// done when the fade is over:
+//
+//     game     stop A ------ stop ---- start A
+//     task     |-- A fades out --|skip|-- A fades in --|
+//
+// A task holds section_MP3_change and changes the music.
+bool g_musicChanges = false;
+// The current track fades out, so it does not count as playing.
+bool g_musicFadesOut = false;
+// Another volume was chosen meanwhile.
+bool g_volumeWaits = false;
+// Counts the requests. A stop that waited is void once a track was asked for.
+intptr_t g_musicRequest = 0;
+intptr_t g_lastStart = 0;
+#endif
+
 void soundManager::SetMusicVolume()
 {
     if (gbNoSound)
@@ -78,6 +96,12 @@ void soundManager::SetMusicVolume()
 
     i32 vol = ConvertVolume(MILES_MAX_VOLUME, VOLUME_TYPE_MUSIC);
 
+#if HOMM3_FIX_BUGS
+    if (g_musicChanges) {
+        g_volumeWaits = true;
+        return;
+    }
+#endif
     platform::enterCriticalSection(&gpSoundManager->section_MP3_change);
     platform::enterCriticalSection(&gpSoundManager->section_sound_call);
     if (vol != 0) {
@@ -579,9 +603,34 @@ void soundManager::service_sounds()
     platform::leaveCriticalSection(&section_sound_call);
 }
 
-void PLATFORM_CALL ProcessMP3Stop(void* nothing)
+#if HOMM3_FIX_BUGS
+static void beginMusicChange()
 {
+    platform::enterCriticalSection(&gpSoundManager->section_MP3_change);
+    g_musicChanges = true;
+}
+
+static void endMusicChange()
+{
+    g_musicChanges = false;
+    if (g_volumeWaits && !bInShutDown) {
+        g_volumeWaits = false;
+        gpSoundManager->SetMusicVolume();
+    }
+    platform::leaveCriticalSection(&gpSoundManager->section_MP3_change);
+}
+#endif
+
+void PLATFORM_CALL ProcessMP3Stop(void* request)
+{
+#if HOMM3_FIX_BUGS
+    beginMusicChange();
+    if (g_lastStart < reinterpret_cast<intptr_t>(request))
+        gpSoundManager->ThreadStopMP3();
+    endMusicChange();
+#else
     gpSoundManager->ThreadStopMP3();
+#endif
     platform::endThread();
 }
 
@@ -645,7 +694,7 @@ void PLATFORM_CALL ThreadResumeStream(void* nothing)
 //   StartMP3  ---+                 +--> restore position, fade in (zero)
 //                +--> waiting ---> current
 //   ResumeStream-+                 +--> play at full volume (fixed count)
-void PLATFORM_CALL ProcessStopAndPlayMP3(void* nothing)
+static void stopAndPlayMP3()
 {
     char temp[100];
     platform::enterCriticalSection(&gpSoundManager->section_MP3_change);
@@ -654,7 +703,6 @@ void PLATFORM_CALL ProcessStopAndPlayMP3(void* nothing)
     if (!waitingStream[0]) {
         platform::leaveCriticalSection(&gpSoundManager->section_MP3_name_change);
         platform::leaveCriticalSection(&gpSoundManager->section_MP3_change);
-        platform::endThread();
         return;
     }
     platform::leaveCriticalSection(&gpSoundManager->section_MP3_name_change);
@@ -670,7 +718,6 @@ void PLATFORM_CALL ProcessStopAndPlayMP3(void* nothing)
     if (!waitingStream[0]) {
         platform::leaveCriticalSection(&gpSoundManager->section_MP3_name_change);
         platform::leaveCriticalSection(&gpSoundManager->section_MP3_change);
-        platform::endThread();
         return;
     }
 
@@ -717,6 +764,17 @@ void PLATFORM_CALL ProcessStopAndPlayMP3(void* nothing)
         platform::leaveCriticalSection(&gpSoundManager->section_sound_call);
     }
     platform::leaveCriticalSection(&gpSoundManager->section_MP3_change);
+}
+
+void PLATFORM_CALL ProcessStopAndPlayMP3(void* nothing)
+{
+#if HOMM3_FIX_BUGS
+    beginMusicChange();
+    stopAndPlayMP3();
+    endMusicChange();
+#else
+    stopAndPlayMP3();
+#endif
     platform::endThread();
 }
 
@@ -727,6 +785,9 @@ void soundManager::ResumeStream()
     if (currentStream[0] != 0 && !bInShutDown) {
         strcpy(waitingStream, currentStream);
         waitingLoop = currentLoop;
+#if HOMM3_FIX_BUGS
+        g_lastStart = ++g_musicRequest;
+#endif
         platform::leaveCriticalSection(&section_MP3_name_change);
         platform::enterCriticalSection(&section_sound_call);
         platform::serviceSound();
@@ -775,16 +836,24 @@ void soundManager::StartMP3(const char* filename, i32 loopCount, bool bStopSampl
         return;
 
     platform::enterCriticalSection(&section_MP3_name_change);
+#if HOMM3_FIX_BUGS
+    // A stop that still waits for its turn is void now.
+    g_lastStart = ++g_musicRequest;
+#endif
     if (strcmp(filename, waitingStream) != 0) {
         // Retail bug: a track that is fading out still counts as playing.
         // If the game asks for it again in that second, it is not started
         // again. The next track in line plays instead, or there is no music
-        // at all.
+        // at all. With HOMM3_FIX_BUGS it fades in again.
         if (strcmp(filename, currentStream) == 0) {
             platform::leaveCriticalSection(&section_MP3_name_change);
             platform::enterCriticalSection(&section_sound_call);
             i32 streamStatus = platform::musicStatus(MP3stream);
             platform::leaveCriticalSection(&section_sound_call);
+#if HOMM3_FIX_BUGS
+            if (g_musicFadesOut)
+                streamStatus = platform::soundDone;
+#endif
             if (streamStatus != platform::soundPlaying) {
                 if (bStopSamples)
                     StopAllSamples(STOP_MUSIC_TOO);
@@ -813,14 +882,24 @@ void soundManager::StopMP3()
     // Retail bug: a track that fades in or out keeps this lock for about a
     // second. The whole game waits for it, for example when the player
     // turns the music off, or in a quick combat, which stops the music
-    // twice.
+    // twice. With HOMM3_FIX_BUGS the stop waits instead, and the game goes on.
+#if HOMM3_FIX_BUGS
+    if (g_musicChanges) {
+        platform::startThread(ProcessMP3Stop, reinterpret_cast<void*>(++g_musicRequest));
+        return;
+    }
+#endif
     platform::enterCriticalSection(&section_MP3_change);
     platform::enterCriticalSection(&section_sound_call);
     if (MP3stream && platform::musicStatus(MP3stream) == platform::soundPlaying) {
         platform::serviceSound();
         platform::sleep(5);
         if (!bInShutDown)
+#if HOMM3_FIX_BUGS
+            platform::startThread(ProcessMP3Stop, reinterpret_cast<void*>(++g_musicRequest));
+#else
             platform::startThread(ProcessMP3Stop, NULL);
+#endif
     }
     platform::leaveCriticalSection(&section_sound_call);
     platform::leaveCriticalSection(&section_MP3_change);
@@ -837,6 +916,9 @@ void soundManager::ThreadStopMP3()
             static_cast<float>(platform::musicVolume(MP3stream));
         if (originalVolume != 0.0f) {
             float currentVolume = originalVolume;
+#if HOMM3_FIX_BUGS
+            g_musicFadesOut = true;
+#endif
             for (i32 step = 1; step < g_musicFadeSteps; ++step) {
                 if (bInShutDown)
                     break;
@@ -850,6 +932,9 @@ void soundManager::ThreadStopMP3()
         }
         if (!bInShutDown)
             platform::pauseMusic(MP3stream, true);
+#if HOMM3_FIX_BUGS
+        g_musicFadesOut = false;
+#endif
     }
     MP3Playing = 0;
     platform::leaveCriticalSection(&section_sound_call);

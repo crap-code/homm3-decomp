@@ -62,6 +62,7 @@ use the same setting because fixes can change game state and AI decisions.
 | Huge stacks | Let a stack with more than 2,147,483,647 [hit points](../src/Game/army.cpp) fight, such as 2,200,000 Azure Dragons. | The total turns negative. The computer takes the stack for dead, Vampire Lords who bite it are hurt instead of healed, and [raising](../src/Game/spells.cpp) its fallen leaves a negative number of troops. | The total stops at 1,073,741,823. Raising the fallen counts exactly. |
 | Expert Cure | Cast [Cure](../src/Game/spells.cpp) at Expert level while the enemy controls one of your stacks with Hypnotize. | Skips the stack. Basic and Advanced Cure free the stack they are cast on. | Cures the stack and gives it back to you. |
 | Ending Hypnotize | The [AI rates](../src/Game/ai_tactical.cpp) Dispel, Cure or Anti-Magic on a hypnotized stack beside Unicorns. | The neighbours keep a pointer to a temporary copy. | Unlinks the copy. |
+| Music that fades | Finish a [quick combat](../src/Game/soundmgr.cpp), or turn the music off, while a track fades in or out. | The whole game waits for the fade, up to a second. A track that fades out and is asked for again stays silent. | The game goes on and the request waits. The track fades in again. |
 
 ## Names and movies
 
