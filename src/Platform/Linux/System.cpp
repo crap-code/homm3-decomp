@@ -29,7 +29,6 @@ fs::path below(const char* variable, const char* usual)
 
 const platform::system::WindowKind platform::system::kWindow = {
     0,
-    SDL_SCALEMODE_NEAREST,
     FullScreen::ByGame,
     ScreenShape::Window,
 };

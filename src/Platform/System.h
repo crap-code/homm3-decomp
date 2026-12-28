@@ -96,7 +96,6 @@ enum class ScreenShape { Fixed, Window };
 enum class Showing { AtOnce, WaitsForDisplay };
 struct WindowKind {
     SDL_WindowFlags flags;
-    SDL_ScaleMode scaling;
     FullScreen fullScreen;
     ScreenShape shape;
     Showing showing = Showing::AtOnce;
