@@ -29,6 +29,7 @@
 #include "soundmgr.h"
 #include "spelleffect_flags.h"
 #include "terrain.h"
+#include "text.h"
 #include "textresource.h"
 #include "textwdgt.h"
 #include "town.h"
@@ -387,7 +388,7 @@ void combatManager::CombatMessage(i32 command)
             text = language::FormatText((*GameText)[GENERAL_TEXT_COMBAT_ATTACK_DAMAGE_FORMAT], targetArmy->GetName(),
                     get_estimated_damage(currentArmy, targetArmy, false,
                                          distance));
-            add_estimated_kills(gText, get_estimated_kills(currentArmy, targetArmy, false,
+            add_estimated_kills(text, get_estimated_kills(currentArmy, targetArmy, false,
                                                            distance));
         } else {
             text = language::FormatText((*GameText)[GENERAL_TEXT_COMBAT_ATTACK_FORMAT], targetArmy->GetName());
@@ -405,14 +406,14 @@ void combatManager::CombatMessage(i32 command)
             text = language::FormatText((*GameText)[GENERAL_TEXT_COMBAT_SHOOT_LAST_SHOT_FORMAT], targetArmy->GetName(),
                     get_estimated_damage(currentArmy, targetArmy, true,
                                          distance));
-            add_estimated_kills(gText, get_estimated_kills(currentArmy, targetArmy, true,
+            add_estimated_kills(text, get_estimated_kills(currentArmy, targetArmy, true,
                                                            distance));
         } else {
             text = language::FormatText((*GameText)[GENERAL_TEXT_COMBAT_SHOOT_CURSOR_FORMAT], targetArmy->GetName(),
                     currentArmy->sMonInfo.numShots,
                     get_estimated_damage(currentArmy, targetArmy, true,
                                          distance));
-            add_estimated_kills(gText, get_estimated_kills(currentArmy, targetArmy, true,
+            add_estimated_kills(text, get_estimated_kills(currentArmy, targetArmy, true,
                                                            distance));
         }
         highPriority = true;
@@ -421,6 +422,11 @@ void combatManager::CombatMessage(i32 command)
 
     case SELECT_TENT:
         text = (*GameText)[GENERAL_TEXT_VIEW_HERO_STATS];
+#if HOMM3_FIX_BUGS
+        // The click opens the spell book; only the right button shows the stats.
+        if (!InPlacementPhase)
+            text = gCombatWindowHelp[COMBAT_HELP_CAST_SPELL].Rollover;
+#endif
         break;
 
     case SELECT_ENEMY_TENT:

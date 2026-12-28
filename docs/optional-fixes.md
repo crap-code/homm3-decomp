@@ -63,6 +63,7 @@ use the same setting because fixes can change game state and AI decisions.
 | Expert Cure | Cast [Cure](../src/Game/spells.cpp) at Expert level while the enemy controls one of your stacks with Hypnotize. | Skips the stack. Basic and Advanced Cure free the stack they are cast on. | Cures the stack and gives it back to you. |
 | Ending Hypnotize | The [AI rates](../src/Game/ai_tactical.cpp) Dispel, Cure or Anti-Magic on a hypnotized stack beside Unicorns. | The neighbours keep a pointer to a temporary copy. | Unlinks the copy. |
 | Music that fades | Finish a [quick combat](../src/Game/soundmgr.cpp), or turn the music off, while a track fades in or out. | The whole game waits for the fade, up to a second. A track that fades out and is asked for again stays silent. | The game goes on and the request waits. The track fades in again. |
+| Own hero in battle | Point at your own hero [on the battlefield](../src/Game/drawing.cpp). | Says View Hero Stats, but the click opens the spell book. | Says that it casts a spell, as the button does. The right button still shows the stats. |
 
 ## Names and movies
 

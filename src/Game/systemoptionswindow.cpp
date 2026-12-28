@@ -49,6 +49,13 @@ static i32 shownAdventureHelp()
 // The options menu applies changes as the player makes them. DoModal
 // writes the preferences when the window closes and sends any change
 // to Quick Combat to the other players.
+// Seven lines stand where the original has six, which are 32 pixels apart. The
+// port's language switch needs the room below them, if there is one.
+static i32 checkRow(i32 row)
+{
+    return 55 + row * (language::Count() > 1 ? 27 : 30);
+}
+
 TSystemOptionsWindow::TSystemOptionsWindow()
     : CAdvPopup(159, 56, 481, 487,
                 SAVEBACK | DROP_SHADOW),
@@ -122,22 +129,22 @@ TSystemOptionsWindow::TSystemOptionsWindow()
         VIDEO_QUALITY_LOW, "sysob13.def"));
 
     Widgets.push_back(new iconWidget(
-        246, 55, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, checkRow(0), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         SHOW_PATH_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, 87, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, checkRow(1), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         MOVE_REMINDER_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, 119, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, checkRow(2), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         QUICK_COMBAT_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, 151, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, checkRow(3), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         VIDEO_SUBTITLES_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, 183, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, checkRow(4), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         TOWN_OUTLINES_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        246, 215, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        246, checkRow(5), OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         ANIMATE_SPELLBOOK_ID, "sysopchk.def"));
 
     Widgets.push_back(label(
@@ -163,22 +170,22 @@ TSystemOptionsWindow::TSystemOptionsWindow()
         font::HEADING, font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
 
     Widgets.push_back(label(
-        282, 55, 182, 24, GENERAL_TEXT_SHOW_MOVE_PATH, "medfont.fnt",
+        282, checkRow(0), 182, 24, GENERAL_TEXT_SHOW_MOVE_PATH, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, 87, 182, 24, GENERAL_TEXT_SHOW_HERO_REMINDER, "medfont.fnt",
+        282, checkRow(1), 182, 24, GENERAL_TEXT_SHOW_HERO_REMINDER, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, 119, 182, 24, GENERAL_TEXT_QUICK_COMBAT, "medfont.fnt",
+        282, checkRow(2), 182, 24, GENERAL_TEXT_QUICK_COMBAT, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, 151, 182, 24, GENERAL_TEXT_VIDEO_SUBTITLES, "medfont.fnt",
+        282, checkRow(3), 182, 24, GENERAL_TEXT_VIDEO_SUBTITLES, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, 183, 182, 24, GENERAL_TEXT_TOWN_BUILDING_OUTLINES, "medfont.fnt",
+        282, checkRow(4), 182, 24, GENERAL_TEXT_TOWN_BUILDING_OUTLINES, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(label(
-        282, 215, 182, 24, GENERAL_TEXT_SPELL_BOOK_ANIMATION, "medfont.fnt",
+        282, checkRow(5), 182, 24, GENERAL_TEXT_SPELL_BOOK_ANIMATION, "medfont.fnt",
         font::PRIMARY, font::VERT_CENTER_JUSTIFIED));
 
     // The port's language switch, below the check boxes: the name of the
@@ -203,8 +210,8 @@ TSystemOptionsWindow::TSystemOptionsWindow()
     }
 
     // Opens what the port adds to the original (additions.h).
-    m_moreButton = new TLeatherButton(247, 268, 209, 24, MORE_OPTIONS_ID,
-                                      language::Tr("options.more"));
+    m_moreButton = new TOpeningLine(246, checkRow(6), 210, MORE_OPTIONS_ID,
+                                    language::Tr("options.more"));
     Widgets.push_back(m_moreButton);
 
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {

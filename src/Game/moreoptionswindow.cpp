@@ -136,12 +136,14 @@ TMoreOptionsWindow::TMoreOptionsWindow()
         Widgets.push_back(new button(RIGHT + 11 + i * 65, 316, 62, 32,
                                      POINTER_SPEED_FIRST_ID + i, speeds[i]));
 
-    Widgets.push_back(new TLeatherButton(LEFT, 384, 200, 24, ORIGINAL_ID,
+    Widgets.push_back(new TLeatherButton(LEFT, 384, 140, 24, ORIGINAL_ID,
                                          language::Tr("options.original"), KEYCODE_O));
-    Widgets.push_back(new button(260, 372, 100, 48, DEFAULT_ID, "codefaul.def", 1, 0, false,
+    Widgets.push_back(new button(190, 372, 100, 48, DEFAULT_ID, "codefaul.def", 1, 0, false,
                                  KEYCODE_D));
-    button* const close = new button(376, 372, 100, 48, DIALOG_RETURN_OK, "soretrn.def", 1, 0,
-                                     false, KEYCODE_ESCAPE);
+    // The System Options or the main menu are behind this window, not the game.
+    button* const close = new button(316, 376, 166, 40, DIALOG_RETURN_OK, "scnrback.def",
+                                     button::eButtonNormal, button::eButtonSelected, false,
+                                     KEYCODE_ESCAPE);
     close->set_hotkey(KEYCODE_ENTER);
     Widgets.push_back(close);
 
@@ -161,16 +163,16 @@ TMoreOptionsWindow::~TMoreOptionsWindow()
 }
 
 // The leather and the red edge of the game's message boxes, in the player's
-// color once there is a player.
+// color once there is a player. The pieces have no number, or the focus would
+// stop at them.
 void TMoreOptionsWindow::addFrame()
 {
     const i32 TILE = 256;
     const i32 EDGE = 64;
-    i32 id = FRAME_ID;
     for (i32 top = 0; top < WINDOW_HEIGHT; top += TILE)
         for (i32 left = 0; left < WINDOW_WIDTH; left += TILE)
             Widgets.push_back(new bitmapBorder(
-                left, top, TILE, WINDOW_HEIGHT - top < TILE ? WINDOW_HEIGHT - top : TILE, id++,
+                left, top, TILE, WINDOW_HEIGHT - top < TILE ? WINDOW_HEIGHT - top : TILE, NO_WIDGET_ID,
                 "diboxbck.pcx", widget::BITMAP_BORDER));
     const i32 columns = WINDOW_WIDTH / EDGE;
     const i32 rows = WINDOW_HEIGHT / EDGE;
@@ -189,7 +191,7 @@ void TMoreOptionsWindow::addFrame()
                 frame = isLeft ? 2 : isRight ? 3 : 7;
             else
                 frame = isLeft ? 4 : 5;
-            iconWidget* const edge = new iconWidget(column * EDGE, row * EDGE, EDGE, EDGE, id++,
+            iconWidget* const edge = new iconWidget(column * EDGE, row * EDGE, EDGE, EDGE, NO_WIDGET_ID,
                                                     "dialgbox.def", frame);
             Widgets.push_back(edge);
             if (gpAdvManager && gpAdvManager->advWindow && gpGame)

@@ -6,6 +6,8 @@
 #include "backdrop.h"
 #include "bitmap16.h"
 #include "bitmap816.h"
+#include "cmbtmgr.h"
+#include "combatwindow.h"
 #include "focus.h"
 #include "gamepad.h"
 #include "global.h"
@@ -21,6 +23,7 @@
 #include "screen.h"
 #include "soundmgr.h"
 #include "terrain.h"
+#include "townmgr.h"
 #include "widget.h"
 #include "window.h"
 #include "wingraph.h"
@@ -325,9 +328,18 @@ i32 heroWindowManager::PointerX(i32 x) const
 {
     if (!screenMargin() || Bitmap16Bit::marginsOpen)
         return x;
+    // The heroes of a battle stand at both edges, and take clicks there.
+    if (tailWindow && gpCombatManager && tailWindow == gpCombatManager->mainWindow)
+        return x;
     // The main menu has a button in the right margin.
     const i32 right = SCREEN_WIDTH + (dynamic_cast<const TMainMenu*>(tailWindow) ? screenMargin() : 0);
     return x < 0 ? 0 : x >= right ? right - 1 : x;
+}
+
+bool heroWindowManager::TakesClickAt(i32 x) const
+{
+    return (x >= 0 && x < SCREEN_WIDTH) || !screenMargin() || Bitmap16Bit::marginsOpen
+        || !gpTownManager || !tailWindow || tailWindow != gpTownManager->townWindow;
 }
 
 void heroWindowManager::ReferenceCanvas(Bitmap16Bit& canvas) const

@@ -39,7 +39,7 @@ private:
 
     std::vector<std::pair<textWidget*, i32> > m_labels;
     textButton* m_languageButton;
-    class TLeatherButton* m_moreButton;
+    class TOpeningLine* m_moreButton;
     // The adventure window's help text on its status line when this window
     // opened, or -1.
     i32 m_adventureHelp;

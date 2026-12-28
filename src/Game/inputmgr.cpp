@@ -68,6 +68,9 @@ void MouseMessageHandler(i32 id, const platform::InputEvent& event)
         return;
     if (gpInputManager->bufferBusy != 0)
         return;
+    if ((id == MESSAGE_LEFT_BUTTON_DOWN || id == MESSAGE_RIGHT_BUTTON_DOWN)
+        && !gpWindowManager->TakesClickAt(event.x))
+        return;
     gpInputManager->bufferBusy = 1;
     e = &gpInputManager->iBuffer[gpInputManager->iTail];
     e->id = id;
