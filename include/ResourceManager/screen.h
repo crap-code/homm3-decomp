@@ -18,8 +18,8 @@
 //         |<------------ the adventure map ---------->|
 //
 // The display's shape gives the margin, 132 for 16:9. It changes only in
-// heroWindowManager::FitScreen. Without HOMM3_WIDE_SCREEN it is always
-// 0.
+// heroWindowManager::FitScreen. It is 0 while the player has Wide Screen
+// off.
 enum EWindowMetrics {
     SCREEN_WIDTH = 800,
     SCREEN_HEIGHT = 600

@@ -631,7 +631,11 @@ public:
     textButton* m_codePageButton;
     TArrowButtons m_arrowButtons;
 
-    TSingleSelectionWindow(i32 gameMode);
+    // With onlyFile the list has that one file.
+    TSingleSelectionWindow(i32 gameMode, const char* onlyFile = NULL);
+    // Begins the game of onlyFile, and the window need not be shown. False if
+    // it cannot, after the player was told.
+    bool BeginOnlyGame();
     virtual ~TSingleSelectionWindow();
     virtual void DoModal(bool fade);
     void UpdatePlayerPositions(bool updateCurPlayer);
@@ -673,6 +677,7 @@ public:
     void update_code_page();
     void next_code_page();
     bool OnBeginGame();
+    const char* m_onlyFile;
     void OnPlayerPosClick(i32 pos);
     i32 GetThisPlayerGamePos();
     void SetDifficultyHiLite();

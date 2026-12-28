@@ -17,6 +17,9 @@
 #include "kbwin.h"
 #include "misc.h"
 #include "palette.h"
+#include "additions.h"
+#include "language.h"
+#include "sidepanel.h"
 #include "prefs.h"
 #include "drawprobe.h"
 #include "redrawcheck.h"
@@ -140,17 +143,14 @@ static std::string format_rounded(i32 amount, i32 high)
         (amount + 500) / 1000);
 }
 
-static std::string get_estimated_damage(const army* currArmy,
-                                        army* target,
-                                        bool ranged,
-                                        i32 distance)
+static void estimate_damage(const army* currArmy, army* target, bool ranged,
+                            i32 distance, i32& low, i32& high)
 {
     // Retail bug: With Basic Forgetfulness the shot uses half the
     // shooters (at least one). The preview still counts the whole stack,
     // unless the stack is blessed or cursed.
-    i32 low = currArmy->sMonInfo.damageLowBound * currArmy->numTroops;
-    i32 high = currArmy->sMonInfo.damageHighBound * currArmy->numTroops;
-    std::string result;
+    low = currArmy->sMonInfo.damageLowBound * currArmy->numTroops;
+    high = currArmy->sMonInfo.damageHighBound * currArmy->numTroops;
 
     if (currArmy->spellInfluence[eSpellBless]
         || currArmy->spellInfluence[eSpellCurse]) {
@@ -165,6 +165,17 @@ static std::string get_estimated_damage(const army* currArmy,
                                   distance, NULL);
     high = currArmy->adjust_damage(target, high, ranged, true,
                                    distance, NULL);
+}
+
+static std::string get_estimated_damage(const army* currArmy,
+                                        army* target,
+                                        bool ranged,
+                                        i32 distance)
+{
+    i32 low;
+    i32 high;
+    estimate_damage(currArmy, target, ranged, distance, low, high);
+    std::string result;
     if (low == high) {
         result = format_rounded(high, high);
     } else {
@@ -174,6 +185,39 @@ static std::string get_estimated_damage(const army* currArmy,
             format_rounded(high, high).c_str());
     }
     return result;
+}
+
+// How many creatures the estimated damage kills, as army::Damage counts them.
+static std::string get_estimated_kills(const army* currArmy, const army* target,
+                                       bool ranged, i32 distance)
+{
+    i32 low;
+    i32 high;
+    estimate_damage(currArmy, const_cast<army*>(target), ranged, distance, low, high);
+    const auto kills = [target](i32 damage) {
+        if (target->Is(creatureClone))
+            return target->numTroops;
+        return min((damage + target->residualDamage) / target->sMonInfo.hitPoints,
+                   target->numTroops);
+    };
+    low = kills(low);
+    high = kills(high);
+    const std::string range = low == high ? format_string("%d", low)
+                                          : format_string("%d-%d", low, high);
+    return format_string(language::Tr("battle.kills"), range.c_str());
+}
+
+// The texts end with the damage in brackets, "Attack Peasants (12 damage)".
+static void add_estimated_kills(char* text, const std::string& kills)
+{
+    if (!gAdditions.killsInEstimate)
+        return;
+    std::string whole = text;
+    if (!whole.empty() && whole.back() == ')')
+        whole.insert(whole.size() - 1, ", " + kills);
+    else
+        whole += " (" + kills + ")";
+    strcpy(text, whole.c_str());
 }
 
 bool combatManager::show_creature_spell_error(
@@ -343,6 +387,8 @@ void combatManager::CombatMessage(i32 command)
             sprintf(gText, (*GameText)[GENERAL_TEXT_COMBAT_ATTACK_DAMAGE_FORMAT], targetArmy->GetName(),
                     get_estimated_damage(currentArmy, targetArmy, false,
                                          distance).c_str());
+            add_estimated_kills(gText, get_estimated_kills(currentArmy, targetArmy, false,
+                                                           distance));
         } else {
             sprintf(gText, (*GameText)[GENERAL_TEXT_COMBAT_ATTACK_FORMAT], targetArmy->GetName());
         }
@@ -359,11 +405,15 @@ void combatManager::CombatMessage(i32 command)
             sprintf(gText, (*GameText)[GENERAL_TEXT_COMBAT_SHOOT_LAST_SHOT_FORMAT], targetArmy->GetName(),
                     get_estimated_damage(currentArmy, targetArmy, true,
                                          distance).c_str());
+            add_estimated_kills(gText, get_estimated_kills(currentArmy, targetArmy, true,
+                                                           distance));
         } else {
             sprintf(gText, (*GameText)[GENERAL_TEXT_COMBAT_SHOOT_CURSOR_FORMAT], targetArmy->GetName(),
                     currentArmy->sMonInfo.numShots,
                     get_estimated_damage(currentArmy, targetArmy, true,
                                          distance).c_str());
+            add_estimated_kills(gText, get_estimated_kills(currentArmy, targetArmy, true,
+                                                           distance));
         }
         highPriority = true;
         break;
@@ -524,6 +574,7 @@ i32 combatManager::UpdateGridMarks(i32 bPostGridIsClean, i32 bSetupGrid)
             memset(iCurDrawGridShade, 0, sizeof(iCurDrawGridShade));
         else
             SetupGridForArmy(currentArmy);
+        side_panel::ShowTurnOrder();
     }
 
     if (bPostGridIsClean)
@@ -969,7 +1020,7 @@ void combatManager::DrawScene()
 // piece of wall: enough of its state to tell a different picture, and
 // the pixels it takes. The first number is 0 where there is nothing.
 struct TShownPicture {
-    enum { STATE_SIZE = 20 };
+    enum { STATE_SIZE = 24 };
     i32 state[STATE_SIZE];
     SLimitData extent;
 

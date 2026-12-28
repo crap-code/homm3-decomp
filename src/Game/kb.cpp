@@ -644,6 +644,7 @@ static i32 DoSinglePlayerWindow();
 static i32 DoMultiPlayerWindow();
 static i32 DoLoadGame();
 static i32 PickLoadGame();
+static bool DoContinue(const std::string& file);
 
 // Cancelling the brief returns to the chooser. Cancelling the chooser
 // leaves the campaign. Each window closes before the next one opens.
@@ -762,6 +763,7 @@ i32 oldmain()
     gpMouseManager->ShowPointer(false);
 
     i32 done = 0;
+    std::string lastGame;
     while (!done) {
         // Cancelling setup returns here without testing done. The game-over
         // path goes back through the test.
@@ -792,6 +794,7 @@ i32 oldmain()
             {
                 TMainMenu main_menu;
                 main_menu.DoModal();
+                lastGame = main_menu.LastGame().file;
             }
             gbInSetupDialog = 0;
             command = gpWindowManager->dialogReturn;
@@ -806,6 +809,13 @@ i32 oldmain()
 
         case TMainMenu::LOAD_GAME_ID: {
             if (!DoLoadGame())
+                goto mainMenu;
+            bForceCheckTimeEvent = 0;
+            break;
+        }
+
+        case TMainMenu::CONTINUE_ID: {
+            if (!DoContinue(lastGame))
                 goto mainMenu;
             bForceCheckTimeEvent = 0;
             break;
@@ -1381,6 +1391,39 @@ static i32 DoLoadGame()
     gbInSetupDialog = 0;
     return gpWindowManager->dialogReturn != DIALOG_RETURN_CANCEL
         && gpWindowManager->dialogReturn != TGameTypeWindow::QUIT_ID;
+}
+
+// What the player would reach through Load Game, the kind of the game and its
+// row of the list.
+static bool DoContinue(const std::string& file)
+{
+    const std::string kind = file.substr(std::min(file.rfind('.'), file.size()));
+    gbInSetupDialog = 1;
+    iMPExtendedType = MP_TYPE_RESET;
+    iMPBaseType = MP_TYPE_RESET;
+    giNumHumanPlayers = 1;
+    gbWaitForRemoteReceive = 0;
+    gbDirectConnect = 0;
+    giSetupGameType = 1;
+    gbInCampaign = compareIgnoringCase(kind.c_str(), ".cgm") == 0;
+    gpGame->is_tutorial = compareIgnoringCase(kind.c_str(), ".tgm") == 0;
+    gpWindowManager->dialogReturn =
+        gbInCampaign ? TGameTypeWindow::CAMPAIGN_ID : TGameTypeWindow::SINGLE_ID;
+    VideoPause();
+    bool begun;
+    {
+        TSingleSelectionWindow window(SINGLE_SELECTION_LOAD_GAME, file.c_str());
+        begun = window.BeginOnlyGame();
+    }
+    gbInSetupDialog = 0;
+    if (!begun) {
+        UnloadProgressBar();
+        gbInCampaign = false;
+        gpGame->is_tutorial = false;
+        VideoResume();
+        VideoRestart();
+    }
+    return begun;
 }
 
 static i32 PickLoadGame()

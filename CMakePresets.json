@@ -50,6 +50,10 @@
       "cacheVariables": {
         "HOMM3_PLATFORM": "Switch",
         "HOMM3_FIX_BUGS": "ON",
+        "HOMM3_FREE_MAP_SCROLL": "ON",
+        "HOMM3_DIALOG_EFFECTS": "ON",
+        "HOMM3_SMOOTH_BATTLE": "ON",
+        "HOMM3_CONSOLE_DEFAULTS": "ON",
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/switch.cmake"
       }

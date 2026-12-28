@@ -316,6 +316,7 @@ TSpellbookWindow::TSpellbookWindow(const hero& h, const armyGroup* g, TSpellbook
         "smalfont.fnt",
         "spelroll.pcx",
         font::PRIMARY, ROLLOVER_ID, font::CENTER_JUSTIFIED, widget::TEXT_WIDGET);
+    RolloverWidget->SetHints(hint_line::SPELLBOOK_HINTS);
     Widgets.push_back(RolloverWidget);
 
     SpellLevelWidgets = static_cast<iconWidget**>(static_cast<void*>(

@@ -389,6 +389,13 @@ void textEntryWidget::Draw() const
                 parentWindow->x + x, parentWindow->y + y, false);
     }
 
+    // The chat's field covers the message line. Nobody writes in it now.
+    if (Hints() != hint_line::NO_HINTS && !focus && Text.empty()) {
+        hint_line::Draw(Hints(), gpWindowManager->screenBitmap,
+                        parentWindow->x + x, parentWindow->y + y, width, height);
+        return;
+    }
+
     if (type == DISPLAY_TYPE_SCROLLED) {
         char cDisplay[600];
         strcpy(cDisplay, Text.substr(displayOffset).c_str());

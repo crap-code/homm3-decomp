@@ -89,9 +89,15 @@ public:
     // The pointer's x for a window. Beside a window that fills the game's
     // screen the pointer holds to the edge.
     i32 PointerX(i32 x) const;
+    // Draws the leather beside a window that fills the game's screen. What
+    // stood on it (sidepanel.h) is gone.
+    void FrameMargins();
+    // Refers to the whole surface, margins included, from x = 0.
+    void ReferenceCanvas(Bitmap16Bit& canvas) const;
     bool IsTopWindow(const heroWindow* window) const;
     // Takes the width of a display that changed its shape, when it may.
     void FitScreen();
+    void DialogEffectsChanged();
     void FadeScreen(i32 inOut, i32 speed, bool expect_fadein);
     void ScreenShot();
     void SaveFizzleSource(i32 startX, i32 startY, i32 width, i32 height);
@@ -130,7 +136,6 @@ private:
     void ShowBackdropChange(const heroWindow* before, const heroWindow& changed, bool update);
     bool MarginsAreOpenWithout(const heroWindow* leaving, bool& mapInStack) const;
     void OpenOrCloseMargins();
-    void FrameMargins();
     Bitmap16Bit* CopyMargins() const;
     void DrawMargins(const Bitmap16Bit& margins);
     void SaveMargins();

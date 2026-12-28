@@ -37,6 +37,7 @@
 #include "path.h"
 #include "prefs.h"
 #include "redrawcheck.h"
+#include "smoothstep.h"
 #include "textresource.h"
 #include "town.h"
 #include "townmgr.h"
@@ -61,6 +62,8 @@ ECombatDirection g_wideDirectionRingOrder[COMBAT_DIRECTION_WIDE_COUNT] = {
     COMBAT_DIRECTION_NORTHWEST, COMBAT_DIRECTION_WIDE_UPPER
 };
 i32 giWalkingYMod = 0;
+// How far the walking stack is on its way to the next picture (SmoothStep).
+static i32 g_walkPart = 0;
 
 army::army()
 {
@@ -478,8 +481,10 @@ void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
         i32 stepY;
         i32 stepX;
         i32 numFrames = stdIcon->GetNumFrames(currFrameType);
-        stepY = currFrameIndex * COMBAT_HEX_ROW_STEP / numFrames;
-        stepX = currFrameIndex * COMBAT_HEX_WIDTH / numFrames;
+        const i32 done = currFrameIndex * SmoothStep::WHOLE + g_walkPart;
+        const i32 whole = numFrames * SmoothStep::WHOLE;
+        stepY = done * COMBAT_HEX_ROW_STEP / whole;
+        stepX = done * COMBAT_HEX_WIDTH / whole;
         switch (walkDirection) {
         case COMBAT_DIRECTION_NONE:
         case COMBAT_DIRECTION_WIDE_COUNT:
@@ -930,6 +935,8 @@ void army::animate_missile(army* armyToAttack)
         }
         i32 x = startX - width / 2;
         i32 y = startY - height / 2;
+        const i32 firstX = x;
+        const i32 firstY = y;
 
         Bitmap16Bit saved(width, height);
         SLimitData update_area = heroWindowManager::NullLimits;
@@ -943,8 +950,8 @@ void army::animate_missile(army* armyToAttack)
                 saved.Draw(0, 0, width, height,
                            gpWindowManager->screenBitmap, x, y, false);
                 update_area = SLimitData(x, y, x + width - 1, y + height - 1);
-                x += addX;
-                y += addY;
+                x = firstX + arrowFrame * addX;
+                y = firstY + arrowFrame * addY;
             }
             saved.Grab(gpWindowManager->screenBitmap, x, y);
             missileIcon->Draw(0, missileFrame, 0, 0, width, height,
@@ -954,6 +961,21 @@ void army::animate_missile(army* armyToAttack)
             update_area.Clip(combatManager::CombatAreaLimits);
             gpWindowManager->UpdateScreen(update_area);
             redraw_check::buffer("missile", true);
+            // Smooth movement: more places on the way to the next.
+            SmoothStep between(next_frame_time, ARROW_PERIOD);
+            while (arrowFrame + 1 < nframes && between.Next()) {
+                saved.Draw(0, 0, width, height, gpWindowManager->screenBitmap, x, y, false);
+                update_area = SLimitData(x, y, x + width - 1, y + height - 1);
+                x = firstX + arrowFrame * addX + between.Of(addX);
+                y = firstY + arrowFrame * addY + between.Of(addY);
+                saved.Grab(gpWindowManager->screenBitmap, x, y);
+                missileIcon->Draw(0, missileFrame, 0, 0, width, height,
+                    gpWindowManager->screenBitmap, x, y, destX < startX, true);
+                update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
+                update_area.Clip(combatManager::CombatAreaLimits);
+                gpWindowManager->UpdateScreen(update_area);
+                redraw_check::buffer("missile", true);
+            }
             GameTime::DelayTil(next_frame_time);
         }
         // Retail bug: a target nearer than half a step has no frame, and the
@@ -3460,6 +3482,7 @@ void army::DescribePicture(i32* state, i32 size) const
     state[at++] = xSpecialMod;
     state[at++] = ySpecialMod;
     state[at++] = walkDirection;
+    state[at++] = currFrameType == cs_walk ? g_walkPart : 0;
     // Its place among the stacks of the same row.
     state[at++] = iDrawPriority;
     i32 color = 0;
@@ -3524,6 +3547,26 @@ void army::SetupAnimation()
     LetsPretendImNotHere = false;
 }
 
+// Draws the stack as it is now, and gives the part of the screen to show.
+// bounds has what the last picture covered, and then what this one does.
+SLimitData army::DrawStep(SLimitData& bounds)
+{
+    SLimitData shown = bounds;
+    gpCombatManager->Extent = heroWindowManager::NullLimits;
+    IncludeExtent();
+    gpCombatManager->Extent.iMinX -= 17;
+    gpCombatManager->Extent.iMaxX += 17;
+    bounds = gpCombatManager->Extent;
+    shown.Include(bounds);
+    gpCombatManager->Extent = shown;
+
+    gpCombatManager->LimitToExtent = 1;
+    gpCombatManager->DrawFrame(false, false, false, 0, true);
+    shown = gpCombatManager->Extent;
+    gpCombatManager->LimitToExtent = 0;
+    return shown;
+}
+
 // Restore and redraw the union of the old and new bounds.
 //
 //     +-------+                Retail bug: the original restores the old
@@ -3552,20 +3595,7 @@ void army::PlayAnimation(i32 sequence, i32 nframes, i32 start_frame)
     SLimitData bounds = gpCombatManager->Extent;
     for (currFrameIndex = start_frame;
          currFrameIndex < start_frame + nframes; currFrameIndex++) {
-        SLimitData TtlExtent = bounds;
-
-        gpCombatManager->Extent = heroWindowManager::NullLimits;
-        IncludeExtent();
-        gpCombatManager->Extent.iMinX -= 17;
-        gpCombatManager->Extent.iMaxX += 17;
-        bounds = gpCombatManager->Extent;
-        TtlExtent.Include(bounds);
-        gpCombatManager->Extent = TtlExtent;
-
-        gpCombatManager->LimitToExtent = 1;
-        gpCombatManager->DrawFrame(false, false, false, 0, true);
-        TtlExtent = gpCombatManager->Extent;
-        gpCombatManager->LimitToExtent = 0;
+        SLimitData TtlExtent = DrawStep(bounds);
         // Retail bug: The timer is not restarted for a new animation. After
         // a long wait, as for a sound to end, it is overdue and the second
         // frame replaces the first at once.
@@ -3575,6 +3605,16 @@ void army::PlayAnimation(i32 sequence, i32 nframes, i32 start_frame)
                 glTimers[GLOBAL_ANIMATION_TIMER_SLOT], period);
         gpWindowManager->UpdateScreen(TtlExtent);
         redraw_check::combatScreen("PlayAnimation");
+        if (sequence != cs_walk || Is(creatureFlyingArmy))
+            continue;
+        SmoothStep steps(glTimers[GLOBAL_ANIMATION_TIMER_SLOT], period);
+        while (steps.Next()) {
+            g_walkPart = steps.Part();
+            TtlExtent = DrawStep(bounds);
+            gpWindowManager->UpdateScreen(TtlExtent);
+            redraw_check::combatScreen("PlayAnimation");
+        }
+        g_walkPart = 0;
     }
 
     if (nframes > 0)

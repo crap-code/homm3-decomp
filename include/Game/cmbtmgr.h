@@ -1180,6 +1180,10 @@ private:
 public:
     bool check_fear(army* selected);
     bool moves_first(const army* incumbent, const army* candidate);
+    // The stacks that act next, as far as it is known now: the one that acts,
+    // the rest of this round, and the next one. Morale can change it. Computes
+    // only, and changes nothing.
+    std::vector<const army*> TurnOrder(size_t count) const;
     virtual i32 Main(message& msg);
     i32 ProcessCombatMsg(message& msg);
     i32 ProcessNextAction(message& msg, bool automaticTurn);

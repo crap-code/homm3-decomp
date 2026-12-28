@@ -1268,10 +1268,12 @@ TTownScreenWindow::TTownScreenWindow()
     exitButton->set_hotkey(KEYCODE_ESCAPE);
     Widgets.push_back(exitButton);
 
-    Widgets.push_back(new bitmapBackedTextWidget(
+    bitmapBackedTextWidget* const line = new bitmapBackedTextWidget(
         7, 555, 734, 19, NULL,
         "smalfont.fnt", "TStatBar.pcx",
-        font::PRIMARY, TOWN_TEXT_ID, font::CENTER_JUSTIFIED, 0));
+        font::PRIMARY, TOWN_TEXT_ID, font::CENTER_JUSTIFIED, 0);
+    line->SetHints(hint_line::TOWN_HINTS);
+    Widgets.push_back(line);
     Widgets.push_back(new textWidget(
         85, 387, 147, 20, NULL, "medfont.fnt",
         font::PRIMARY, TOWN_NAME_ID, font::LEFT_JUSTIFIED));

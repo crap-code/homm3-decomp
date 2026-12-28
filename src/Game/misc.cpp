@@ -20,6 +20,7 @@
 #include "Platform/Clock.h"
 #include "Platform/Random.h"
 #include "Platform/Settings.h"
+#include "additions.h"
 #include "Platform/Folder.h"
 #include "Platform/OpenFile.h"
 #include "language.h"
@@ -275,7 +276,7 @@ void SetDefaultCombatOptions()
     gConfig.bCombatShowMouseHex = 0;
     gConfig.iCombatGridLevel = 0;
     gConfig.iCombatViewArmy = TCombatOptionsWindow::CREATURE_INFO_LEVEL_NONE;
-    gConfig.iCombatSpeed = COMBAT_SPEED_SLOW;
+    gConfig.iCombatSpeed = HOMM3_CONSOLE_DEFAULTS ? COMBAT_SPEED_NORMAL : COMBAT_SPEED_SLOW;
     gConfig.AutoCreatures = 1;
     gConfig.AutoSpells = 1;
     gConfig.AutoCatapult = 1;
@@ -307,6 +308,7 @@ static void ReadPrefsFromRegistry()
 
     if (platform::createSettings(g_prefRegKey, &key)) {
         giShowIntro = readRegistryDword(key, g_prefShowIntro, 1);
+        ReadAdditions(key);
 
         cbData = 4;
         if (!platform::readSetting(key, g_prefMusicVolume, &gConfig.musicOn, &cbData)) {
@@ -432,6 +434,17 @@ void WritePrefsToRegistry()
         platform::writeNumber(key, g_prefCombatFirstAidTent, &gConfig.AutoFirstAidTent);
         platform::writeNumber(key, g_prefCombatSpeed, &gConfig.iCombatSpeed);
         platform::writeNumber(key, g_prefMainGameFullScreen, &gConfig.wc.bFullScreen);
+        WriteAdditions(key);
+        platform::closeSettings(key);
+    }
+}
+
+// Only when the player chooses it: the command line sets it for one start.
+void WriteShowIntro()
+{
+    platform::Settings key = NULL;
+    if (platform::openSettings(g_prefRegKey, &key)) {
+        platform::writeNumber(key, g_prefShowIntro, &giShowIntro);
         platform::closeSettings(key);
     }
 }

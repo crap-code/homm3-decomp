@@ -961,7 +961,6 @@ public:
     // Shows the map so many pixels further east and south. False when it is at
     // its end already.
     bool ScrollByPixels(i32 dx, i32 dy);
-#if HOMM3_SMOOTH_MAP
     // Moves the map until the square is in the middle, before a hero or a town
     // there is chosen. Does nothing where the player does not look at the map.
     void GlideTo(type_point point);
@@ -973,7 +972,6 @@ public:
     void DrawChangedSquares(bool animated, bool cycled);
     bool SquareChanges(i32 x, i32 y, bool animated, bool cycled);
     void KeepMapPicture();
-#endif
     void DrawSquares(i32 start_x, i32 start_y, i32 z, const RECT& squares);
     // The view's column and row at a place of the screen, also while the map
     // stands between squares; -1 for a square that is cut by the view's edge:
@@ -1027,9 +1025,7 @@ public:
     void ProcessMapChangeNew(class CMapChange* pMapChange);
 
     void animate_move(class hero* curr, EMapDirection direction, i32 xInc, i32 yInc);
-#if HOMM3_SMOOTH_MAP
     void walk_smoothly(i32 xInc, i32 yInc, i32 steps, i32 stepDelay);
-#endif
     i32 ValidMove(const class hero* currHero, EMapDirection direction, i32 bWithEvent,
                   bool normal_move_only);
     i32 ValidMoveWithEvent(class hero* thisHero, EMapDirection direction);

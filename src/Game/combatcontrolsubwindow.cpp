@@ -163,6 +163,7 @@ TCombatControlSubWindow::TCombatControlSubWindow(heroWindow* parent)
     m_rolloverWidget->set_help_text(
         gCombatWindowHelp[COMBAT_HELP_ROLLOVER].Rollover,
         gCombatWindowHelp[COMBAT_HELP_ROLLOVER].RightClick, true);
+    m_rolloverWidget->SetHints(hint_line::BATTLE_HINTS);
     new_widgets.push_back(m_rolloverWidget);
 
     m_logScrollUpButton = new type_func_button(624, 5, 18, 17,

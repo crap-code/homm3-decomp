@@ -10,6 +10,7 @@
 #include "kbwin.h"
 #include "prefs.h"
 #include "redrawcheck.h"
+#include "smoothstep.h"
 #include "sample.h"
 #include "soundmgr.h"
 #include "terrain.h"
@@ -155,21 +156,24 @@ i32 army::Fly(i32 destIndex)
         // The neighbors' numbers may have moved: the first frame shows all
         // of it.
         gpCombatManager->Extent = combatManager::CombatAreaLimits;
+        // Erases the last picture. Gives the bounds of both.
+        const auto draw = [&](float atX, float atY) {
+            SLimitData both = gpCombatManager->Extent;
+            backdrop.Draw(both.iMinX, both.iMinY, both.Width(), both.Height(),
+                          gpWindowManager->screenBitmap, both.iMinX, both.iMinY, false);
+            gpCombatManager->Extent = heroWindowManager::NullLimits;
+            gpCombatManager->SaveBiggestExtent = true;
+            DrawToBuffer(static_cast<i32>(atX), static_cast<i32>(atY), 0);
+            gpCombatManager->SaveBiggestExtent = false;
+            both.Include(gpCombatManager->Extent);
+            return both;
+        };
         for (iLoop = 0; iLoop < iTtlLoops; iLoop++) {
             for (currFrameIndex = 0; currFrameIndex < numFlapFrames;
                     currFrameIndex++) {
                 x += stepX / numFlapFrames;
                 y += stepY / numFlapFrames;
-                SLimitData TtlExtent = gpCombatManager->Extent;
-                backdrop.Draw(TtlExtent.iMinX, TtlExtent.iMinY,
-                              TtlExtent.Width(), TtlExtent.Height(),
-                              gpWindowManager->screenBitmap,
-                              TtlExtent.iMinX, TtlExtent.iMinY, false);
-                gpCombatManager->Extent = heroWindowManager::NullLimits;
-                gpCombatManager->SaveBiggestExtent = true;
-                DrawToBuffer(static_cast<i32>(x), static_cast<i32>(y), 0);
-                gpCombatManager->SaveBiggestExtent = false;
-                TtlExtent.Include(gpCombatManager->Extent);
+                SLimitData TtlExtent = draw(x, y);
                 GameTime::DelayTil(glTimers[GLOBAL_ANIMATION_TIMER_SLOT]);
                 glTimers[GLOBAL_ANIMATION_TIMER_SLOT]
                     = GameTime::NextFrameTime(
@@ -177,6 +181,18 @@ i32 army::Fly(i32 destIndex)
                 gpWindowManager->UpdateScreen(TtlExtent);
                 redraw_check::combatScreen("Fly", this, static_cast<i32>(x),
                                            static_cast<i32>(y));
+                if (iLoop + 1 == iTtlLoops && currFrameIndex + 1 == numFlapFrames)
+                    continue;
+                SmoothStep between(glTimers[GLOBAL_ANIMATION_TIMER_SLOT], FLY_PERIOD);
+                while (between.Next()) {
+                    const float part = static_cast<float>(between.Part()) / SmoothStep::WHOLE;
+                    const float betweenX = x + stepX / numFlapFrames * part;
+                    const float betweenY = y + stepY / numFlapFrames * part;
+                    TtlExtent = draw(betweenX, betweenY);
+                    gpWindowManager->UpdateScreen(TtlExtent);
+                    redraw_check::combatScreen("Fly", this, static_cast<i32>(betweenX),
+                                               static_cast<i32>(betweenY));
+                }
             }
         }
     }

@@ -1873,6 +1873,7 @@ void hero::CheckLevel()
         if (!gbInNewGameSetup && playerOwner >= 0 &&
             gpGame->IsLocalHuman(playerOwner)) {
             launch_sample("nwherolv.82m");
+            Rumble(RUMBLE_FOR_LEVEL);
 
             // Show the next mastery. The current level is already the
             // zero-based frame within the offered skill's group.

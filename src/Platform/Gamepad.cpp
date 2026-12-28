@@ -2,6 +2,8 @@
 #include "Controls.h"
 #include "Host.h"
 
+#include "Platform/Gamepad.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -121,6 +123,26 @@ void readStick(SDL_Gamepad* device, SDL_GamepadAxis x, SDL_GamepadAxis y, Stick&
         stick = read;
 }
 
+PadMaker makerOf(SDL_Gamepad* device)
+{
+#ifdef __SWITCH__
+    return PadMaker::Nintendo;
+#else
+    switch (SDL_GetGamepadButtonLabel(device, SDL_GAMEPAD_BUTTON_EAST)) {
+    case SDL_GAMEPAD_BUTTON_LABEL_A: return PadMaker::Nintendo;
+    case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: return PadMaker::PlayStation;
+    default: return PadMaker::Xbox;
+    }
+#endif
+}
+
+void shakeAll(float strength, i32 milliseconds)
+{
+    const Uint16 power = static_cast<Uint16>(std::clamp(strength, 0.0f, 1.0f) * 0xffff);
+    for (const Pad& pad : g_pads)
+        SDL_RumbleGamepad(pad.device, power, power, static_cast<Uint32>(milliseconds));
+}
+
 // The touchpads of PlayStation's gamepads are about this much wider than high.
 const float kTouchpadHeight = 0.5f;  // of its width
 
@@ -149,6 +171,7 @@ bool startDevices()
     // They are read here, and nobody takes their events.
     SDL_SetGamepadEventsEnabled(false);
     SDL_SetJoystickEventsEnabled(false);
+    shake = shakeAll;
     return true;
 }
 
@@ -164,11 +187,14 @@ Devices readDevices()
     }
     devices.gamepads = static_cast<i32>(g_pads.size());
     for (Pad& pad : g_pads) {
+        const u32 others = devices.buttons;
         for (const ButtonPair& pair : kButtons) {
             if (SDL_GetGamepadButton(pad.device, pair.device))
                 devices.buttons |= pair.button;
         }
         devices.buttons |= useAndBack(pad.device);
+        if (devices.buttons != others || g_pads.size() == 1)
+            padMaker = makerOf(pad.device);
         readTrigger(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, buttonZL);
         readTrigger(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, buttonZR);
         devices.buttons |= pad.triggers;

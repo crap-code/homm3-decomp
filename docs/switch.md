@@ -34,8 +34,13 @@ name for the high scores.
 JPEG) for the homebrew menu. Later builds keep them:
 
 ```sh
-tools/switch/build.sh --title "My title" --icon ~/icon.jpg -DHOMM3_FREE_MAP_SCROLL=ON
+tools/switch/build.sh --title "My title" --icon ~/icon.jpg -DHOMM3_FREE_MAP_SCROLL=OFF
 ```
+
+These options are only what a new player begins with;
+[More Options](porting.md#more-options) in the game changes them. Here all of
+them are on, but for the turn order and the kills, and battles begin at the
+middle speed.
 
 `HOMM3_FIX_BUGS` is on here, unlike elsewhere: some of the original's
 [mistakes](optional-fixes.md) end the game, which the PC survived by luck of its

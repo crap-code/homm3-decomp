@@ -16,6 +16,9 @@
 // They follow the makers' own rules: the button that chooses and the one that
 // goes back, the menu's button, and L and R from one screen to the next.
 //
+// Other screens have more of their own (kScreenButtons). In the main menu Side
+// goes on with the last saved game, and Start opens More Options.
+//
 // What each does:
 //
 //     left stick        the pointer, which brakes at things to click

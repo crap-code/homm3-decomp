@@ -48,6 +48,31 @@ const u32 kBackButton = 0xe002;
 // The key is meant for the window, not for the thing that has the focus.
 const u32 kForWindow = 0xe003;
 
+// The player's choice in the game's options. How strongly the gamepad shakes:
+// 0 not at all, 1 lightly, 2 fully. How fast the left stick moves the pointer:
+// 0 slowly, 1 as usual, 2 fast.
+inline i32 rumbleStrength = 1;
+inline i32 pointerPace = 1;
+
+// Shakes the gamepads that the player holds: how strongly, 0 to 1, and for how
+// many milliseconds. The host sets it where it knows gamepads.
+inline void (*shake)(float strength, i32 milliseconds) = nullptr;
+
+// The buttons by their place, and what is printed on them. The host tells whose
+// gamepad was used last.
+enum class Button { Use, Back, Side, Top, L, R, ZL, ZR, Start, Select };
+enum class PadMaker { Nintendo, Xbox, PlayStation };
+inline PadMaker padMaker = PadMaker::Nintendo;
+inline const char* buttonName(Button button)
+{
+    static const char* const s_names[3][10] = {
+        { "A", "B", "Y", "X", "L", "R", "ZL", "ZR", "+", "-" },
+        { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View" },
+        { "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Options", "Create" },
+    };
+    return s_names[static_cast<i32>(padMaker)][static_cast<i32>(button)];
+}
+
 struct PointerSpot {
     // Names the small thing that a click would act on: a button, a slot, an
     // enemy. 0 for none. The same thing keeps its number.
@@ -63,7 +88,7 @@ inline PointerSpot (PLATFORM_CALL* pointerSpot)(i32 x, i32 y) = nullptr;
 // The game's screens where a gamepad's buttons have a meaning of their own.
 // While a text field has the keys, it is Other; but the lists of saved games
 // are Saves with the field for a name, too.
-enum class Screen { Other, Map, WorldView, Battle, Town, Spellbook, Overview, Options, Hero, Saves };
+enum class Screen { Other, Menu, Map, WorldView, Battle, Town, Spellbook, Overview, Options, Hero, Saves };
 inline Screen (PLATFORM_CALL* screenShown)() = nullptr;
 
 // What the player has chosen on the adventure map.

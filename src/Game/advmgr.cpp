@@ -45,6 +45,7 @@
 #include "herospec.h"
 #include "inputmgr.h"
 #include "kb.h"
+#include "lastgame.h"
 #include "kbwin.h"
 #include "mainmenu.h"
 #include "misc.h"
@@ -3435,7 +3436,6 @@ static const TTileView& tileView()
     return gbDrawingPuzzle ? fixedView : mapView;
 }
 
-#if HOMM3_SMOOTH_MAP
 // The strip that a map which slid along has to draw anew, in the pixels of a
 // square's place below; NULL for the whole view (SlideMap).
 static const RECT* g_mapStrip = NULL;
@@ -3455,9 +3455,6 @@ static bool clipToStrip(i32& baseX, i32& baseY, i32& tilex, i32& tiley, i32& til
     tileh = min(tileh - top, static_cast<i32>(g_mapStrip->bottom) - baseY);
     return tilew > 0 && tileh > 0;
 }
-#else
-inline bool clipToStrip(i32&, i32&, i32&, i32&, i32&, i32&) { return true; }
-#endif
 
 i32 tileViewOrigin()
 {
@@ -3592,9 +3589,7 @@ void advManager::CompleteDraw(i32 start_x, i32 start_y, i32 z, bool bForceDraw, 
 
     const RECT squares = { -1, -1, drawwidth, drawheight };
     DrawSquares(start_x, start_y, z, squares);
-#if HOMM3_SMOOTH_MAP
     KeepMapPicture();
-#endif
 
     DrawAdventureMapGems();
 
@@ -4452,12 +4447,11 @@ void advManager::DrawRoad(i32 srcX, i32 srcY, i32 z, i32 destX, i32 destY)
     tiley = 0;
     tilew = ADV_TILE_SIZE;
     tileh = ADV_TILE_SIZE;
-#if HOMM3_SMOOTH_MAP
-    // The clip below takes the half even where the view's edge has taken it.
+    // Complete takes the half below, even where the view's edge has taken it.
     // A map that stops between squares would show the road end too early.
-    if (srcY == MAP_HEIGHT - 1)
+    const bool lastRow = srcY == MAP_HEIGHT - 1;
+    if (lastRow && ScrollsByPixel())
         tileh = ADV_TILE_SIZE / 2;
-#endif
 
     if (baseX < view.left) {
         tilex += -baseX + view.left;
@@ -4473,10 +4467,8 @@ void advManager::DrawRoad(i32 srcX, i32 srcY, i32 z, i32 destX, i32 destY)
         tilew = view.right - baseX;
     if (baseY + tileh > ADVENTURE_SCREEN_HEIGHT)
         tileh = ADVENTURE_SCREEN_HEIGHT - baseY;
-#if !HOMM3_SMOOTH_MAP
-    if (srcY == MAP_HEIGHT - 1)
+    if (lastRow && !ScrollsByPixel())
         tileh -= ADV_TILE_SIZE / 2;
-#endif
     if (tilew <= 0 || tileh <= 0 || !clipToStrip(baseX, baseY, tilex, tiley, tilew, tileh))
         return;
 
@@ -6842,10 +6834,8 @@ void advManager::SetTownContext(i32 townId, bool waitingPlayer, bool update)
     player->currTown = townId;
 
     town* curr = gpGame->GetTown(player->currTown);
-#if HOMM3_SMOOTH_MAP
-    if (update && !waitingPlayer)
+    if (ScrollsByPixel() && update && !waitingPlayer)
         GlideTo(curr->get_location());
-#endif
     AlignMap();
     map_origin.x = curr->mapX - mapViewTileX();
     map_origin.y = curr->mapY - HERO_VIEW_TILE_Y;
@@ -6894,11 +6884,9 @@ void advManager::SetHeroContext(THeroID heroId, i32 bInMove, bool waitingPlayer,
     if (!waitingPlayer && draw_changes)
         HideRoute(0, 0, 1);
     DeactivateCurrHero(waitingPlayer);
-#if HOMM3_SMOOTH_MAP
     // While no hero is chosen: a chosen one is drawn in the middle of the view.
-    if (draw_changes && !bInMove && !waitingPlayer)
+    if (ScrollsByPixel() && draw_changes && !bInMove && !waitingPlayer)
         GlideTo(gpGame->GetHero(heroId)->get_location());
-#endif
 
     playerData* player = gpCurPlayer;
     if (waitingPlayer)
@@ -7020,6 +7008,7 @@ bool SaveGame(bool bCampaignWinMode)
                 ".GM%d",
                 iHumans);
 
+    last_game::TakePicture();
     {
         TSingleSelectionWindow single_selection_window(SINGLE_SELECTION_SAVE_GAME);
         single_selection_window.DoModal(false);
@@ -7638,7 +7627,6 @@ static void splitPixels(i32 pixel, i32& square, i32& offset)
     offset = square * ADV_TILE_SIZE - pixel;
 }
 
-#if HOMM3_SMOOTH_MAP
 // The map as it was drawn last while it scrolls, without the gems and the chat
 // that stand still over it. It serves the next step for as long as nothing on
 // the map moved on.
@@ -7825,7 +7813,6 @@ bool advManager::SlideMap()
     gpMouseManager->Enable();
     return true;
 }
-#endif
 
 bool advManager::ScrollByPixels(i32 dx, i32 dy)
 {
@@ -7855,20 +7842,17 @@ bool advManager::ScrollByPixels(i32 dx, i32 dy)
     g_scrolledAt = GameTime::Get();
     if (moved)
         UpdateRadar(true, true, false, false, false);
-#if HOMM3_SMOOTH_MAP
-    if (!SlideMap()) {
+    if (!ScrollsByPixel()) {
+        CompleteDraw(false);
+    } else if (!SlideMap()) {
         g_mapPicture.wanted = true;
         CompleteDraw(false);
         g_mapPicture.wanted = false;
     }
-#else
-    CompleteDraw(false);
-#endif
     UpdateScreen();
     return true;
 }
 
-#if HOMM3_SMOOTH_MAP
 // The way to a chosen hero or town: it starts and ends slowly, and a longer way
 // takes longer, but never so long that the player waits for it.
 //
@@ -7922,7 +7906,6 @@ bool advManager::GlidesFromLastTurn(type_point origin)
     }
     return locals == 1 && status == STATUS_ACTIVE && bShowIt && origin.z == map_origin.z;
 }
-#endif
 
 i32 advManager::ColumnAt(i32 x) const
 {

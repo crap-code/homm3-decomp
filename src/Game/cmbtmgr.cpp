@@ -16,6 +16,7 @@
 #include "customcampaign.h"
 #include "game.h"
 #include "global.h"
+#include "gamepad.h"
 #include "hero.h"
 #include "herospec.h"
 #include "inputmgr.h"
@@ -27,6 +28,8 @@
 #include "mousemgr.h"
 #include "prefs.h"
 #include "redrawcheck.h"
+#include "sidepanel.h"
+#include "smoothstep.h"
 #include "remote.h"
 #include "resourcemanager.h"
 #include "sample.h"
@@ -854,6 +857,7 @@ void combatManager::Close()
     delete SaveScreenPostGrid;
     if (combatMouseBackground)
         delete combatMouseBackground;
+    side_panel::ForgetTurnOrder();
     if (mainWindow)
         gpWindowManager->RemoveWindow(mainWindow);
     FreeArmies();
@@ -1671,8 +1675,8 @@ bool combatManager::check_fear(army* selected)
 
 // Extra morale turns, towers and catapults have priority. Waiting
 // reverses speed order. Equal speeds alternate sides when possible.
-bool combatManager::moves_first(
-    const army* incumbent, const army* candidate)
+static bool movesFirst(const army* incumbent, const army* candidate,
+                       bool slowestFirst, ECombatSide lastSide)
 {
     if (incumbent->Is(creatureMorale) != (candidate->Is(creatureMorale)))
         return incumbent->Is(creatureMorale);
@@ -1686,13 +1690,73 @@ bool combatManager::moves_first(
         return incumbent->armyType == eCreatureCatapult;
 
     if (incumbent->GetSpeed() != candidate->GetSpeed()) {
-        if (in_second_phase)
+        if (slowestFirst)
             return incumbent->GetSpeed() < candidate->GetSpeed();
         return incumbent->GetSpeed() > candidate->GetSpeed();
     }
     if (incumbent->group != candidate->group)
-        return incumbent->group != currArmyGroup;
+        return incumbent->group != lastSide;
     return incumbent->index < candidate->index;
+}
+
+bool combatManager::moves_first(
+    const army* incumbent, const army* candidate)
+{
+    return movesFirst(incumbent, candidate, in_second_phase, currArmyGroup);
+}
+
+// NextArmy without its rolls:
+//
+//     this round            this round, those that waited    next round
+//     fastest first         slowest first                    fastest first
+//     (skipped once it is over)
+std::vector<const army*> combatManager::TurnOrder(size_t count) const
+{
+    std::vector<const army*> order;
+    if (currArmyIndex < 0 || bBattleOver)
+        return order;
+    const army* const current = &Armies[currArmyGroup][currArmyIndex];
+    ECombatSide lastSide = currArmyGroup;
+    if (!current->Is(creatureDead))
+        order.push_back(current);
+
+    enum { REST, WAITED, NEXT_ROUND, PARTS };
+    for (i32 part = in_second_phase ? WAITED : REST; part < PARTS; ++part) {
+        std::vector<const army*> stacks;
+        for (i32 side = 0; side < NUM_SIDES; ++side) {
+            for (i32 i = 0; i < numArmies[side]; ++i) {
+                const army* const stack = &Armies[side][i];
+                if (stack->Is(creatureDead) || stack->numTroops <= 0
+                    || stack->IsIncapacitated() || stack->armyType == eCreatureAmmoCart)
+                    continue;
+                if (part != NEXT_ROUND) {
+                    if (stack == current || stack->Is(creatureDone))
+                        continue;
+                    // Once those that waited act, nobody waits any more.
+                    if (!in_second_phase && stack->Is(creatureWaiting) != (part == WAITED))
+                        continue;
+                }
+                stacks.push_back(stack);
+            }
+        }
+        while (!stacks.empty()) {
+            size_t best = 0;
+            for (size_t i = 1; i < stacks.size(); ++i) {
+                if (!movesFirst(stacks[best], stacks[i], part == WAITED, lastSide))
+                    best = i;
+            }
+            // The attacker's catapult hands the turn over (NextArmy).
+            lastSide = stacks[best]->armyType == eCreatureCatapult && stacks[best]->group == COMBAT_ATTACKER
+                ? COMBAT_DEFENDER : stacks[best]->group;
+            // A tower has no portrait.
+            if (stacks[best]->armyType != eCreatureArrowTower)
+                order.push_back(stacks[best]);
+            if (order.size() >= count)
+                return order;
+            stacks.erase(stacks.begin() + static_cast<std::ptrdiff_t>(best));
+        }
+    }
+    return order;
 }
 
 // Choose a stack from the first phase before releasing those that waited.
@@ -2767,9 +2831,27 @@ void combatManager::ShootBallisticMissile(i32 startX, i32 startY, i32 destX,
         redraw_check::buffer("missile", true);
         saved.Draw(0, 0, width, height,
                    gpWindowManager->screenBitmap, x, y, false);
+        const i32 shown = frame;
         ++frame;
         if (frame >= missile->GetNumFrames())
             frame = 0;
+        // Smooth movement: more places along the curve.
+        SmoothStep between(next_frame_time, MISSILE_PERIOD);
+        while (step + 1 < nframes && between.Next()) {
+            const double part = step + static_cast<double>(between.Part()) / SmoothStep::WHOLE;
+            update_area = SLimitData(x, y, x + width - 1, y + height - 1);
+            x = static_cast<i32>(startX + part * deltaX / nframes);
+            y = static_cast<i32>(startY + part * (deltaY - (nframes - part) * flatness) / nframes);
+            saved.Grab(gpWindowManager->screenBitmap, x, y);
+            missile->Draw(0, shown, 0, 0, width, height,
+                          gpWindowManager->screenBitmap, x, y, false, true);
+            update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
+            update_area.Clip(combatManager::CombatAreaLimits);
+            gpWindowManager->UpdateScreen(update_area);
+            redraw_check::buffer("missile", true);
+            saved.Draw(0, 0, width, height,
+                       gpWindowManager->screenBitmap, x, y, false);
+        }
         GameTime::DelayTil(next_frame_time);
     }
 }
@@ -2824,6 +2906,8 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
     i32 height = missile->GetHeight();
     i32 x = startX - width / 2;
     i32 y = startY - height / 2;
+    const i32 firstX = x;
+    const i32 firstY = y;
 
     Bitmap16Bit saved(width, height);
     SLimitData update_area = heroWindowManager::NullLimits;
@@ -2839,8 +2923,8 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
                        gpWindowManager->screenBitmap, x, y, false);
             update_area = SLimitData(
                 x, y, x + width - 1, y + height - 1);
-            x += addX;
-            y += addY;
+            x = firstX + step * addX;
+            y = firstY + step * addY;
         }
         saved.Grab(gpWindowManager->screenBitmap, x, y);
         missile->Draw(0, frame, 0, 0, width, height,
@@ -2850,9 +2934,25 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
         update_area.Clip(combatManager::CombatAreaLimits);
         gpWindowManager->UpdateScreen(update_area);
         redraw_check::buffer("missile", true);
+        const i32 shown = frame;
         ++frame;
         if (frame >= missile->GetNumFrames())
             frame = 0;
+        // Smooth movement: more places on the way to the next.
+        SmoothStep between(next_frame_time, ARROW_DELAY);
+        while (step + 1 < nframes && between.Next()) {
+            saved.Draw(0, 0, width, height, gpWindowManager->screenBitmap, x, y, false);
+            update_area = SLimitData(x, y, x + width - 1, y + height - 1);
+            x = firstX + step * addX + between.Of(addX);
+            y = firstY + step * addY + between.Of(addY);
+            saved.Grab(gpWindowManager->screenBitmap, x, y);
+            missile->Draw(0, shown, 0, 0, width, height,
+                gpWindowManager->screenBitmap, x, y, flipped, true);
+            update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
+            update_area.Clip(combatManager::CombatAreaLimits);
+            gpWindowManager->UpdateScreen(update_area);
+            redraw_check::buffer("missile", true);
+        }
         GameTime::DelayTil(next_frame_time);
     }
 
@@ -2893,6 +2993,8 @@ void combatManager::ShootMissile(i32 startX, i32 startY, i32 destX, i32 destY,
     i32 height = missile->GetHeight();
     i32 x = startX - width / 2;
     i32 y = startY - height / 2;
+    const i32 firstX = x;
+    const i32 firstY = y;
 
     i32 frame;
     if (deltaX == 0) {
@@ -2925,8 +3027,8 @@ void combatManager::ShootMissile(i32 startX, i32 startY, i32 destX, i32 destY,
             saved.Draw(0, 0, width, height,
                        gpWindowManager->screenBitmap, x, y, false);
             update_area = SLimitData(x, y, x + width - 1, y + height - 1);
-            x += addX;
-            y += addY;
+            x = firstX + step * addX;
+            y = firstY + step * addY;
         }
         saved.Grab(gpWindowManager->screenBitmap, x, y);
         missile->Draw(0, frame, 0, 0, width, height,
@@ -2935,6 +3037,21 @@ void combatManager::ShootMissile(i32 startX, i32 startY, i32 destX, i32 destY,
         update_area.Clip(combatManager::CombatAreaLimits);
         gpWindowManager->UpdateScreen(update_area);
         redraw_check::buffer("missile", true);
+        // Smooth movement: more places on the way to the next.
+        SmoothStep between(next_frame_time, ARROW_DELAY);
+        while (step + 1 < nframes && between.Next()) {
+            saved.Draw(0, 0, width, height, gpWindowManager->screenBitmap, x, y, false);
+            update_area = SLimitData(x, y, x + width - 1, y + height - 1);
+            x = firstX + step * addX + between.Of(addX);
+            y = firstY + step * addY + between.Of(addY);
+            saved.Grab(gpWindowManager->screenBitmap, x, y);
+            missile->Draw(0, frame, 0, 0, width, height,
+                gpWindowManager->screenBitmap, x, y, flipped, true);
+            update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
+            update_area.Clip(combatManager::CombatAreaLimits);
+            gpWindowManager->UpdateScreen(update_area);
+            redraw_check::buffer("missile", true);
+        }
         GameTime::DelayTil(next_frame_time);
     }
 
@@ -3030,6 +3147,7 @@ void combatManager::PowEffect(TSpellEffectID spellEffect, i32 bResetLimitCreatur
     const i32 wince_start_offset = 1;
 
     if (!IsQuickCombat()) {
+        Rumble(RUMBLE_FOR_HIT);
         for (side = 0; side < NUM_SIDES; side++) {
             for (slot = 0; slot < numArmies[side]; slot++) {
                 army& current = Armies[side][slot];

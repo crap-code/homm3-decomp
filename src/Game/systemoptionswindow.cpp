@@ -14,7 +14,9 @@
 #include "language.h"
 #include "mainmenu.h"
 #include "message.h"
+#include "leatherbutton.h"
 #include "misc.h"
+#include "moreoptionswindow.h"
 #include "prefs.h"
 #include "remote.h"
 #include "netmsg.h"
@@ -200,6 +202,11 @@ TSystemOptionsWindow::TSystemOptionsWindow()
             415, 241, 11, 24, NEXT_LANGUAGE_ID, "adoprta.def"));
     }
 
+    // Opens what the port adds to the original (additions.h).
+    m_moreButton = new TLeatherButton(247, 268, 209, 24, MORE_OPTIONS_ID,
+                                      language::Tr("options.more"));
+    Widgets.push_back(m_moreButton);
+
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {
         if (*it)
             AddWidget(*it, APPEND_PRIORITY);
@@ -329,6 +336,7 @@ void TSystemOptionsWindow::ShowLanguage()
         it->first->SetText((*GameText)[it->second]);
     if (m_languageButton)
         m_languageButton->SetText(language::Name(language::Current()));
+    m_moreButton->SetText(language::Tr("options.more"));
     ReplaceBackground();
     DrawWindow(false);
     gpWindowManager->UpdateScreen();
@@ -400,6 +408,8 @@ i32 TSystemOptionsWindow::WindowHandler(message& msg)
             i32 helpID = convertID2HelpID(msg.codeY);
             if (helpID >= 0)
                 NormalDialog(gSystemOptionsHelp[helpID].RightClick, NORMAL_DIALOG_POPUP);
+            else if (msg.codeY == MORE_OPTIONS_ID)
+                NormalDialog(language::Tr("options.more.help"), NORMAL_DIALOG_POPUP);
         }
     }
     else if (msg.id == MESSAGE_KEY_DOWN)
@@ -437,6 +447,12 @@ i32 TSystemOptionsWindow::WindowHandler(message& msg)
                      || msg.codeY == TMainMenu::RESTART_ID
                      || msg.codeY == DIALOG_RETURN_OK)
                 exitFlag = true;
+
+            else if (msg.codeY == MORE_OPTIONS_ID)
+            {
+                TMoreOptionsWindow more;
+                more.DoModal();
+            }
 
             else if (msg.codeY == LANGUAGE_ID
                      || msg.codeY == PREVIOUS_LANGUAGE_ID

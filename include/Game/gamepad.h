@@ -39,4 +39,9 @@ bool DeletesFile(const message& msg);
 // a town closes, it reaches the map after it.
 bool GoesBackOnly(const message& msg);
 
+// Shakes the gamepad, as strongly as the player likes it (additions.h): only at
+// these moments, never while something walks or scrolls.
+enum ERumble { RUMBLE_FOR_HIT, RUMBLE_FOR_LEVEL, RUMBLE_FOR_LOSS };
+void Rumble(ERumble moment);
+
 #endif

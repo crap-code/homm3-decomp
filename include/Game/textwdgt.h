@@ -6,6 +6,7 @@
 
 #include "fixed_ints.h"
 #include "font.h"
+#include "hintline.h"
 #include "slider.h"
 #include "widget.h"
 
@@ -43,6 +44,13 @@ public:
     void SetJustification(u32 justify);
 
     const char* GetText() { return Text.c_str(); }
+
+    // A message line that shows the gamepad's buttons while it is empty.
+    void SetHints(hint_line::EHints hints) { m_hints = hints; }
+    hint_line::EHints Hints() const { return m_hints; }
+
+private:
+    hint_line::EHints m_hints = hint_line::NO_HINTS;
 };
 
 inline void textWidget::SetColor(font::TColor new_color)

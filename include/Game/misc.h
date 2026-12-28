@@ -33,6 +33,7 @@ EInstallation FindInstallation();
 // buffer has room for one more byte.
 extern char gcRegAppPath[351];
 extern i32 giShowIntro;
+void WriteShowIntro();
 
 i32 FileSize(char* filename);
 

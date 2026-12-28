@@ -162,6 +162,7 @@ TCombatWindow::TCombatWindow(bool do_placement)
         font::WHITE, font::LEFT_JUSTIFIED,
         "cRollovr.pcx",
         0, 2, widget::TEXT_ENTRY_WIDGET, textEntryWidget::READ_TYPE_INSET, 3, 0);
+    m_chatEdit->SetHints(hint_line::BATTLE_HINTS);
     Widgets.push_back(m_chatEdit);
     Widgets.push_back(m_chatWidget);
 

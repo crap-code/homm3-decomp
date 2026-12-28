@@ -9,6 +9,7 @@
 #include "global.h"
 #include "kb.h"
 #include "kbwin.h"
+#include "mapscroll.h"
 #include "prefs.h"
 #include "remote.h"
 #include "netmsg.h"
@@ -164,10 +165,8 @@ void advManager::DrawCursorShadow(i32 CellX, i32 CellY)
     }
 }
 
-#if HOMM3_SMOOTH_MAP
 // A picture between two of the original's: the legs do not go on with it.
 static bool g_holdWalkFrame = false;
-#endif
 
 // The cursor covers three columns and two rows of the adventure view.
 // Clip the source at the map edges and move the destination origin by
@@ -245,10 +244,8 @@ void advManager::DrawCursorAlpha()
             curr->GetHflip());
     }
 
-#if HOMM3_SMOOTH_MAP
     if (g_holdWalkFrame)
         return;
-#endif
     if (bHeroMoving) {
         cursorFrameCount++;
         cursorFrameCount %= CURSOR_WALK_FRAMES;
@@ -338,7 +335,6 @@ NewmapCell* advManager::handle_stop_on_trigger(hero* curr, NewmapCell* destCell,
                        curr->mapX, curr->mapY, standEnd, bFoughtBattle);
 }
 
-#if HOMM3_SMOOTH_MAP
 // The least time between two pictures. A display that is waited for takes
 // longer and sets the pace itself.
 static const i32 kWalkPicture = 8;
@@ -406,7 +402,6 @@ void advManager::walk_smoothly(i32 xInc, i32 yInc, i32 steps, i32 stepDelay)
         } while (GameTime::ElapsedSince(pictureTime) < kWalkPicture);
     } while (elapsed < duration);
 }
-#endif
 
 // The hero moves to the destination first. The view then scrolls one
 // tile into place. At ten pixels per frame the middle step absorbs the
@@ -449,10 +444,9 @@ void advManager::animate_move(hero* curr, EMapDirection direction, i32 xInc, i32
             scrollX = startVals[xInc + 1];
             scrollY = startVals[yInc + 1];
 
-#if HOMM3_SMOOTH_MAP
-            walk_smoothly(xInc, yInc, iterations, iScrollDelayValue);
-#else
-            for (i32 i = 0; i < iterations; ++i) {
+            if (ScrollsByPixel())
+                walk_smoothly(xInc, yInc, iterations, iScrollDelayValue);
+            for (i32 i = 0; !ScrollsByPixel() && i < iterations; ++i) {
                 u32 next_frame_time;
                 next_frame_time = GameTime::Get() + iScrollDelayValue;
 
@@ -470,7 +464,6 @@ void advManager::animate_move(hero* curr, EMapDirection direction, i32 xInc, i32
                     (mapViewColumns() * ADV_TILE_SIZE), ADVENTURE_SCREEN_HEIGHT);
                 GameTime::DelayTil(next_frame_time);
             }
-#endif
         }
     }
 

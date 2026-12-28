@@ -9,6 +9,7 @@
 #include "findpath.h"
 #include "difficulty.h"
 #include "game.h"
+#include "gamepad.h"
 #include "netmsg.h"
 #include "events.h"
 #include "text.h"
@@ -4678,6 +4679,8 @@ void advManager::HeroLoses(hero* who, i32 vanish_sound)
     UpdateScreen();
 
     i32 owner = who->playerOwner;
+    if (gpGame->IsLocalHuman(owner))
+        Rumble(RUMBLE_FOR_LOSS);
     who->Deallocate(true, false);
     FizzleCenter(vanish_sound);
 
