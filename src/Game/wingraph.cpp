@@ -5,6 +5,7 @@
 
 #include "wingraph.h"
 
+#include "backdrop.h"
 #include "bitmap16.h"
 #include "kbwin.h"
 #include "misc.h"
@@ -100,6 +101,13 @@ void RobAppBlit(tagRECT* comb_rect)
     if (comb_rect->right <= comb_rect->left
         || comb_rect->bottom <= comb_rect->top)
         return;
+
+#if HOMM3_DIALOG_EFFECTS
+    RECT area = *comb_rect;
+    WidenForBackdrop(&area);
+    comb_rect = &area;
+    const BackdropInBuffer backdrop(area);
+#endif
 
     // Both surfaces start with the left margin.
     RECT surfaceRect = *comb_rect;

@@ -2,6 +2,7 @@
 
 #include "winmgr.h"
 
+#include "backdrop.h"
 #include "bitmap16.h"
 #include "bitmap816.h"
 #include "focus.h"
@@ -149,6 +150,9 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
                                   bool update)
 {
     heroWindow* at = tailWindow;
+#if HOMM3_DIALOG_EFFECTS
+    const heroWindow* const backdropBefore = BackdropWindow();
+#endif
 
     ForgetFocus(newWindow);
     if (newWindow->type & heroWindow::BACKDROP)
@@ -175,7 +179,16 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     } else if (newWindow->IsFullScreen()) {
         CloseMargins();
     }
-    if (newWindow->Open(newPriority, update)) {
+#if HOMM3_DIALOG_EFFECTS
+    // A screen of its own covers the backdrop. Any other window is not in the
+    // list yet, and would come up dark: it is shown below.
+    if (newWindow->IsFullScreen())
+        SetBackdrop(false, false);
+    const bool showNow = update && !BackdropShown();
+#else
+    const bool showNow = update;
+#endif
+    if (newWindow->Open(newPriority, showNow)) {
         Bitmap16Bit::marginsOpen = marginsWereOpen;
         if (marginsWereOpen && m_savedMargins)
             RestoreMargins();
@@ -207,10 +220,48 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     activeWindow = lastActive;
     lastActive = newWindow;
     OpenOrCloseMargins();
+#if HOMM3_DIALOG_EFFECTS
+    ShowBackdropChange(backdropBefore, *newWindow, update);
+#endif
+}
+
+const heroWindow* heroWindowManager::BackdropWindow() const
+{
+#if HOMM3_DIALOG_EFFECTS
+    for (const heroWindow* w = tailWindow; w && !w->IsFullScreen(); w = w->prevWindow)
+        if (w->HasBackdrop())
+            return w;
+#endif
+    return NULL;
+}
+
+// The list has a window more or less. The battle goes dark at once before its
+// results, and a screen of its own covers all, so those do not fade.
+void heroWindowManager::ShowBackdropChange(const heroWindow* before, const heroWindow& changed,
+                                           bool update)
+{
+#if HOMM3_DIALOG_EFFECTS
+    const heroWindow* const after = BackdropWindow();
+    const bool shownBefore = BackdropShown();
+    if (!before != !after)
+        SetBackdrop(after != NULL, (changed.type & heroWindow::SAVEBACK) && !changed.IsFullScreen());
+    else
+        RenewBackdropPicture();
+    if (!update)
+        return;
+    if (after != before)
+        UpdatePicture();
+    else if (shownBefore)
+        changed.UpdateWindow();
+#endif
 }
 
 void heroWindowManager::CloseMargins()
 {
+#if HOMM3_DIALOG_EFFECTS
+    // The next picture covers the whole screen.
+    SetBackdrop(false, false);
+#endif
     if (Bitmap16Bit::marginsOpen)
         SaveMargins();
     Bitmap16Bit::marginsOpen = false;
@@ -431,12 +482,20 @@ void heroWindowManager::RemoveWindow(heroWindow* killWindow)
 {
     if (!killWindow)
         return;
+#if HOMM3_DIALOG_EFFECTS
+    const heroWindow* const backdropBefore = BackdropWindow();
+#endif
     ForgetFocus(killWindow);
     // One that puts back what it stood on shows that as it closes.
     bool mapInStack;
     if (m_savedMargins && MarginsAreOpenWithout(killWindow, mapInStack))
         RestoreMargins();
+#if HOMM3_DIALOG_EFFECTS
+    // It is still in the list. What it stood on would come up bright.
+    killWindow->Close(!BackdropShown());
+#else
     killWindow->Close(true);
+#endif
     if (killWindow == headWindow) {
         headWindow = killWindow->nextWindow;
         if (!headWindow)
@@ -459,6 +518,10 @@ void heroWindowManager::RemoveWindow(heroWindow* killWindow)
     else
         lastActive = activeWindow;
     OpenOrCloseMargins();
+#if HOMM3_DIALOG_EFFECTS
+    // One that leaves its picture in the buffer is drawn over by the next.
+    ShowBackdropChange(backdropBefore, *killWindow, (killWindow->type & heroWindow::SAVEBACK) != 0);
+#endif
 }
 
 // Each nested try restores one part of the dialog state on failure.
@@ -736,6 +799,9 @@ void heroWindowManager::BlitToScreenWithPointer(i32 x, i32 y, i32 w, i32 h)
 
 void heroWindowManager::FadeScreen(i32 inOut, i32 speed, bool expect_fadein)
 {
+#if HOMM3_DIALOG_EFFECTS
+    FinishBackdrop();
+#endif
     if (inOut == FADE_TO_BLACK) {
         if (expect_fadein)
             gpMouseManager->HidePointer();

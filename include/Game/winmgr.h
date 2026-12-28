@@ -127,6 +127,7 @@ public:
     void FadeFromBlack(i32 speed);
 
 private:
+    void ShowBackdropChange(const heroWindow* before, const heroWindow& changed, bool update);
     bool MarginsAreOpenWithout(const heroWindow* leaving, bool& mapInStack) const;
     void OpenOrCloseMargins();
     void FrameMargins();
@@ -145,6 +146,10 @@ public:
     // still shows beside it stays, though the buffer has the map's margins.
     void UpdatePicture();
     heroWindow* GetTopWindow() const { return tailWindow; }
+    // The topmost large window, or NULL. All below it is shown dark.
+    const heroWindow* BackdropWindow() const;
+    // Not while the display keeps the frame of a window that has closed.
+    bool ShowsOwnMargins() const { return !m_shownMargins; }
 
 private:
     // The map beside a full-screen window that was opened on it.

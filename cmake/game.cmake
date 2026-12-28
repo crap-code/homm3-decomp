@@ -29,9 +29,11 @@ add_compile_definitions(HOMM3_FIX_BUGS=$<BOOL:${HOMM3_FIX_BUGS}>)
 option(HOMM3_WIDE_SCREEN "The game's screen follows the display's shape, up to 1400 x 600; OFF keeps 800 x 600" ON)
 option(HOMM3_SMOOTH_MAP "The maps scroll and heroes walk by the pixel, and come to rest on squares; OFF moves in jumps, as the original" OFF)
 option(HOMM3_FREE_MAP_SCROLL "Scrolled maps stay where they stop, also between two squares; turns HOMM3_SMOOTH_MAP on" OFF)
+option(HOMM3_DIALOG_EFFECTS "Windows throw a soft shadow, and the screen behind large ones goes dark and blurred; OFF draws them as the original" OFF)
 add_compile_definitions(HOMM3_WIDE_SCREEN=$<BOOL:${HOMM3_WIDE_SCREEN}>
   HOMM3_SMOOTH_MAP=$<OR:$<BOOL:${HOMM3_SMOOTH_MAP}>,$<BOOL:${HOMM3_FREE_MAP_SCROLL}>>
-  HOMM3_FREE_MAP_SCROLL=$<BOOL:${HOMM3_FREE_MAP_SCROLL}>)
+  HOMM3_FREE_MAP_SCROLL=$<BOOL:${HOMM3_FREE_MAP_SCROLL}>
+  HOMM3_DIALOG_EFFECTS=$<BOOL:${HOMM3_DIALOG_EFFECTS}>)
 
 set(HOMM3_DATA "$ENV{HOMM3_DATA}" CACHE PATH
     "Installed Heroes III Complete, or its Data folder, for the resource tests; empty skips them")
