@@ -63,6 +63,67 @@ heroWindow::~heroWindow()
         delete background;
 }
 
+#if HOMM3_DIALOG_EFFECTS
+// The light at each step across the edge of a blurred rectangle: the normal
+// distribution with a deviation of 7 pixels, in 256ths.
+static const i32 g_shadowEdge[] = {
+    2, 3, 5, 7, 9, 13, 17, 22, 29, 36, 45, 55,
+    67, 79, 92, 106, 121, 135, 150, 164, 177, 189, 201, 211,
+    220, 227, 234, 239, 243, 247, 249, 251, 253, 254
+};
+const i32 SHADOW_EDGE_SIZE = sizeof(g_shadowEdge) / sizeof(g_shadowEdge[0]);
+const i32 SHADOW_STRENGTH = 243;  // of 256
+
+// How much of the shadow falls on a step, counted from its first one.
+static i32 ShadowCover(i32 step, i32 length)
+{
+    const i32 fromEnd = length - 1 - step;
+    const i32 nearest = step < fromEnd ? step : fromEnd;
+    return nearest < SHADOW_EDGE_SIZE ? g_shadowEdge[nearest] : 256;
+}
+
+// A soft shadow, as of a window that floats above the screen. Its rectangle
+// lies 12 pixels to the right and below, and its edge fades over 34:
+//
+//     +----------------+
+//     |                |:.
+//     |     window     |#:.
+//     |                |#:.
+//     +----------------+#:.
+//       .:##############::.
+//        ..::::::::::::::.
+void heroWindow::DarkenShadow() const
+{
+    Bitmap16Bit* screen = gpWindowManager->screenBitmap;
+    const i32 margin = screen->GetMargin();
+    const i32 left = x - ShadowBefore;
+    const i32 top = y - ShadowBefore;
+    const i32 shadowWidth = width + ShadowBefore + ShadowAfter;
+    const i32 shadowHeight = height + ShadowBefore + ShadowAfter;
+    for (i32 row = 0; row < shadowHeight; ++row) {
+        const i32 screenY = top + row;
+        if (screenY < 0 || screenY >= SCREEN_HEIGHT)
+            continue;
+        const bool besideWindow = screenY >= y && screenY < y + height;
+        const i32 rowCover = ShadowCover(row, shadowHeight) * SHADOW_STRENGTH >> 8;
+        for (i32 column = 0; column < shadowWidth; ++column) {
+            const i32 screenX = left + column;
+            // The window itself covers these.
+            if (besideWindow && screenX >= x && screenX < x + width)
+                continue;
+            if (screenX < -margin || screenX >= SCREEN_WIDTH + margin)
+                continue;
+            const u32 light = 256 - (ShadowCover(column, shadowWidth) * rowCover >> 8);
+            u16* pixel = screen->GetMap(screenX, screenY);
+            const u32 color = *pixel;
+            *pixel = static_cast<u16>(
+                (((color & Bitmap16Bit::red_mask) * light >> 8) & Bitmap16Bit::red_mask)
+                | (((color & Bitmap16Bit::green_mask) * light >> 8) & Bitmap16Bit::green_mask)
+                | (((color & Bitmap16Bit::blue_mask) * light >> 8) & Bitmap16Bit::blue_mask));
+        }
+    }
+}
+#else
 // A second pass over a smaller rectangle leaves a lighter rim on each
 // strip of the shadow.
 //
@@ -86,6 +147,34 @@ void heroWindow::DarkenShadow() const
     gpWindowManager->screenBitmap->Darken(x + DropShadowXOffset, y + height,
                                            width, DropShadowYOffset);
 }
+#endif
+
+void heroWindow::UpdateWindow() const
+{
+    const i32 before = SpaceBefore();
+    gpWindowManager->UpdateScreen(x - before, y - before, width + before + SpaceAfter(),
+                                  height + before + SpaceAfter());
+}
+
+// The smallest is the blacksmith's or the town gate's. The window that splits
+// an army and those of the right button are smaller.
+bool heroWindow::HasBackdrop() const
+{
+    const i32 LEAST_AREA = 105000;
+    return (type & (SAVEBACK | DROP_SHADOW)) && !(type & MESSAGE_BOX) && !IsFullScreen()
+        && width * height >= LEAST_AREA;
+}
+
+void heroWindow::GrabBackground()
+{
+    background->Grab(gpWindowManager->screenBitmap, x - SpaceBefore(), y - SpaceBefore());
+}
+
+void heroWindow::DrawBackground() const
+{
+    background->Draw(0, 0, background->GetWidth(), background->GetHeight(),
+                     gpWindowManager->screenBitmap, x - SpaceBefore(), y - SpaceBefore(), false);
+}
 
 // Save the background before darkening the shadow.
 i32 heroWindow::Open(i32 newPriority, bool update)
@@ -103,10 +192,7 @@ i32 heroWindow::Open(i32 newPriority, bool update)
         DrawWindow(false);
         VideoDrawCurrentFrame();
         if (update && !(type & BACKDROP)) {
-            if (type & DROP_SHADOW)
-                gpWindowManager->UpdateScreen(x, y, width + DropShadowXOffset, height + DropShadowYOffset);
-            else
-                gpWindowManager->UpdateScreen(x, y, width, height);
+            UpdateWindow();
         }
     } else {
         DrawWindow(update);
@@ -307,10 +393,7 @@ void heroWindow::DrawWindow(bool update, i32 iLowID, i32 iHighID)
     }
     if (update && !(type & BACKDROP)) {
         VideoDrawCurrentFrame();
-        if (type & DROP_SHADOW)
-            gpWindowManager->UpdateScreen(x, y, width + DropShadowXOffset, height + DropShadowYOffset);
-        else
-            gpWindowManager->UpdateScreen(x, y, width, height);
+        UpdateWindow();
     }
 }
 
@@ -334,8 +417,7 @@ void heroWindow::ShowWidgets(i32 lowId, i32 highId) const
 void heroWindow::DrawReference()
 {
     if (background) {
-        background->Draw(0, 0, background->GetWidth(), background->GetHeight(),
-                         gpWindowManager->screenBitmap, x, y, false);
+        DrawBackground();
         if (type & DROP_SHADOW)
             DarkenShadow();
     }
@@ -344,11 +426,9 @@ void heroWindow::DrawReference()
 
 i32 heroWindow::SaveBackground()
 {
-    if (type & DROP_SHADOW)
-        background = new Bitmap16Bit(width + DropShadowXOffset, height + DropShadowYOffset);
-    else
-        background = new Bitmap16Bit(width, height);
-    background->Grab(gpWindowManager->screenBitmap, x, y);
+    const i32 space = SpaceBefore() + SpaceAfter();
+    background = new Bitmap16Bit(width + space, height + space);
+    GrabBackground();
     return 0;
 }
 
@@ -357,7 +437,7 @@ i32 heroWindow::SaveBackground()
 void heroWindow::ReplaceBackground()
 {
     if (background)
-        background->Grab(gpWindowManager->screenBitmap, x, y);
+        GrabBackground();
     if (type & DROP_SHADOW)
         DarkenShadow();
 }
@@ -367,10 +447,9 @@ void heroWindow::RestoreBackground(bool update)
 {
     if (background == NULL)
         return;
-    background->Draw(0, 0, background->GetWidth(), background->GetHeight(),
-                     gpWindowManager->screenBitmap, x, y, false);
+    DrawBackground();
     if (update)
-        gpWindowManager->UpdateScreen(x, y, background->GetWidth(), background->GetHeight());
+        UpdateWindow();
     delete background;
     background = NULL;
 }
@@ -394,11 +473,10 @@ void heroWindow::MoveWindow(i32 deltaX, i32 deltaY)
         newX = SCREEN_WIDTH - width;
     if (newY + height > SCREEN_HEIGHT)
         newY = SCREEN_HEIGHT - height;
-    background->Draw(0, 0, background->GetWidth(), background->GetHeight(),
-                       gpWindowManager->screenBitmap, x, y, false);
+    DrawBackground();
     x = newX;
     y = newY;
-    background->Grab(gpWindowManager->screenBitmap, x, y);
+    GrabBackground();
     DrawWindow(false);
     startW += abs(x - startX);
     startH += abs(y - startY);
@@ -438,11 +516,10 @@ void heroWindow::CenterWindow(i32 centerX, i32 centerY)
         x = newX;
         y = newY;
     } else {
-        background->Draw(0, 0, background->GetWidth(), background->GetHeight(),
-                           gpWindowManager->screenBitmap, x, y, false);
+        DrawBackground();
         x = newX;
         y = newY;
-        background->Grab(gpWindowManager->screenBitmap, x, y);
+        GrabBackground();
         DrawWindow(false);
         startW += abs(x - startX);
         startH += abs(y - startY);

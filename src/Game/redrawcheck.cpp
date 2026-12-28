@@ -13,6 +13,7 @@
 #include "advmgr.h"
 #include "adventuremapwindow.h"
 #include "army.h"
+#include "backdrop.h"
 #include "bitmap16.h"
 #include "cmbtmgr.h"
 #include "drawprobe.h"
@@ -90,6 +91,17 @@ Picture gamesBuffer()
 {
     Bitmap16Bit* buffer = gpWindowManager->screenBitmap;
     return { buffer->GetMap(), buffer->GetPitch() / 2 };
+}
+
+void compare(const char* where, const SLimitData& area, const Picture& picture,
+             const Picture& reference, bool leaveOutPointer);
+
+// The buffer as the display shows it, behind a large window too.
+void compareShown(utf8::View where, const SLimitData& area)
+{
+    const RECT all = { 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT };
+    const BackdropInBuffer backdrop(all);
+    compare(where, area, playersScreen(), gamesBuffer(), true);
 }
 
 typedef std::vector<u16> Saved;
@@ -371,6 +383,10 @@ void combatScreen(utf8::View where, army* flier, i32 x, i32 y)
     if (gpCombatManager->bBattleOver || gpCombatManager->IsQuickCombat() || !gpCombatManager->bCombatShowIt
         || gpWindowManager->isWaitingForFadeIn)
         return;
+    // The backdrop of the spell book is still going. What the display has then
+    // is checked with it, whenever the game waits.
+    if (BackdropShown())
+        return;
     // A new line of the chat waits for the next frame.
     if (chatMan.ChatChanged())
         return;
@@ -385,9 +401,8 @@ void buffer(utf8::View where, bool battlefield)
 {
     if (folder().empty() || gpWindowManager->isWaitingForFadeIn)
         return;
-    compare((utf8::Text("buffer: ") + where),
-            battlefield ? combatManager::CombatAreaLimits : heroWindowManager::ScreenLimits,
-            playersScreen(), gamesBuffer(), true);
+    compareShown(utf8::Text("buffer: ") + where,
+                 battlefield ? combatManager::CombatAreaLimits : heroWindowManager::ScreenLimits);
 }
 
 void shown()
@@ -437,8 +452,7 @@ void idle()
         g_shown = false;
     else if (clip && window && !VideoNeedsUpdate()) {
         g_shown = false;
-        compare(("clip: " + className(*window)), heroWindowManager::ScreenLimits,
-                playersScreen(), gamesBuffer(), true);
+        compareShown("clip: " + className(*window), heroWindowManager::ScreenLimits);
     }
     if (clip || clipShown)
         return;
@@ -455,10 +469,10 @@ void idle()
     // window, and stays on the screen when the window is drawn again.
     const bool overMap = gpAdvManager && gpExec->currentManager == gpAdvManager;
     if (isMapWindow(window) || overMap) {
-        compare("screen: resources", kMapResources, playersScreen(), gamesBuffer(), true);
+        compareShown("screen: resources", kMapResources);
         area.iMaxY = kMapArea.iMaxY;
     }
-    compare(("screen: " + name), area, playersScreen(), gamesBuffer(), true);
+    compareShown("screen: " + name, area);
     if (!isMapWindow(window))
         area = heroWindowManager::ScreenLimits;
 

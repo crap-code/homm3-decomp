@@ -45,6 +45,7 @@ target_sources(Heroes3 PRIVATE
   ai_tactical.cpp
   army.cpp
   armygrp.cpp
+  backdrop.cpp
   basemgr.cpp
   binkmanager.cpp
   ../ResourceManager/bitmap16.cpp

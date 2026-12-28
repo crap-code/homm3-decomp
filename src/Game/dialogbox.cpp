@@ -11,13 +11,13 @@
 
 TDialogBox::TDialogBox(i32 winX, i32 winY, i32 winWidth,
                        i32 winHeight, u32 winType)
-    : heroWindow(winX, winY, winWidth, winHeight, winType)
+    : heroWindow(winX, winY, winWidth, winHeight, winType | MESSAGE_BOX)
 {
     Setup(winX, winY, winWidth, winHeight);
 }
 
 TDialogBox::TDialogBox(u32 winType)
-    : heroWindow(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, winType)
+    : heroWindow(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, winType | MESSAGE_BOX)
 {
 }
 

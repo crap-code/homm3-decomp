@@ -45,7 +45,7 @@ struct THelpText {
 class heroWindow {
 public:
     // DROP_SHADOW extends the saved background by eight pixels to the
-    // right and below the window.
+    // right and below the window, and with HOMM3_DIALOG_EFFECTS to all sides.
     enum TAttribute {
         NORMAL = 0,
         BACKDROP = 1,
@@ -55,7 +55,9 @@ public:
         DROP_SHADOW = 0x10,
         // On a wide display: the window has the margins beside the game's
         // screen. Every other full-screen window stands between leather.
-        WIDE_MAP = 0x10000
+        WIDE_MAP = 0x10000,
+        // A message or a question. The screen behind it stays as it is.
+        MESSAGE_BOX = 0x20000
     };
     enum TStatus {
         NO_STATUS = 0,
@@ -94,11 +96,25 @@ protected:
 
 private:
     enum { DropShadowXOffset = 8, DropShadowYOffset = 8 };
+    // How far the shadow reaches: to the left and above, to the right and below.
+#if HOMM3_DIALOG_EFFECTS
+    enum { ShadowBefore = 5, ShadowAfter = 29 };
+#else
+    enum { ShadowBefore = 0, ShadowAfter = 8 };
+#endif
+    i32 SpaceBefore() const { return type & DROP_SHADOW ? ShadowBefore : 0; }
+    i32 SpaceAfter() const { return type & DROP_SHADOW ? ShadowAfter : 0; }
+    void DrawBackground() const;
+    void GrabBackground();
     void DarkenShadow() const;
     i32 SaveBackground();
     void RestoreBackground(bool update);
 
 public:
+    // Shows the window with its shadow.
+    void UpdateWindow() const;
+    // Whether the screen behind it goes dark with HOMM3_DIALOG_EFFECTS.
+    bool HasBackdrop() const;
     void Sleep(bool sleep);
     // The window manager skips sleeping windows.
     bool IsAsleep() const { return m_sleepCount > 0; }
