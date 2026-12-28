@@ -380,9 +380,9 @@ bool onMap()
 //     waits             |--->            8
 class Scroller {
 public:
-    void go(float dx, float dy, const Give& give)
+    void go(Point where, float dx, float dy, const Give& give)
     {
-        const Place at = whole(g_pointer);
+        const Place at = whole(where);
         const i32 step = scrollStep ? scrollStep(at.x, at.y) : 0;
         if (step <= 0) {
             m_rest = {};
@@ -390,13 +390,25 @@ public:
         }
         m_rest.x += dx;
         m_rest.y += dy;
-        ReplayAction action = pointerAction(Kind::Scroll, g_pointer);
+        ReplayAction action = pointerAction(Kind::Scroll, where);
         action.columns = take(m_rest.x, step);
         action.rows = take(m_rest.y, step);
-        if (action.columns || action.rows)
+        // The first one tells the game that a hand scrolls, also without a step.
+        if (action.columns || action.rows || !m_scrolls) {
+            m_scrolls = true;
             give(action);
+        }
     }
-    void stop() { m_rest = {}; }
+    void stop(const Give& give)
+    {
+        m_rest = {};
+        if (!m_scrolls)
+            return;
+        m_scrolls = false;
+        ReplayAction action;
+        action.kind = Kind::ScrollEnd;
+        give(action);
+    }
 
 private:
     static i32 take(float& way, i32 step)
@@ -406,6 +418,7 @@ private:
         return steps;
     }
     Point m_rest;
+    bool m_scrolls = false;
 };
 
 // A stick that is pushed nearly straight, up to about 14 degrees aside, moves
@@ -465,12 +478,12 @@ void scrollByStick(float seconds, const Give& give)
     turnPages(now == Screen::Spellbook, give);
     const Point way = scrollWay();
     if ((way.x == 0 && way.y == 0) || now == Screen::Battle || now == Screen::Spellbook) {
-        s_scroller.stop();
+        s_scroller.stop(give);
         return;
     }
     const float mapPace = mapSpeed ? static_cast<float>(mapSpeed()) : kMapSpeed;
     const float speed = (onMap() ? mapPace : kListSpeed) * seconds;
-    s_scroller.go(way.x * speed, way.y * speed, give);
+    s_scroller.go(g_pointer, way.x * speed, way.y * speed, give);
 }
 
 // False beyond the last scale.
@@ -575,7 +588,7 @@ void Touchpad::twoFingers(Point middle, float apart, const Give& give)
         m_state = State::Undecided;
         m_at = middle;
         m_apart = apart;
-        m_scroller.stop();
+        m_scroller.stop(give);
         break;
     case State::Undecided: {
         const float way = std::hypot(dx, dy);
@@ -586,7 +599,7 @@ void Touchpad::twoFingers(Point middle, float apart, const Give& give)
     }
     case State::Scrolling:
         // What the fingers pull to the right shows what is on the left.
-        m_scroller.go(-dx * kPadScroll, -dy * kPadScroll, give);
+        m_scroller.go(g_pointer, -dx * kPadScroll, -dy * kPadScroll, give);
         m_at = middle;
         break;
     case State::Scaling:
@@ -606,6 +619,7 @@ void Touchpad::follow(float seconds, const Give& give)
         twoFingers({ (one.x + other.x) / 2, (one.y + other.y) / 2 },
                    std::max(std::hypot(one.x - other.x, one.y - other.y), kPadLeastApart), give);
     } else if (devices.fingers == 0) {
+        m_scroller.stop(give);
         m_state = State::None;
     } else if (m_state == State::None) {
         m_state = State::Pointing;
@@ -614,6 +628,7 @@ void Touchpad::follow(float seconds, const Give& give)
     } else if (m_state == State::Pointing) {
         point(one, seconds, give);
     } else {
+        m_scroller.stop(give);
         m_state = State::Done;
     }
 }
@@ -926,6 +941,18 @@ void start()
 {
     g_pad = {};
     g_lastTime = readDevices().time;
+}
+
+// What fingers pull to the right shows what is on the left.
+void drag(const ReplayAction& action, const Give& give)
+{
+    static Scroller s_scroller;
+    if (action.kind == Kind::ScrollEnd) {
+        s_scroller.stop(give);
+        return;
+    }
+    s_scroller.go({ static_cast<float>(action.x), static_cast<float>(action.y) },
+                  static_cast<float>(-action.columns), static_cast<float>(-action.rows), give);
 }
 
 void poll(bool mouse, const Give& give)

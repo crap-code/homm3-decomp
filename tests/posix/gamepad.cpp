@@ -33,6 +33,7 @@ bool g_mouse = false;
 std::vector<std::string> g_given;
 i32 g_scrolledX = 0;
 i32 g_scrolledY = 0;
+i32 g_scrollEnds = 0;
 
 // As the game takes them (src/Platform/Focus.cpp).
 void take(const ReplayAction& action)
@@ -49,6 +50,7 @@ void take(const ReplayAction& action)
         g_scrolledX += action.columns;
         g_scrolledY += action.rows;
         return;
+    case Kind::ScrollEnd: ++g_scrollEnds; return;
     case Kind::LeftDown: g_given.push_back("left"); break;
     case Kind::RightDown: g_given.push_back("right"); break;
     case Kind::Move:
@@ -307,12 +309,15 @@ void checkMap()
     const i32 there = g_x;
     pad.axis(SDL_GAMEPAD_AXIS_RIGHTX, 1);
     pad.axis(SDL_GAMEPAD_AXIS_RIGHTY, 0.1f);
+    g_scrollEnds = 0;
     pass(300);
+    check(g_scrollEnds == 0, "it scrolls while it is held");
     pad.axis(SDL_GAMEPAD_AXIS_RIGHTX, 0);
     pad.axis(SDL_GAMEPAD_AXIS_RIGHTY, 0);
     pass(20);
     check(g_scrolledX >= 3 && g_scrolledY == 0 && g_x == there,
           "the right stick scrolls straight, by " + std::to_string(g_scrolledX));
+    check(g_scrollEnds == 1, "and tells once that it was let go");
     platform::scrollStep = nullptr;
     platform::selected = nullptr;
 

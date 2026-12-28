@@ -390,6 +390,8 @@ void toGame(const ReplayAction& action)
     // Those of a gamepad end in focus::take.
     case ReplayAction::Kind::FocusStart:
     case ReplayAction::Kind::Scroll:
+    case ReplayAction::Kind::Drag:
+    case ReplayAction::Kind::ScrollEnd:
     case ReplayAction::Kind::Gamepad:
         break;
     }

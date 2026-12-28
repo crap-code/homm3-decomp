@@ -3533,6 +3533,8 @@ void advManager::DispatchEvent(hero* current_hero, NewmapCell* cell, type_point 
                 handler->SetInPopup(false);
         }
         type_point old_origin = map_origin;
+        const i32 oldScrollX = scrollX;
+        const i32 oldScrollY = scrollY;
         DemobilizeCurrHero();
         for (i32 zEye = 0; zEye < gpGame->GetNumMapLevels(); zEye++) {
             for (x = 0; x < MAP_WIDTH; x++) {
@@ -3547,6 +3549,7 @@ void advManager::DispatchEvent(hero* current_hero, NewmapCell* cell, type_point 
                         gpGame->SetVisibility(x, y, zEye, giCurPlayer,
                                               10, false);
                         if (human_player) {
+                            AlignMap();
                             map_origin.x = x - mapViewTileX();
                             map_origin.y = y - HERO_VIEW_TILE_Y;
                             map_origin.z = zEye;
@@ -3560,6 +3563,8 @@ void advManager::DispatchEvent(hero* current_hero, NewmapCell* cell, type_point 
             }
         }
         map_origin = old_origin;
+        scrollX = oldScrollX;
+        scrollY = oldScrollY;
         if (human_player) {
             CompleteDraw(false);
             UpdateScreen();

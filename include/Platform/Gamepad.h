@@ -98,6 +98,9 @@ inline i32 (PLATFORM_CALL* scrollStep)(i32 x, i32 y) = nullptr;
 // So many steps further to the right and down. The game carries it out between
 // two messages, never in the middle of a move or a spell.
 inline void (PLATFORM_CALL* scroll)(i32 x, i32 y, i32 columns, i32 rows) = nullptr;
+// The stick or the fingers let go. A map that stands between two squares goes
+// on to one.
+inline void (PLATFORM_CALL* endScroll)() = nullptr;
 
 // How fast a stick that is all the way over moves the maps, in pixels a second:
 // the player's Map Scroll Speed.

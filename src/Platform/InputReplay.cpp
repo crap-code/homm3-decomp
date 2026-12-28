@@ -183,11 +183,17 @@ bool parseReplay(const std::string& text, std::vector<ReplayAction>& actions,
             action.kind = ReplayAction::Kind::FocusStart;
             actions.push_back(action);
             ok = true;
-        } else if (verb == "scroll") {
+        } else if (verb == "scroll" || verb == "drag") {
             if (parts.size() != 6 || !number(parts[2], action.x) || !number(parts[3], action.y)
                 || !number(parts[4], action.columns) || !number(parts[5], action.rows))
-                return fail("scroll takes x, y, columns and rows");
-            action.kind = ReplayAction::Kind::Scroll;
+                return fail("scroll and drag take x, y, columns and rows");
+            action.kind = verb == "drag" ? ReplayAction::Kind::Drag : ReplayAction::Kind::Scroll;
+            actions.push_back(action);
+            ok = true;
+        } else if (verb == "scroll-end") {
+            if (parts.size() != 2)
+                return fail("scroll-end takes nothing");
+            action.kind = ReplayAction::Kind::ScrollEnd;
             actions.push_back(action);
             ok = true;
         } else if (verb == "gamepad") {
@@ -271,7 +277,11 @@ std::string formatAction(const ReplayAction& action)
     case ReplayAction::Kind::FocusStart:
         return line + "focus-start";
     case ReplayAction::Kind::Scroll:
-        return point("scroll") + ' ' + std::to_string(action.columns) + ' ' + std::to_string(action.rows);
+    case ReplayAction::Kind::Drag:
+        return point(action.kind == ReplayAction::Kind::Drag ? "drag" : "scroll") + ' '
+            + std::to_string(action.columns) + ' ' + std::to_string(action.rows);
+    case ReplayAction::Kind::ScrollEnd:
+        return line + "scroll-end";
     case ReplayAction::Kind::Gamepad:
         return named("gamepad");
     case ReplayAction::Kind::Advance:

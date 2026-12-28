@@ -14,7 +14,7 @@ void OfferGamepad(bool offer);
 // Carries out what a stick scrolled. For the loops that take messages, where
 // the game is between two of them.
 void CarryOutScroll();
-// A stick scrolls the map, and the pointer at its edge does not.
+// A stick or fingers scroll the map, and the pointer at its edge does not.
 bool ScrollsByStick();
 
 // How often the pointer is looked at and drawn, in milliseconds.
