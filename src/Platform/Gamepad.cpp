@@ -84,9 +84,15 @@ const ButtonPair kButtons[] = {
 //      X   B        Y   A
 //        A            B
 //      Xbox       Nintendo
+//
+// SDL does not know the console's own controllers by their make.
 u32 useAndBack(SDL_Gamepad* device)
 {
+#ifdef __SWITCH__
+    const bool nintendo = true;
+#else
     const bool nintendo = SDL_GetGamepadButtonLabel(device, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
+#endif
     const SDL_GamepadButton use = nintendo ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH;
     const SDL_GamepadButton back = nintendo ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
     return (SDL_GetGamepadButton(device, use) ? +buttonUse : 0u)

@@ -7,7 +7,6 @@
 #include <switch.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <sys/stat.h>
@@ -85,76 +84,6 @@ bool SDLCALL filterEvent(void*, SDL_Event* event)
     return !std::exchange(quit, true);
 }
 
-// The first player's controller: the left stick moves the pointer, A is the
-// mouse's left button and B its right one.
-SDL_Gamepad* g_gamepad = nullptr;
-
-void openGamepad()
-{
-    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
-        return;
-    // The driver has a place for every player, with or without a controller.
-    int count = 0;
-    SDL_JoystickID* gamepads = SDL_GetGamepads(&count);
-    if (gamepads && count > 0)
-        g_gamepad = SDL_OpenGamepad(gamepads[0]);
-    SDL_free(gamepads);
-}
-
-void movePointer()
-{
-    const float kDeadZone = 0.24f;
-    const float kSpeed = 800;  // of the game's pixels a second
-    const Uint64 kStep = 8;    // milliseconds
-    static Uint64 last = 0;
-    const Uint64 now = SDL_GetTicks();
-    if (!g_gamepad || now - last < kStep)
-        return;
-    // A pause of the game makes no jump.
-    const float seconds = std::min<Uint64>(now - last, 50) / 1000.0f;
-    last = now;
-    const float stickX = SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
-    const float stickY = SDL_GetGamepadAxis(g_gamepad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
-    const float way = std::hypot(stickX, stickY);
-    if (way <= kDeadZone)
-        return;
-    SDL_Window* window = SDL_GetKeyboardFocus();
-    SDL_Renderer* renderer = window ? SDL_GetRenderer(window) : nullptr;
-    float x = 0;
-    float y = 0;
-    // A finger on the screen goes first.
-    if (!renderer || SDL_GetMouseState(&x, &y)
-        || !SDL_RenderCoordinatesFromWindow(renderer, x, y, &x, &y))
-        return;
-    // The square keeps small moves exact.
-    const float part = std::min((way - kDeadZone) / (1 - kDeadZone), 1.0f);
-    const float pixels = part * part * kSpeed * seconds / way;
-    x = std::clamp(x + stickX * pixels, 0.0f, 799.0f);
-    y = std::clamp(y + stickY * pixels, 0.0f, 599.0f);
-    if (SDL_RenderCoordinatesToWindow(renderer, x, y, &x, &y))
-        SDL_WarpMouseInWindow(window, x, y);
-}
-
-void buttonToMouse(SDL_Event& event)
-{
-    if (event.type != SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.type != SDL_EVENT_GAMEPAD_BUTTON_UP)
-        return;
-    // SDL names the buttons by their places: A is on the right, B below.
-    const Uint8 button = event.gbutton.button;
-    if (button != SDL_GAMEPAD_BUTTON_EAST && button != SDL_GAMEPAD_BUTTON_SOUTH)
-        return;
-    SDL_Event mouse = {};
-    mouse.type = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? SDL_EVENT_MOUSE_BUTTON_DOWN
-                                                             : SDL_EVENT_MOUSE_BUTTON_UP;
-    mouse.button.timestamp = event.gbutton.timestamp;
-    mouse.button.windowID = SDL_GetWindowID(SDL_GetKeyboardFocus());
-    mouse.button.button = button == SDL_GAMEPAD_BUTTON_EAST ? SDL_BUTTON_LEFT : SDL_BUTTON_RIGHT;
-    mouse.button.down = event.gbutton.down;
-    mouse.button.clicks = 1;
-    SDL_GetMouseState(&mouse.button.x, &mouse.button.y);
-    event = mouse;
-}
-
 }
 
 namespace platform::system {
@@ -189,7 +118,6 @@ void setSdlHints()
     // Off on the console unless asked for.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
     SDL_SetEventFilter(filterEvent, nullptr);
-    openGamepad();
 }
 
 audio::SoundPointer movieSound(movie::Movie& movie) { return movie.sound(); }
@@ -201,7 +129,7 @@ void callers(void**, i32) {}
 
 }
 
-// The linker sends every call of these six functions here (Platform.cmake),
+// The linker sends every call of these five functions here (Platform.cmake),
 // and __real_ is the library's own.
 extern "C" {
 
@@ -259,17 +187,6 @@ bool __wrap_SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags, const char* title, con
                                      SDL_Window*)
 {
     showError(title, text);
-    return true;
-}
-
-// The game reads its events here, and a stick that is held sends none.
-bool __real_SDL_PollEvent(SDL_Event* event);
-bool __wrap_SDL_PollEvent(SDL_Event* event)
-{
-    movePointer();
-    if (!__real_SDL_PollEvent(event))
-        return false;
-    buttonToMouse(*event);
     return true;
 }
 
