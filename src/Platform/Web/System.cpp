@@ -9,12 +9,9 @@
 
 namespace platform::system {
 
-// The page sizes the canvas; SDL makes it that many device pixels. The page
-// scales the screen by any factor, and pixel art keeps the pixels sharp and
-// of equal size, blending only the edges between them.
+// The page sizes the canvas; SDL makes it that many device pixels.
 const WindowKind kWindow = {
     SDL_WINDOW_HIGH_PIXEL_DENSITY,
-    SDL_SCALEMODE_PIXELART,
     FullScreen::ByPlayer,
     ScreenShape::Fixed,
 };

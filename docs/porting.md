@@ -257,8 +257,12 @@ loads from an archive (`presentStanding`). The
 game draws its own pointer; the system pointer is hidden while the
 game's `ShowCursor` count is negative. An exposed window is presented
 again rather than repainted by the game. The scaling keeps the aspect
-and takes the nearest pixel, so nothing is blurred; at a scale that is
-not whole some columns are one pixel wider. A pointer maps from the
+and is SDL's pixel-art filter on every system: the game's pixels stay sharp
+and of one size, and only the edges between them are blended. SDL has it in
+Direct3D 11 and 12, Metal, Vulkan, and OpenGL from GLSL 1.30; its Direct3D 9,
+older OpenGL and software renderer take the nearest pixel, and then some columns are one pixel
+wider. The Switch has a filter of its own
+([PixelArt.h](../src/Platform/Sdl3/PixelArt.h)). A pointer maps from the
 centre of its window pixel to the game pixel shown there, and outside
 the picture it holds to the picture's edge, where the map scrolls. A
 full screen keeps the pointer on itself, as DirectDraw's exclusive mode
@@ -879,9 +883,7 @@ loads the program, offers Start (or the folder choice) and starts it on a
 click, which is also the gesture browsers require before a page plays sound.
 The game's canvas is the
 largest 4:3 box of the page. SDL makes it that many device pixels and
-scales the game's 800x600 screen into it with its pixel-art filter: the
-game's pixels stay sharp and of one size, and only their edges are
-blended. SDL takes the pointer and the keys of the whole page; the game
+scales the game's 800x600 screen into it. SDL takes the pointer and the keys of the whole page; the game
 draws its own pointer, and SDL hides the system's. A folder without
 `Data/H3bitmap.lod`, `Data/H3sprite.lod` or `Data/Heroes3.snd` is refused
 with a message saying which are missing. When the game ends, the page

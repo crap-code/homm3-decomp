@@ -907,7 +907,10 @@ bool showWidth()
         host::report("window", "SDL_CreateTexture: %s", SDL_GetError());
         return false;
     }
-    SDL_SetTextureScaleMode(g_texture, system::kWindow.scaling);
+    // The display is seldom a whole number of times as large as the screen. The
+    // nearest pixel would make some wider than others; pixel art keeps them
+    // sharp and of one size, and blends only the edges between them.
+    SDL_SetTextureScaleMode(g_texture, SDL_SCALEMODE_PIXELART);
 #ifdef HOMM3_PIXEL_ART
     destroyPixelArt(g_art);
     g_art = makePixelArt(g_renderer, width(), kHeight);

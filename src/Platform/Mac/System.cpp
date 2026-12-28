@@ -30,7 +30,6 @@ const char* const g_program = _dyld_get_image_name(0);
 // picture of half the size, enlarged and blurred.
 const platform::system::WindowKind platform::system::kWindow = {
     SDL_WINDOW_HIGH_PIXEL_DENSITY,
-    SDL_SCALEMODE_NEAREST,
     FullScreen::ByGame,
     ScreenShape::Window,
 };
