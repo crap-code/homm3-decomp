@@ -28,6 +28,9 @@
 //                                    first thing the focus (Focus.h)
 //     +10 scroll 300 200 0 -1        a gamepad scrolls what is at 300 200 so
 //                                    many steps to the right and down
+//     +10 drag 300 200 0 -20         fingers pull what is there along by so
+//                                    many pixels, as many steps as that gives
+//     +10 scroll-end                 and let go
 //     +0 gamepad leads               a gamepad is used; rests, a mouse is in
 //                                    its place; none, there is none
 //     0 date 1766400000              the time of day when the clock
@@ -76,6 +79,8 @@ struct ReplayAction {
         Advance,
         FocusStart,
         Scroll,
+        Drag,
+        ScrollEnd,
         Gamepad,
     };
     std::uint32_t time = 0;
@@ -84,7 +89,7 @@ struct ReplayAction {
     i32 y = 0;
     // x counts from where it is on a screen of 800 to the right edge.
     bool fromRight = false;
-    // The steps of a scroll.
+    // The steps of a scroll, or the pixels of a drag.
     i32 columns = 0;
     i32 rows = 0;
     // The width of a screen.

@@ -1,5 +1,6 @@
 #include "Focus.h"
 
+#include "Controls.h"
 #include "Host.h"
 #include "InputReplay.h"
 #include "Platform/Focus.h"
@@ -350,6 +351,15 @@ void take(const ReplayAction& action, bool asks, const Give& toGame)
         leave();
         if (asks && scroll)
             scroll(action.x, action.y, action.columns, action.rows);
+        return;
+    case Kind::Drag:
+        if (asks)
+            controls::drag(action, [&](const ReplayAction& made) { take(made, asks, toGame); });
+        return;
+    case Kind::ScrollEnd:
+        controls::drag(action, [](const ReplayAction&) {});
+        if (endScroll)
+            endScroll();
         return;
     case Kind::Gamepad:
         gamepad = action.name == "leads" ? Gamepad::Leads

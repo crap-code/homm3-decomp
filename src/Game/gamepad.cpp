@@ -22,6 +22,7 @@
 #include "kb.h"
 #include "kbwin.h"
 #include "levelupwindow.h"
+#include "mapscroll.h"
 #include "message.h"
 #include "mousemgr.h"
 #include "overview.h"
@@ -363,9 +364,9 @@ i32 PLATFORM_CALL stepAt(i32 x, i32 y)
     if (!top || NoFocus::any() || isBattle(*top))
         return 0;
     if (isMap(*top))
-        return ADV_TILE_SIZE;
+        return MapScrollStep(ADV_TILE_SIZE);
     if (const TViewWorldWindow* world = dynamic_cast<const TViewWorldWindow*>(top))
-        return world->TileSize();
+        return MapScrollStep(world->TileSize());
     const slider* bar = sliderFor(*top, x, y);
     return bar ? rowHeight(*bar) : 0;
 }
@@ -389,7 +390,8 @@ struct Scroll {
     i32 rows = 0;
 };
 Scroll g_scroll;
-u32 g_scrolledAt = 0;
+// A hand scrolls, and has not let go.
+bool g_held = false;
 
 // While the game computes or moves a hero, no loop asks. What the stick does
 // then is not for later.
@@ -408,6 +410,12 @@ void PLATFORM_CALL scrollAt(i32 x, i32 y, i32 columns, i32 rows)
     g_scroll.y = y;
     g_scroll.columns += columns;
     g_scroll.rows += rows;
+    g_held = true;
+}
+
+void PLATFORM_CALL letGo()
+{
+    g_held = false;
 }
 
 // --- The world view's scale -------------------------------------------------------
@@ -446,6 +454,7 @@ void OfferGamepad(bool offer)
     platform::aimAttack = offer ? aimAttackAt : nullptr;
     platform::scrollStep = offer ? stepAt : nullptr;
     platform::scroll = offer ? scrollAt : nullptr;
+    platform::endScroll = offer ? letGo : nullptr;
     platform::mapSpeed = offer ? mapSpeedNow : nullptr;
     platform::scaleKey = offer ? scaleKeyFor : nullptr;
 }
@@ -453,29 +462,27 @@ void OfferGamepad(bool offer)
 void CarryOutScroll()
 {
     g_asked = GameTime::Get();
-    const Scroll asked = g_scroll;
     heroWindow* top = topWindow();
-    if (!asked.columns && !asked.rows)
+    const bool waits = g_scroll.columns || g_scroll.rows;
+    MoveMapsOn(top, g_held || waits);
+    if (!waits)
         return;
-    g_scroll = Scroll();
-    if (!top || top != asked.window)
-        return;
-    g_scrolledAt = g_asked;
-    if (isMap(*top)) {
-        gpAdvManager->MoveMapOrigin(gpAdvManager->map_origin.x + asked.columns,
-                                    gpAdvManager->map_origin.y + asked.rows);
-        gpAdvManager->ForceNewHover();
-    } else if (TViewWorldWindow* world = dynamic_cast<TViewWorldWindow*>(top)) {
-        world->ScrollBy(asked.columns, asked.rows);
-    } else if (slider* bar = asked.rows ? sliderFor(*top, asked.x, asked.y) : NULL) {
-        bar->ScrollBy(asked.rows);
+    const Scroll asked = g_scroll;
+    if (top && top == asked.window) {
+        if (isMap(*top) || dynamic_cast<const TViewWorldWindow*>(top)) {
+            // The rest of a way that is not due yet stays, and more adds to it.
+            if (!ScrollMapWindow(*top, asked.columns, asked.rows))
+                return;
+        } else if (slider* bar = asked.rows ? sliderFor(*top, asked.x, asked.y) : NULL) {
+            bar->ScrollBy(asked.rows);
+        }
     }
+    g_scroll = Scroll();
 }
 
 bool ScrollsByStick()
 {
-    const i32 kGoesOn = 200;  // milliseconds
-    return platform::gamepad == platform::Gamepad::Leads && GameTime::ElapsedSince(g_scrolledAt) < kGoesOn;
+    return g_held;
 }
 
 i32 PointerPeriod()

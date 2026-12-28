@@ -109,6 +109,7 @@ target_sources(Heroes3 PRIVATE
   mainmenu.cpp
   mapcell.cpp
   map_input.cpp
+  mapscroll.cpp
   maptext.cpp
   misc.cpp
   monframeinfo.cpp
