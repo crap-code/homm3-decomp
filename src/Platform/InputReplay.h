@@ -12,6 +12,9 @@
 //     +100 key-down A U+0444         and the character it typed in the
 //                                    player's layout
 //     +100 key Escape                key-down then key-up
+//     +0 screen 1064                 the display has the shape for a screen
+//                                    1064 wide, 800 to 1400. At time 0 the
+//                                    game starts with it, or else with 800
 //     +1000 shot main-menu           HOMM3_SCREENSHOT + name + ".bmp"
 //     +10 close                      asks the window to close
 //     +10 exit 0                     ends the program with that status
@@ -30,8 +33,15 @@
 //     0 date 1766400000              the time of day when the clock
 //                                    starts, in seconds since 1970
 //
-// Coordinates are those of the 800x600 screen. A key has its SDL name, so
-// the numbers of Platform/Input.h are in no file. Times may not decrease;
+// Coordinates are those of the 800x600 screen. On a wider one the
+// adventure map's panel is further to the right, while windows stay where
+// they are. An x with an r after it goes along with the panel, so that one
+// script plays on both screens:
+//
+//     +500 click 725r 305            725, or 857 on one of 1064
+//
+// A key has its SDL name, so the numbers of Platform/Input.h are in no file.
+// Times may not decrease;
 // lines with the same time keep their order. A recording
 // (HOMM3_INPUT_RECORD) writes the same format with absolute times.
 #ifndef HOMM3_PLATFORM_INPUTREPLAY_H
@@ -54,6 +64,7 @@ struct ReplayAction {
         RightUp,
         KeyDown,
         KeyUp,
+        Screen,
         Shot,
         Close,
         Exit,
@@ -71,9 +82,13 @@ struct ReplayAction {
     Kind kind = Kind::Move;
     i32 x = 0;
     i32 y = 0;
+    // x counts from where it is on a screen of 800 to the right edge.
+    bool fromRight = false;
     // The steps of a scroll.
     i32 columns = 0;
     i32 rows = 0;
+    // The width of a screen.
+    i32 width = 0;
     // The key name, the screenshot name or what a gamepad does.
     std::string name;
     // The character a key-down types, in Unicode; 0 leaves it to the game.

@@ -36,6 +36,16 @@ void PLATFORM_CALL setFullScreen(bool fullScreen);
 // Whether the caller runs on the thread that opened the window.
 bool PLATFORM_CALL onWindowThread();
 
+// Pixels of the screen on each side of the 800 x 600 in which the game has its
+// windows and counts its places. ResourceManager/screen.h says what they show.
+// They follow the display's shape in builds with HOMM3_WIDE_SCREEN; in the
+// others there are none.
+i32 windowMargin();
+// The display changed its shape. The margins are the old ones until the game
+// takes the new ones, which leaves the screen black.
+bool windowMarginWaits();
+void takeWindowMargin();
+
 // The window system's own pointer. The calls are counted, and it shows
 // while there are no more to hide it than to show it.
 void PLATFORM_CALL showSystemPointer(bool visible);

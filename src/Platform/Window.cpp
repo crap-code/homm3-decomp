@@ -68,6 +68,21 @@ void setFullScreen(bool fullScreen)
     window::setFullscreen(fullScreen);
 }
 
+i32 windowMargin()
+{
+    return window::margin();
+}
+
+bool windowMarginWaits()
+{
+    return window::marginWaits();
+}
+
+void takeWindowMargin()
+{
+    window::takeMargin();
+}
+
 bool onWindowThread()
 {
     return host::currentTask() == host::kMainTask;

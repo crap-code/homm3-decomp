@@ -85,10 +85,13 @@ bool holdFile(const std::string& hostPath);
 // How the game's window differs. Whose decision full screen is: a page may
 // only follow the player's own gesture.
 enum class FullScreen { ByGame, ByPlayer };
+// Whether the game's screen takes the window's shape or is always 800 x 600.
+enum class ScreenShape { Fixed, Window };
 struct WindowKind {
     SDL_WindowFlags flags;
     SDL_ScaleMode scaling;
     FullScreen fullScreen;
+    ScreenShape shape;
 };
 extern const WindowKind kWindow;
 

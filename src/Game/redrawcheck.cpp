@@ -81,7 +81,8 @@ void writePicture(const utf8::Text& path, const Picture& picture, const Picture&
 
 Picture playersScreen()
 {
-    return { platform::window::screen(), platform::window::screenPitch() / 2 };
+    return { platform::window::screen() + platform::windowMargin(),
+             platform::window::screenPitch() / 2 };
 }
 
 Picture gamesBuffer()

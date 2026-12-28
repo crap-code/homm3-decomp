@@ -37,6 +37,9 @@ void SetFullScreenStatus(i32 bFullScreenOn);
 void CleanUpWinGraphics();
 void InitGraphics();
 
+// The back buffer as wide as the screen has become.
+void FitBackBuffer();
+
 // Show a part of the back buffer.
 void RobAppBlit(tagRECT* comb_rect);
 

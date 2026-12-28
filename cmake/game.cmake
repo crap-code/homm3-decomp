@@ -26,6 +26,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Every library uses the same setting.
 add_compile_definitions(HOMM3_FIX_BUGS=$<BOOL:${HOMM3_FIX_BUGS}>)
+option(HOMM3_WIDE_SCREEN "The game's screen follows the display's shape, up to 1400 x 600; OFF keeps 800 x 600" ON)
+add_compile_definitions(HOMM3_WIDE_SCREEN=$<BOOL:${HOMM3_WIDE_SCREEN}>)
 
 set(HOMM3_DATA "$ENV{HOMM3_DATA}" CACHE PATH
     "Installed Heroes III Complete, or its Data folder, for the resource tests; empty skips them")

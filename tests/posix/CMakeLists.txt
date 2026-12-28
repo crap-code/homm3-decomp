@@ -149,8 +149,7 @@ set_tests_properties(gameplay PROPERTIES SKIP_REGULAR_EXPRESSION "skipped:" TIME
 
 # The scenes of the comparison with the original game (tests/feel), played
 # by the port alone: its pictures against the hashes of those that were the
-# original's, pixel for pixel.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# original's, pixel for pixel. A replay has the original's 800 columns.
 add_test(NAME pictures
   COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/tests/feel/feel.py"
           --port "$<TARGET_FILE:Heroes3>" "--data=${HOMM3_DATA}"
@@ -181,6 +180,23 @@ add_test(NAME utf8
   COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/utf8.py"
           "$<TARGET_FILE:Heroes3>" "${HOMM3_DATA}")
 set_tests_properties(utf8 PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+if(HOMM3_WIDE_SCREEN)
+# The same on a screen whose outermost columns are cut.
+add_test(NAME redraw_wide
+  COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:Heroes3>" "-DDATA=${HOMM3_DATA}"
+          "-DREPLAYS=${CMAKE_CURRENT_SOURCE_DIR}/replay" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/redraw_wide"
+          "-DPACKS=${HOMM3_LANGUAGES}" "-DWIDTH=1000"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/redraw.cmake")
+set_tests_properties(redraw_wide PROPERTIES SKIP_REGULAR_EXPRESSION "skipped:" TIMEOUT 5000)
+
+# The same saved games from a screen of any width.
+add_test(NAME widths
+  COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:Heroes3>" "-DDATA=${HOMM3_DATA}"
+          "-DREPLAYS=${CMAKE_CURRENT_SOURCE_DIR}/replay" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/widths"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/widths.cmake")
+set_tests_properties(widths PROPERTIES SKIP_REGULAR_EXPRESSION "skipped:" TIMEOUT 3000)
+endif()
 
 # The language switch with the packs of HOMM3_LANGUAGES, a folder of
 # packs made by tools/language_pack.py (docs/localization.md). Skipped

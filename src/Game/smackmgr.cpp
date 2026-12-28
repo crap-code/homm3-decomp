@@ -401,6 +401,8 @@ void VideoDrawRects()
             src.top = 0;
             src.right = platform::movieWidth(bnk);
             src.bottom = platform::movieHeight(bnk);
+            platform::offsetRect(&dst, screenMargin(), 0);
+            platform::offsetRect(&src, screenMargin(), 0);
             platform::blitSurface(lpFrontBuffer, dst, lpBackBuffer, src);
         }
     }

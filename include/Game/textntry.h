@@ -34,6 +34,8 @@ public:
     virtual i32 Main(message& msg);
     virtual void Draw() const;
     void SetupDisplayString(utf8::View cCore, u16 inCursorIndex);
+    // For a widget that moved to the left by half of what it grew.
+    void SetBackground(utf8::View back, i32 wider);
     Bitmap816* textBack;
     CTextEntrySave* saveBack;
     u16 cursorIndex; // UTF-8 byte offset of the insertion point in Text

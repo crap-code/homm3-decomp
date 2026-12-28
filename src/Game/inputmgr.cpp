@@ -70,7 +70,7 @@ void MouseMessageHandler(i32 id, const platform::InputEvent& event)
     gpInputManager->bufferBusy = 1;
     e = &gpInputManager->iBuffer[gpInputManager->iTail];
     e->id = id;
-    e->codeX = event.x;
+    e->codeX = gpWindowManager->PointerX(event.x);
     e->codeY = event.y;
     e->mouseX = e->codeX;
     e->mouseY = e->codeY;
@@ -350,6 +350,7 @@ void inputManager::ForceMouseMove()
     e = &iBuffer[iTail];
     e->id = MESSAGE_MOUSE_MOVE;
     gpMouseManager->MouseCoords(e->codeX, e->codeY);
+    e->codeX = gpWindowManager->PointerX(e->codeX);
     e->mouseX = e->codeX;
     e->mouseY = e->codeY;
     e->qualifier = GetCurrQuals();

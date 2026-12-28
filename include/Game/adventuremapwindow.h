@@ -128,6 +128,8 @@ private:
 public:
     TAdventureMapWindow();
     ~TAdventureMapWindow();
+    // Each margin of the screen grew by that many pixels.
+    void FitScreen(i32 wider);
     void SleepAllWidgets(bool put_to_sleep);
     bool ProcessRightSelect(const message& msg);
     bool ProcessHover(i32 hx, i32 hy);

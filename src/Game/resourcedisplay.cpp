@@ -8,6 +8,7 @@
 #include "game.h"
 #include "advmgr.h"
 #include "kb.h"
+#include "resourcemanager.h"
 #include "terrain.h"
 #include "textwdgt.h"
 #include "town.h"
@@ -15,20 +16,22 @@
 
 // Each icon is part of the background. A transparent border beside the
 // amount receives clicks for that resource. The date follows all seven.
-TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small)
+TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small, bool is_wide)
     : IsSmall(is_small)
 {
+    const i32 added = is_wide ? 2 * screenMargin() : 0;
     if (IsSmall) {
         initialize(7, 575, 738, 22, parent);
     } else {
-        initialize(3, 575, 794, 22, parent);
+        initialize(3 - added / 2, 575, 794 + added, 22, parent);
     }
     if (IsSmall) {
         BackgroundWidget = new bitmapBorder(
             0, 0, 738, 22, BACKGROUND_ID, "kresbar.pcx", widget::BITMAP_BORDER);
     } else {
         BackgroundWidget = new bitmapBorder(
-            0, 0, 794, 22, BACKGROUND_ID, "aresbar.pcx", widget::BITMAP_BORDER);
+            0, 0, 794 + added, 22, BACKGROUND_ID,
+            is_wide ? ResourceManager::ScreenWideName("aresbar.pcx").c_str() : "aresbar.pcx", widget::BITMAP_BORDER);
     }
 
     BackgroundWidget->SetPlayerPaletteColors(
@@ -61,11 +64,12 @@ TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small)
     i32 borderId = WOOD_ICON_ID;
     for (i32 i = 0; i < NUM_RESOURCES; ++i) {
         ResourceWidgets[i] = new textWidget(
-            textX, textY, textWidth, textHeight, NULL, "smalfont.fnt", font::WHITE,
+            textX + added * i / NUM_RESOURCES, textY,
+            textWidth + added / NUM_RESOURCES, textHeight, NULL, "smalfont.fnt", font::WHITE,
             textId, font::LEFT_JUSTIFIED);
         AddWidget(ResourceWidgets[i], APPEND_PRIORITY);
         ResourceIconWidgets[i] = new border(
-            textX - borderWidth, textY, borderWidth, textHeight,
+            textX - borderWidth + added * i / NUM_RESOURCES, textY, borderWidth, textHeight,
             borderId, widget::BORDER);
         AddWidget(ResourceIconWidgets[i], APPEND_PRIORITY);
         textX += spacing;
@@ -79,7 +83,7 @@ TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small)
             DAY_ID, font::CENTER_JUSTIFIED);
     } else {
         DayWidget = new textWidget(
-            607, 3, 180, 18, NULL, "smalfont.fnt", font::WHITE,
+            607 + added, 3, 180, 18, NULL, "smalfont.fnt", font::WHITE,
             DAY_ID, font::CENTER_JUSTIFIED);
     }
     AddWidget(DayWidget, APPEND_PRIORITY);
@@ -99,6 +103,16 @@ TResourceDisplay::~TResourceDisplay()
         delete DayWidget;
         DayWidget = NULL;
     }
+}
+
+void TResourceDisplay::LeaveWindow()
+{
+    RemoveWidget(BackgroundWidget);
+    for (i32 i = 0; i < NUM_RESOURCES; ++i) {
+        RemoveWidget(ResourceWidgets[i]);
+        RemoveWidget(ResourceIconWidgets[i]);
+    }
+    RemoveWidget(DayWidget);
 }
 
 // Show the watched player's resources, even when the local player differs.

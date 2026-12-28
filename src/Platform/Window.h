@@ -23,9 +23,29 @@ bool startup(const std::string& replayPath, const std::string& recordPath,
              const std::string& screenshotPrefix);
 void shutdown();
 
-// The screen is width x height pixels of 5:6:5 RGB, pitch bytes apart.
-const i32 kWidth = 800;
+// The screen is width() x kHeight pixels of 5:6:5 RGB, pitch bytes apart.
+// On a wide display the game's own 800 x 600 has a margin on each side:
+//
+//     0   margin()         margin() + 800
+//     +-----+-----------------+-----+
+//     |     |  game's 800x600 |     |
+//     +-----+-----------------+-----+
+//
+// The width follows the shape of the window, from 4:3 to 21:9. The game takes
+// a new one when nothing of it holds a place on the screen (takeMargin).
+const i32 kGameWidth = 800;
 const i32 kHeight = 600;
+const i32 kMostMargin = 300;
+i32 margin();
+i32 width();
+// The margin of a screen that wide, or a little less: the width is a multiple
+// of four. Always 0 without HOMM3_WIDE_SCREEN.
+i32 marginOfWidth(i32 width);
+// The margin that shows no bars in a window of this size.
+i32 marginFor(i32 windowWidth, i32 windowHeight);
+// Whether another margin waits. takeMargin makes the screen that wide, black.
+bool marginWaits();
+void takeMargin();
 const std::uint32_t kRedMask = 0xf800;
 const std::uint32_t kGreenMask = 0x07e0;
 const std::uint32_t kBlueMask = 0x001f;

@@ -87,6 +87,15 @@ textEntryWidget::textEntryWidget(
     cursorIndex = static_cast<u16>(Text.size());
 }
 
+void textEntryWidget::SetBackground(const char* back, i32 wider)
+{
+    if (textBack)
+        ResourceManager::Dispose(textBack);
+    textBack = ResourceManager::GetBitmap816(back);
+    textX = static_cast<i16>(textX - wider / 2);
+    textWidth = static_cast<i16>(textWidth + wider);
+}
+
 textEntryWidget::~textEntryWidget()
 {
     if (textBack)

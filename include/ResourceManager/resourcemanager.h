@@ -43,6 +43,9 @@ TPalette16* GetPalette(utf8::View name);
 TPalette24* GetPalette24(utf8::View name);
 ::sample* GetSample(utf8::View name);
 Bitmap816* GetBitmap816(utf8::View name);
+// The name under which GetBitmap816 has a picture of the adventure map's frame
+// as wide as the screen. Without margins, the picture's own name.
+utf8::Text ScreenWideName(utf8::View original);
 Bitmap24Bit* GetBitmap24(utf8::View name);
 Bitmap16Bit* GetBitmap16(utf8::View name);
 void GetBackdrop(utf8::View resName, Bitmap16Bit* destBmap);

@@ -53,7 +53,7 @@ void keep(const Give& give);
 
 // The frame around the focus. The first two see whether the game has another
 // one or none now, and are true when it changed. drawFrame draws on a copy of
-// the screen, window::kWidth x kHeight pixels.
+// the screen, window::width() x kHeight pixels.
 bool followFrame();
 bool dropOldFrame();
 bool hasFrame();

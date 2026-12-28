@@ -27,6 +27,12 @@ struct SurfaceState {
         return reinterpret_cast<std::uint16_t*>(reinterpret_cast<char*>(pixels) + y * pitch());
     }
     i32 pitch() const { return screen ? window::screenPitch() : width * 2; }
+    // The screen changes its width with the display.
+    void measure()
+    {
+        if (screen)
+            width = window::width();
+    }
     // A change of the screen, all of it or the part given.
     void changed() const { changed({ 0, 0, width, height }); }
     void changed(const RECT& part) const
@@ -91,7 +97,7 @@ Surface openScreen(ColorMasks* masks)
     masks->blue = window::kBlueMask;
     Surface surface = new SurfaceState;
     surface->screen = true;
-    surface->width = window::kWidth;
+    surface->width = window::width();
     surface->height = window::kHeight;
     return surface;
 }
@@ -118,6 +124,7 @@ void setTransparentColor(Surface surface, u32 color)
 
 SurfacePixels surfacePixels(Surface surface)
 {
+    surface->measure();
     return { surface->width, surface->height, surface->pitch(), surface->row(0) };
 }
 
@@ -125,6 +132,8 @@ void blitSurface(Surface to, const RECT& toRect, Surface from, const RECT& fromR
 {
     if (isRectEmpty(&fromRect))
         return;
+    to->measure();
+    from->measure();
     if (to->screen)
         window::presentStanding();
     if (toRect.right - toRect.left != fromRect.right - fromRect.left
@@ -152,6 +161,7 @@ void blitSurface(Surface to, const RECT& toRect, Surface from, const RECT& fromR
 
 void fillSurface(Surface surface, u32 color)
 {
+    surface->measure();
     for (i32 y = 0; y < surface->height; ++y)
         std::fill_n(surface->row(y), surface->width, static_cast<std::uint16_t>(color));
     surface->changed();

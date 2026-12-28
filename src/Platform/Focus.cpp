@@ -423,7 +423,7 @@ void drawFrame(std::vector<std::uint16_t>& picture)
     const i32 right = g_frame.x + g_frame.width;
     const i32 bottom = g_frame.y + g_frame.height;
     for (i32 y = std::max(g_frame.y - kReach, 0); y < std::min(bottom + kReach, window::kHeight); ++y) {
-        for (i32 x = std::max(g_frame.x - kReach, 0); x < std::min(right + kReach, window::kWidth); ++x) {
+        for (i32 x = std::max(g_frame.x - kReach, -window::margin()); x < std::min(right + kReach, window::kGameWidth + window::margin()); ++x) {
             const i32 dx = std::max({ g_frame.x - x, x - right + 1, 0 });
             const i32 dy = std::max({ g_frame.y - y, y - bottom + 1, 0 });
             // Rounded at the corners.
@@ -432,7 +432,7 @@ void drawFrame(std::vector<std::uint16_t>& picture)
                 continue;
             const i32 light = kStrength[distance - 1];
             const auto mix = [light](i32 from, i32 to) { return from + (to - from) * light / 32; };
-            std::uint16_t& dot = picture[y * window::kWidth + x];
+            std::uint16_t& dot = picture[y * window::width() + window::margin() + x];
             dot = static_cast<std::uint16_t>(mix(dot >> 11, kRed) << 11 | mix(dot >> 5 & 63, kGreen) << 5
                                              | mix(dot & 31, kBlue));
         }
