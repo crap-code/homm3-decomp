@@ -1,8 +1,10 @@
 // The window, its 16-bit screen and its input through SDL3, with the
 // replay, recording and screenshot hooks.
 #include "../Window.h"
+#include "Platform/Focus.h"
 #include "Platform/Input.h"
 
+#include "../Focus.h"
 #include "../Host.h"
 #include "../InputReplay.h"
 #include "../Session.h"
@@ -314,8 +316,8 @@ void windowEvent(InputKind kind)
     g_events.push_back(event);
 }
 
-// One action of a replay or of the host's input, as the game sees it.
-void apply(const ReplayAction& action)
+// One action as the game sees it.
+void toGame(const ReplayAction& action)
 {
     switch (action.kind) {
     case ReplayAction::Kind::Move:
@@ -380,6 +382,33 @@ void apply(const ReplayAction& action)
     case ReplayAction::Kind::Date:
         break;
     }
+}
+
+// One action of a replay or of the host's input. The focus takes its keys out
+// (Focus.h); another place or a click of the mouse ends it.
+void apply(const ReplayAction& action)
+{
+    // Only the main task may ask the game's windows.
+    const bool asks = host::currentTask() == host::kMainTask;
+    switch (action.kind) {
+    case ReplayAction::Kind::Move:
+        // A mouse that is only touched stays where the pointer is drawn.
+        if (focusLeads && drawnPointer.held && action.x == drawnPointer.x && action.y == drawnPointer.y)
+            return;
+        [[fallthrough]];
+    case ReplayAction::Kind::LeftDown:
+    case ReplayAction::Kind::RightDown:
+        focus::leave();
+        break;
+    case ReplayAction::Kind::KeyDown:
+    case ReplayAction::Kind::KeyUp:
+        if (asks && focus::key(action, toGame))
+            return;
+        break;
+    default:
+        break;
+    }
+    toGame(action);
 }
 
 // A replay that is also recorded gives its actions as the host's input
@@ -451,7 +480,7 @@ void hostInput(const ReplayAction& action)
     // places to draw its pointer at.
     if (!g_recording) {
         if (action.kind == ReplayAction::Kind::Move && !g_events.empty()
-            && g_events.back().kind == inputPointerMove)
+            && g_events.back().kind == inputPointerMove && !focusLeads)
             g_events.pop_back();
         apply(action);
         return;
@@ -758,6 +787,17 @@ void markDirty()
 const std::uint64_t kPresentInterval = 4000000;  // nanoseconds
 std::uint64_t g_lastPresent = 0;
 
+// What the player sees: the game's screen, and the frame around the focus.
+const std::vector<std::uint16_t>& picture()
+{
+    if (!focus::hasFrame())
+        return g_screen;
+    static std::vector<std::uint16_t> framed;
+    framed = g_screen;
+    focus::drawFrame(framed);
+    return framed;
+}
+
 void present()
 {
     if (!g_dirty || !g_texture || host::currentTask() != host::kMainTask)
@@ -770,7 +810,7 @@ void present()
     }
     g_dirty = false;
     std::int64_t before = trace::now();
-    if (!SDL_UpdateTexture(g_texture, nullptr, g_screen.data(), screenPitch())
+    if (!SDL_UpdateTexture(g_texture, nullptr, picture().data(), screenPitch())
         || !SDL_RenderClear(g_renderer)
         || !SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr)
         || !SDL_RenderPresent(g_renderer))
@@ -782,6 +822,8 @@ const std::uint64_t kStanding = 4000000;  // nanoseconds
 
 void presentStanding()
 {
+    if (!g_replay && host::currentTask() == host::kMainTask && focus::dropOldFrame())
+        g_dirty = true;
     if (g_dirty && !g_replay && SDL_GetTicksNS() - g_changedAt >= kStanding)
         present();
 }
@@ -831,6 +873,12 @@ bool pollInput(InputEvent& event)
                 runRecording(*g_recording, now);
         }
     }
+    if (host::currentTask() == host::kMainTask) {
+        if (g_events.empty())
+            focus::keep(toGame);
+        if (focus::followFrame())
+            g_dirty = true;
+    }
     if (g_events.empty())
         return false;
     event = g_events.front();
@@ -868,8 +916,9 @@ bool saveScreen(const std::string& path)
     put32(34, imageBytes);
     std::fwrite(header, 1, sizeof(header), file);
     std::vector<u8> row(rowBytes);
+    const std::vector<std::uint16_t>& shown = picture();
     for (i32 y = kHeight - 1; y >= 0; --y) {
-        const std::uint16_t* pixels = &g_screen[y * kWidth];
+        const std::uint16_t* pixels = &shown[y * kWidth];
         for (i32 x = 0; x < kWidth; ++x) {
             std::uint16_t pixel = pixels[x];
             i32 r = (pixel >> 11) & 0x1f;

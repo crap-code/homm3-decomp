@@ -32,6 +32,7 @@
 #include "events.h"
 #include "exec.h"
 #include "findpath.h"
+#include "focus.h"
 #include "font.h"
 #include "difficulty.h"
 #include "game.h"
@@ -313,10 +314,12 @@ static void InitMainClasses()
     gpTownManager = new townManager;
     gpSearchArray = new searchArray;
     gpPhilAI = new philAI;
+    OfferFocus(true);
 }
 
 static void DeleteMainClasses()
 {
+    OfferFocus(false);
     if (gpPhilAI)
         delete gpPhilAI;
     gpPhilAI = NULL;
@@ -398,6 +401,7 @@ i32 EarlySetup()
 
 void CreditsWait()
 {
+    NoFocus film;
     const i32 speed = 2;
     const i32 panelX = 460;
     const i32 panelY = 10;
@@ -513,6 +517,7 @@ void ShowCredits()
 // Draw the named frame around the movie.
 void ShowBorderedMovie(i32 videoId, utf8::View frameName)
 {
+    NoFocus film;
     bool done = false;
     message msg;
     Bitmap16Bit* frame = ResourceManager::GetBitmap16(frameName);
@@ -548,6 +553,7 @@ void ShowBorderedMovie(i32 videoId, utf8::View frameName)
 
 void LostGame()
 {
+    NoFocus film;
     bool done = false;
     message msg;
     VideoOpen(VIDEO_ID_LOSE_GAME, 0, 0, 0, 0, 0, true, true);
@@ -2620,6 +2626,7 @@ void FileError(utf8::View cBuf)
 
 void CongratsWait(i32 mode, utf8::View rank, i32 iBase, i32 iScore, i32 iDayz)
 {
+    NoFocus film;
     i32 i;
     i32 done = 0;
     utf8::Text temp;
