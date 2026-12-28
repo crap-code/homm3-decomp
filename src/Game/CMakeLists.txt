@@ -86,6 +86,7 @@ target_sources(Heroes3 PRIVATE
   exec.cpp
   findpath.cpp
   fly.cpp
+  focus.cpp
   ../ResourceManager/font.cpp
   game.cpp
   gametypewindow.cpp

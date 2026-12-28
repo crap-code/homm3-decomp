@@ -4,6 +4,7 @@
 #include "platform.h"
 #include <string.h>
 
+#include "focus.h"
 #include "smackmgr.h"
 
 #include "binkmanager.h"
@@ -705,6 +706,7 @@ void SetSmackFrame(i32 frame)
 // run, ignore attempts to skip the movie. F4 never skips a movie.
 static u8 playSmackerCore(i32 id, i32 x, i32 y, i32 w, i32 h)
 {
+    NoFocus film;
     message msg;
     bool aborted;
 
