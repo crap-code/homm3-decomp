@@ -4164,7 +4164,16 @@ i32 townManager::Main(message& msg)
                 // Retail bug: the berth is checked only when the town screen
                 // opens. If a boat lies there and the shipyard was built just
                 // now, a second boat can be bought on top of it.
-                if (gpGame->GetBoatsBuilt() < MAX_BUILT_BOATS) {
+                //
+                // Retail bug: a shipyard without a berth, as from the cheat that
+                // builds everything, sells a boat too. CreateBoat then writes
+                // outside the map.
+#if HOMM3_FIX_BUGS
+                const bool hasBerth = currTown->CanBuildDock();
+#else
+                const bool hasBerth = true;
+#endif
+                if (hasBerth && gpGame->GetBoatsBuilt() < MAX_BUILT_BOATS) {
                     DoShipyard(currTown->GetTownType());
                     townBank->Update(true, true);
                     if (gpWindowManager->dialogReturn == DIALOG_RETURN_OK) {
