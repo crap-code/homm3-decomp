@@ -13,6 +13,9 @@
 #include "../Touch.h"
 #include "../Trace.h"
 #include "../Writer.h"
+#ifdef HOMM3_PIXEL_ART
+#include "PixelArt.h"
+#endif
 
 #include <SDL3/SDL.h>
 #include <zlib.h>
@@ -208,6 +211,14 @@ i32 g_margin = 0;
 i32 g_wantedMargin = 0;
 std::vector<std::uint16_t> g_screen(kGameWidth * kHeight);
 bool g_dirty = true;
+// Drawn since the last picture; what was drawn twice counts twice.
+std::uint64_t g_changedPixels = 0;
+// The window lost its picture or changed its size, so that the same picture has
+// to be shown again.
+bool g_exposed = true;
+#ifdef HOMM3_PIXEL_ART
+PixelArt* g_art = nullptr;  // draws in the texture's place, if there
+#endif
 std::uint64_t g_changedAt = 0;
 bool g_minimized = false;
 bool g_sdlVideo = false;
@@ -646,6 +657,7 @@ void hostEvents()
         case SDL_EVENT_WINDOW_EXPOSED:
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
             g_dirty = true;
+            g_exposed = true;
             break;
         case SDL_EVENT_WINDOW_MINIMIZED:
             host::log("the window is minimized");
@@ -654,6 +666,7 @@ void hostEvents()
         case SDL_EVENT_WINDOW_RESTORED:
         case SDL_EVENT_WINDOW_MAXIMIZED:
             g_dirty = true;
+            g_exposed = true;
             hostInput(hostAction(ReplayAction::Kind::Restore));
             break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -821,6 +834,10 @@ void shutdown()
             std::fclose(g_recording->plain);
         g_recording.reset();
     }
+#ifdef HOMM3_PIXEL_ART
+    destroyPixelArt(g_art);
+    g_art = nullptr;
+#endif
     if (g_texture)
         SDL_DestroyTexture(g_texture);
     if (g_renderer)
@@ -880,7 +897,14 @@ bool showWidth()
         return false;
     }
     SDL_SetTextureScaleMode(g_texture, system::kWindow.scaling);
+#ifdef HOMM3_PIXEL_ART
+    destroyPixelArt(g_art);
+    g_art = makePixelArt(g_renderer, width(), kHeight);
+    if (!g_art)
+        host::log("no pixel art, the picture is scaled by SDL");
+#endif
     g_dirty = true;
+    g_exposed = true;
     return true;
 }
 
@@ -988,9 +1012,10 @@ void raise()
         host::log("SDL_RaiseWindow: %s", SDL_GetError());
 }
 
-void markDirty()
+void markDirty(i32 pixels)
 {
     g_dirty = true;
+    g_changedPixels += static_cast<std::uint64_t>(pixels);
     g_changedAt = SDL_GetTicksNS();
 }
 
@@ -1013,6 +1038,61 @@ const std::vector<std::uint16_t>& picture()
     return framed;
 }
 
+// Where showing a picture waits for the display, each one takes a frame. The
+// game draws the map and, once that is shown, the text and the pointer for the
+// square that came under it. So small a change waits for the next map, which
+// goes at once, or is shown alone near the end of the frame:
+//
+//     display   |                |                |
+//     before    | map ----> show | text show      | map ----> show
+//     now       | map ----> show | text  map ---> show
+//
+// While the map stands still there is no next one to wait for. The pointer then
+// waits only a little, for its latest place, and has the rest of the frame to
+// be drawn and shown in.
+const std::uint64_t kNextPicture = 12000000;  // nanoseconds
+const std::uint64_t kNextPointer = 4000000;
+// So long after its last picture the map stands still.
+const std::uint64_t kMapStands = 100000000;
+const std::uint64_t kSmallChange = kGameWidth * kHeight / 4;
+std::uint64_t g_shownAt = 0;
+std::uint64_t g_largeShownAt = 0;
+
+// The game marks its screen as written also when it drew the same again, as the
+// pointer over a map that moved. To show that takes a frame from the next one.
+bool alreadyShown()
+{
+    static std::vector<std::uint16_t> shown;
+    const std::vector<std::uint16_t>& now = picture();
+    if (!std::exchange(g_exposed, false) && shown == now)
+        return true;
+    shown = now;
+    return false;
+}
+
+bool isDue(std::uint64_t now)
+{
+    const std::uint64_t waits = now - g_largeShownAt < kMapStands ? kNextPicture : kNextPointer;
+    if (g_changedPixels < kSmallChange && !g_exposed && now - g_shownAt < waits)
+        return false;
+    if (!alreadyShown())
+        return true;
+    g_dirty = false;
+    g_changedPixels = 0;
+    return false;
+}
+
+bool draw(const std::uint16_t* pixels)
+{
+#ifdef HOMM3_PIXEL_ART
+    if (g_art)
+        return updatePixelArt(*g_art, pixels) && SDL_RenderClear(g_renderer) && drawPixelArt(*g_art);
+#endif
+    return SDL_UpdateTexture(g_texture, nullptr, pixels, screenPitch())
+        && SDL_RenderClear(g_renderer)
+        && SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
+}
+
 void present()
 {
     if (!g_dirty || !g_texture || host::currentTask() != host::kMainTask)
@@ -1021,15 +1101,20 @@ void present()
         std::uint64_t now = SDL_GetTicksNS();
         if (now - g_lastPresent < kPresentInterval)
             return;
+        if (system::kWindow.showing == system::Showing::WaitsForDisplay && !isDue(now))
+            return;
         g_lastPresent = now;
     }
     g_dirty = false;
     std::int64_t before = trace::now();
-    if (!SDL_UpdateTexture(g_texture, nullptr, picture().data(), screenPitch())
-        || !SDL_RenderClear(g_renderer)
-        || !SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr)
-        || !SDL_RenderPresent(g_renderer))
+    if (!draw(picture().data()) || !SDL_RenderPresent(g_renderer))
         host::report("screen", "cannot be shown: %s", SDL_GetError());
+    g_shownAt = SDL_GetTicksNS();
+    if (g_changedPixels >= kSmallChange)
+        g_largeShownAt = g_shownAt;
+    g_changedPixels = 0;
+    if (system::pictureShown)
+        system::pictureShown();
     trace::event("shown %d", static_cast<i32>(trace::now() - before));
 }
 

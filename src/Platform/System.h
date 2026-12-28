@@ -92,13 +92,19 @@ bool holdFile(const std::string& hostPath);
 enum class FullScreen { ByGame, ByPlayer };
 // Whether the game's screen takes the window's shape or is always 800 x 600.
 enum class ScreenShape { Fixed, Window };
+// Whether to show a picture waits until the display took the last one.
+enum class Showing { AtOnce, WaitsForDisplay };
 struct WindowKind {
     SDL_WindowFlags flags;
     SDL_ScaleMode scaling;
     FullScreen fullScreen;
     ScreenShape shape;
+    Showing showing = Showing::AtOnce;
 };
 extern const WindowKind kWindow;
+
+// Told of every picture that was shown, where it is set.
+inline void (*pictureShown)() = nullptr;
 
 // Before SDL starts.
 void setSdlHints();
