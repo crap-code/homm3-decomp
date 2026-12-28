@@ -1605,6 +1605,19 @@ i32 TViewWorldWindow::TileSize() const
     return giViewWorldScale;
 }
 
+bool TViewWorldWindow::ShowsMapAt(i32 x, i32 y) const
+{
+    return x >= mapViewLeft() && x < mapViewRight()
+        && y >= ADVENTURE_VIEW_TOP && y < ADVENTURE_VIEW_BOTTOM;
+}
+
+type_point TViewWorldWindow::PointAt(i32 x, i32 y) const
+{
+    return type_point(limit(0, origin.x + (x - iVWXPixelOffset) / giViewWorldScale, MAP_WIDTH - 1),
+                      limit(0, origin.y + (y - iVWYPixelOffset) / giViewWorldScale, MAP_HEIGHT - 1),
+                      origin.z);
+}
+
 void TViewWorldWindow::update_view_world(message& msg)
 {
     message msg2;
@@ -1676,6 +1689,35 @@ i32 viewWorldColumns(bool wide)
 {
     const i32 width = wide ? wholeWidth() : +advManager::ADVENTURE_SCREEN_WIDTH;
     return min(width / giViewWorldScale, MAP_WIDTH);
+}
+
+bool TViewWorldWindow::Zoom(i32 steps, i32 x, i32 y)
+{
+    static const float scales[] = {
+        VIEW_WORLD_TILE_SCALE_FAR, VIEW_WORLD_TILE_SCALE_MID, VIEW_WORLD_TILE_SCALE_FULL
+    };
+    i32 now = 0;
+    while (now < 2 && giViewWorldScaleFloat != scales[now])
+        now++;
+    const i32 next = limit(0, now + steps, 2);
+    if (next == now)
+        return false;
+
+    const type_point kept = PointAt(x, y);
+    giViewWorldScaleFloat = scales[next];
+    giViewWorldScale = giViewWorldScaleFloat;
+    // update_view_world keeps the middle of the view. Have that be the
+    // square which leaves the kept one at x and y.
+    const i32 columns = min(wholeWidth() / giViewWorldScale, MAP_WIDTH);
+    const i32 rows = min(advManager::ADVENTURE_SCREEN_HEIGHT / giViewWorldScale, MAP_HEIGHT);
+    const i32 left = -screenMargin() + (wholeWidth() - columns * giViewWorldScale) / 2;
+    const i32 top = (advManager::ADVENTURE_SCREEN_HEIGHT - rows * giViewWorldScale) / 2;
+    origin.x = kept.x - (x - left) / giViewWorldScale + columns / 2 - iVWCenterOffsetW;
+    origin.y = kept.y - (y - top) / giViewWorldScale + rows / 2 - iVWCenterOffsetH;
+    message chosen;
+    chosen.codeY = MAGNIFY_FAR_ID + next;
+    update_view_world(chosen);
+    return true;
 }
 
 bool TViewWorldWindow::ScrollByPixels(i32 dx, i32 dy)

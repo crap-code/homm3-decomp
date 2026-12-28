@@ -121,6 +121,23 @@ Devices readDevices();
 // recording and to the focus.
 using Give = std::function<void(const ReplayAction&)>;
 
+// Whole steps of a scroll go to the game, and the rest of the way waits.
+//
+//     hand      ------------>            40 pixels
+//     map       |-------|                one square, 32
+//     waits             |--->            8
+class Scroller {
+public:
+    // So many pixels to the right and down, in what scrolls at that place.
+    void go(Point where, float dx, float dy, const Give& give);
+    // The hand let go.
+    void stop(const Give& give);
+
+private:
+    Point m_rest;
+    bool m_scrolls = false;
+};
+
 void start();
 // To be called often: reads the gamepads and gives what changed. mouse is true
 // when the player used the mouse since the last call.

@@ -6,6 +6,7 @@
 #include "Platform/Focus.h"
 #include "Platform/Gamepad.h"
 #include "Platform/Input.h"
+#include "Platform/Touch.h"
 #include "Window.h"
 
 #include <SDL3/SDL.h>
@@ -34,6 +35,11 @@ ReplayAction keyAction(Kind kind, const std::string& name)
     action.name = name;
     return action;
 }
+
+// A finger has the mouse (Touch.h), and it is drawn where the player left it.
+bool g_withFinger = false;
+// Until the button is up, what the mouse does is the finger's.
+bool g_fingerPresses = false;
 
 void moveMouse(i32 x, i32 y, const Give& give)
 {
@@ -107,6 +113,7 @@ bool start(const Give& give)
 {
     if (!keepFocus || !focusFrame)
         return false;
+    g_withFinger = false;
     const ScreenPoint now = pointerPosition();
     const bool led = focusLeads;
     focusLeads = true;
@@ -165,7 +172,8 @@ void release(const Give& give)
 void leave()
 {
     focusLeads = false;
-    drawnPointer.held = false;
+    if (!g_withFinger)
+        drawnPointer.held = false;
 }
 
 void keep(const Give& give)
@@ -312,6 +320,28 @@ bool atMouse(const ReplayAction& action)
     return action.x == now.x && action.y == now.y;
 }
 
+void lendMouse()
+{
+    focusLeads = false;
+    g_withFinger = true;
+    if (drawnPointer.held)
+        return;
+    const ScreenPoint now = pointerPosition();
+    drawnPointer.held = true;
+    drawnPointer.x = now.x;
+    drawnPointer.y = now.y;
+}
+
+void bringMouseHome(const Give& toGame)
+{
+    g_withFinger = false;
+    g_fingerPresses = false;
+    if (!drawnPointer.held)
+        return;
+    drawnPointer.held = false;
+    toGame(pointerAction(Kind::Move, drawnPointer.x, drawnPointer.y));
+}
+
 }
 
 void take(const ReplayAction& action, bool asks, const Give& toGame)
@@ -321,12 +351,20 @@ void take(const ReplayAction& action, bool asks, const Give& toGame)
         // A mouse that is only touched stays where the pointer is drawn.
         if (focusLeads && drawnPointer.held && action.x == drawnPointer.x && action.y == drawnPointer.y)
             return;
+        // The player's own mouse or stick.
+        if (!g_fingerPresses)
+            g_withFinger = false;
         leave();
         break;
     case Kind::LeftDown:
+        g_fingerPresses = g_withFinger;
         leave();
         break;
+    case Kind::LeftUp:
+        g_fingerPresses = false;
+        break;
     case Kind::RightDown:
+        g_fingerPresses = g_withFinger;
         // A gamepad asks about the focused thing.
         g_describes = focusLeads && drawnPointer.held && atMouse(action);
         if (!g_describes)
@@ -334,6 +372,7 @@ void take(const ReplayAction& action, bool asks, const Give& toGame)
         break;
     case Kind::RightUp:
         g_describes = false;
+        g_fingerPresses = false;
         break;
     case Kind::KeyDown:
     case Kind::KeyUp:
@@ -346,8 +385,7 @@ void take(const ReplayAction& action, bool asks, const Give& toGame)
         return;
     case Kind::Scroll:
         // What the frame marks moves away beneath it.
-        if (drawnPointer.held)
-            toGame(pointerAction(Kind::Move, drawnPointer.x, drawnPointer.y));
+        bringMouseHome(toGame);
         leave();
         if (asks && scroll)
             scroll(action.x, action.y, action.columns, action.rows);
@@ -360,6 +398,18 @@ void take(const ReplayAction& action, bool asks, const Give& toGame)
         controls::drag(action, [](const ReplayAction&) {});
         if (endScroll)
             endScroll();
+        return;
+    case Kind::Zoom:
+        if (asks && zoom)
+            zoom(action.x, action.y, action.rows);
+        return;
+    case Kind::MouseAway:
+        lendMouse();
+        return;
+    case Kind::MouseHome:
+        // Not when something else took it over meanwhile.
+        if (g_withFinger)
+            bringMouseHome(toGame);
         return;
     case Kind::Gamepad:
         gamepad = action.name == "leads" ? Gamepad::Leads

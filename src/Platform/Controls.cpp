@@ -373,54 +373,6 @@ bool onMap()
     return now == Screen::Map || now == Screen::WorldView;
 }
 
-// Whole steps go to the game, and the rest of the way waits.
-//
-//     stick     ------------>            40 pixels
-//     map       |-------|                one square, 32
-//     waits             |--->            8
-class Scroller {
-public:
-    void go(Point where, float dx, float dy, const Give& give)
-    {
-        const Place at = whole(where);
-        const i32 step = scrollStep ? scrollStep(at.x, at.y) : 0;
-        if (step <= 0) {
-            m_rest = {};
-            return;
-        }
-        m_rest.x += dx;
-        m_rest.y += dy;
-        ReplayAction action = pointerAction(Kind::Scroll, where);
-        action.columns = take(m_rest.x, step);
-        action.rows = take(m_rest.y, step);
-        // The first one tells the game that a hand scrolls, also without a step.
-        if (action.columns || action.rows || !m_scrolls) {
-            m_scrolls = true;
-            give(action);
-        }
-    }
-    void stop(const Give& give)
-    {
-        m_rest = {};
-        if (!m_scrolls)
-            return;
-        m_scrolls = false;
-        ReplayAction action;
-        action.kind = Kind::ScrollEnd;
-        give(action);
-    }
-
-private:
-    static i32 take(float& way, i32 step)
-    {
-        const i32 steps = static_cast<i32>(way / static_cast<float>(step));
-        way -= static_cast<float>(steps * step);
-        return steps;
-    }
-    Point m_rest;
-    bool m_scrolls = false;
-};
-
 // A stick that is pushed nearly straight, up to about 14 degrees aside, moves
 // the map straight.
 Stick straightened(Stick stick)
@@ -935,6 +887,41 @@ void tell(Gamepad state, const char* name, const Give& give)
     give(action);
 }
 
+}
+
+void Scroller::go(Point where, float dx, float dy, const Give& give)
+{
+    ReplayAction action = pointerAction(Kind::Scroll, where);
+    const i32 step = scrollStep ? scrollStep(action.x, action.y) : 0;
+    if (step <= 0) {
+        m_rest = {};
+        return;
+    }
+    const auto take = [step](float& way) {
+        const i32 steps = static_cast<i32>(way / static_cast<float>(step));
+        way -= static_cast<float>(steps * step);
+        return steps;
+    };
+    m_rest.x += dx;
+    m_rest.y += dy;
+    action.columns = take(m_rest.x);
+    action.rows = take(m_rest.y);
+    // The first one tells the game that a hand scrolls, also without a step.
+    if (action.columns || action.rows || !m_scrolls) {
+        m_scrolls = true;
+        give(action);
+    }
+}
+
+void Scroller::stop(const Give& give)
+{
+    m_rest = {};
+    if (!m_scrolls)
+        return;
+    m_scrolls = false;
+    ReplayAction action;
+    action.kind = Kind::ScrollEnd;
+    give(action);
 }
 
 void start()

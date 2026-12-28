@@ -986,6 +986,9 @@ public:
     // For a view that was put on another square, which it then shows whole.
     void AlignMap() { scrollX = scrollY = 0; }
     bool IsBetweenSquares() const;
+    // Has the map stand so that point is at x and y of the screen when it is
+    // shown next.
+    void PlaceMap(type_point point, i32 x, i32 y);
     bool FindAdjacentMonster(type_point point, type_point& result,
                              type_point excluded);
     void LoadRemote(bool makeOrig);

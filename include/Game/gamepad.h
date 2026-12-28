@@ -6,7 +6,8 @@
 
 struct message;
 
-// What a gamepad needs to know of the game (Platform/Gamepad.h).
+// What a gamepad and a touch screen need to know of the game
+// (Platform/Gamepad.h, Platform/Touch.h).
 
 // Lets the host ask, or no longer.
 void OfferGamepad(bool offer);
