@@ -8,6 +8,7 @@ add_library(Platform STATIC
   Controls.cpp
   Focus.cpp
   Gamepad.cpp
+  Touch.cpp
   Host.cpp
   Notice.cpp
   Pcx.cpp

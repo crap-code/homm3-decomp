@@ -66,6 +66,11 @@ homm3_port_cpp(homm3_gamepad_tests)
 add_test(NAME gamepad COMMAND homm3_gamepad_tests)
 set_tests_properties(gamepad PROPERTIES RUN_SERIAL TRUE)
 
+add_executable(homm3_touch_tests touch.cpp)
+target_link_libraries(homm3_touch_tests PRIVATE Platform)
+homm3_port_cpp(homm3_touch_tests)
+add_test(NAME touch COMMAND homm3_touch_tests)
+
 # The text layer: double-byte characters, line breaking and messages.
 add_executable(homm3_text_tests text.cpp)
 homm3_game_cpp(homm3_text_tests)

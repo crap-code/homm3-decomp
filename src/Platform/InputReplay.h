@@ -31,6 +31,11 @@
 //     +10 drag 300 200 0 -20         fingers pull what is there along by so
 //                                    many pixels, as many steps as that gives
 //     +10 scroll-end                 and let go
+//     +10 zoom 300 200 -1            two fingers around that place change the
+//                                    world view's scale: closer, or away below 0
+//     +10 mouse-away                 a finger takes the mouse for a click, and
+//                                    the pointer is drawn where it was
+//     +250 mouse-home                the mouse goes back there
 //     +0 gamepad leads               a gamepad is used; rests, a mouse is in
 //                                    its place; none, there is none
 //     0 date 1766400000              the time of day when the clock
@@ -81,6 +86,9 @@ struct ReplayAction {
         Scroll,
         Drag,
         ScrollEnd,
+        Zoom,
+        MouseAway,
+        MouseHome,
         Gamepad,
     };
     std::uint32_t time = 0;
@@ -89,7 +97,8 @@ struct ReplayAction {
     i32 y = 0;
     // x counts from where it is on a screen of 800 to the right edge.
     bool fromRight = false;
-    // The steps of a scroll, or the pixels of a drag.
+    // The steps of a scroll, or the pixels of a drag. rows has those of a
+    // zoom.
     i32 columns = 0;
     i32 rows = 0;
     // The width of a screen.

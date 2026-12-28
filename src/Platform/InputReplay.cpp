@@ -191,10 +191,19 @@ bool parseReplay(const std::string& text, std::vector<ReplayAction>& actions,
             action.kind = verb == "drag" ? ReplayAction::Kind::Drag : ReplayAction::Kind::Scroll;
             actions.push_back(action);
             ok = true;
-        } else if (verb == "scroll-end") {
+        } else if (verb == "zoom") {
+            if (parts.size() != 5 || !number(parts[2], action.x) || !number(parts[3], action.y)
+                || !number(parts[4], action.rows))
+                return fail("zoom takes x, y and steps");
+            action.kind = ReplayAction::Kind::Zoom;
+            actions.push_back(action);
+            ok = true;
+        } else if (verb == "scroll-end" || verb == "mouse-away" || verb == "mouse-home") {
             if (parts.size() != 2)
-                return fail("scroll-end takes nothing");
-            action.kind = ReplayAction::Kind::ScrollEnd;
+                return fail("scroll-end, mouse-away and mouse-home take nothing");
+            action.kind = verb == "scroll-end" ? ReplayAction::Kind::ScrollEnd
+                : verb == "mouse-away"         ? ReplayAction::Kind::MouseAway
+                                               : ReplayAction::Kind::MouseHome;
             actions.push_back(action);
             ok = true;
         } else if (verb == "gamepad") {
@@ -283,6 +292,12 @@ std::string formatAction(const ReplayAction& action)
             + std::to_string(action.columns) + ' ' + std::to_string(action.rows);
     case ReplayAction::Kind::ScrollEnd:
         return line + "scroll-end";
+    case ReplayAction::Kind::Zoom:
+        return point("zoom") + ' ' + std::to_string(action.rows);
+    case ReplayAction::Kind::MouseAway:
+        return line + "mouse-away";
+    case ReplayAction::Kind::MouseHome:
+        return line + "mouse-home";
     case ReplayAction::Kind::Gamepad:
         return named("gamepad");
     case ReplayAction::Kind::Advance:

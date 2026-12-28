@@ -1,9 +1,10 @@
-// What a gamepad's sticks and buttons need to know of the game
-// (Platform/Gamepad.h).
+// What a gamepad's sticks and buttons and the fingers on a touch screen need to
+// know of the game (Platform/Gamepad.h, Platform/Touch.h).
 #include "gamepad.h"
 
 #include "Platform/Focus.h"
 #include "Platform/Gamepad.h"
+#include "Platform/Touch.h"
 
 #include "adventuremapwindow.h"
 #include "advmgr.h"
@@ -352,6 +353,37 @@ slider* sliderFor(const heroWindow& window, i32 x, i32 y)
     return beside ? beside : first;
 }
 
+// Whether a finger there is on what a slider moves. On the slider itself it
+// drags the knob, and elsewhere in the window it scrolls nothing.
+bool onRows(const heroWindow& window, i32 x, i32 y)
+{
+    const slider* bar = sliderFor(window, x, y);
+    if (!bar || contains(window, bar, x, y))
+        return false;
+    for (const widget* at = window.headWidget; at; at = at->nextWidget) {
+        const type_text_scroller* text = dynamic_cast<const type_text_scroller*>(at);
+        if (text && text->m_textSlider == bar)
+            return contains(window, text, x, y);
+    }
+    const bool rowsRight = bar->x < bar->width;
+    x -= window.x;
+    y -= window.y;
+    return (rowsRight ? x > bar->x : x < bar->x) && x >= 0 && x < window.width && y >= bar->y
+        && y < bar->y + bar->height;
+}
+
+bool PLATFORM_CALL isPulledAt(i32 x, i32 y)
+{
+    const heroWindow* top = topWindow();
+    if (!top || NoFocus::any() || isBattle(*top))
+        return false;
+    if (isMap(*top))
+        return gpAdvManager->InMapArea(x, y);
+    if (const TViewWorldWindow* world = dynamic_cast<const TViewWorldWindow*>(top))
+        return world->ShowsMapAt(x, y);
+    return dynamic_cast<const TSpellbookWindow*>(top) || onRows(*top, x, y);
+}
+
 i32 rowHeight(const slider& bar)
 {
     const i32 row = bar.pageSize > 0 ? bar.height / bar.pageSize : 0;
@@ -390,8 +422,10 @@ struct Scroll {
     i32 rows = 0;
 };
 Scroll g_scroll;
-// A hand scrolls, and has not let go.
+// A hand scrolls, and has not let go. It scrolls the window it began in, and
+// not one that opens meanwhile.
 bool g_held = false;
+const heroWindow* g_heldWindow = NULL;
 
 // While the game computes or moves a hero, no loop asks. What the stick does
 // then is not for later.
@@ -401,7 +435,10 @@ u32 g_asked = 0;
 void PLATFORM_CALL scrollAt(i32 x, i32 y, i32 columns, i32 rows)
 {
     const heroWindow* top = topWindow();
-    if (GameTime::ElapsedSince(g_asked) >= kStale)
+    if (!g_held)
+        g_heldWindow = top;
+    g_held = true;
+    if (top != g_heldWindow || GameTime::ElapsedSince(g_asked) >= kStale)
         return;
     if (g_scroll.window != top)
         g_scroll = Scroll();
@@ -410,7 +447,6 @@ void PLATFORM_CALL scrollAt(i32 x, i32 y, i32 columns, i32 rows)
     g_scroll.y = y;
     g_scroll.columns += columns;
     g_scroll.rows += rows;
-    g_held = true;
 }
 
 void PLATFORM_CALL letGo()
@@ -429,6 +465,29 @@ const Scale kScales[] = {
     { VIEW_WORLD_TILE_SCALE_MID, "2" },
     { VIEW_WORLD_TILE_SCALE_FULL, "4" },
 };
+
+// Two fingers around a place of the world view. It waits for CarryOutScroll,
+// too.
+Scroll g_zoom;
+
+void PLATFORM_CALL zoomAt(i32 x, i32 y, i32 steps)
+{
+    g_zoom.window = topWindow();
+    g_zoom.x = x;
+    g_zoom.y = y;
+    g_zoom.rows += steps;
+}
+
+void carryOutZoom(heroWindow* top)
+{
+    const Scroll asked = g_zoom;
+    g_zoom = Scroll();
+    TViewWorldWindow* world = dynamic_cast<TViewWorldWindow*>(top);
+    if (!world || top != asked.window || world->Zoom(asked.rows, asked.x, asked.y) || asked.rows < 0)
+        return;
+    // Closer than the world view shows is the map itself.
+    gpAdvManager->PlaceMap(world->PointAt(asked.x, asked.y), asked.x, asked.y);
+}
 
 const char* PLATFORM_CALL scaleKeyFor(i32 way)
 {
@@ -455,6 +514,8 @@ void OfferGamepad(bool offer)
     platform::scrollStep = offer ? stepAt : nullptr;
     platform::scroll = offer ? scrollAt : nullptr;
     platform::endScroll = offer ? letGo : nullptr;
+    platform::scrollsAt = offer ? isPulledAt : nullptr;
+    platform::zoom = offer ? zoomAt : nullptr;
     platform::mapSpeed = offer ? mapSpeedNow : nullptr;
     platform::scaleKey = offer ? scaleKeyFor : nullptr;
 }
@@ -463,6 +524,8 @@ void CarryOutScroll()
 {
     g_asked = GameTime::Get();
     heroWindow* top = topWindow();
+    if (g_zoom.rows)
+        carryOutZoom(top);
     const bool waits = g_scroll.columns || g_scroll.rows;
     MoveMapsOn(top, g_held || waits);
     if (!waits)

@@ -368,6 +368,25 @@ recording holds what the gamepad gave, not its buttons, so it replays without
 one. Where a list or the map scrolls, the game does that between two messages,
 never in the middle of a move.
 
+### Touch screens
+
+| Fingers | Do |
+| --- | --- |
+| tap | clicks there |
+| rest for 0.4 s | hold the right button, for the description |
+| move | pull along the map, View World, a list or a long text, which run on when the finger lifts in motion. In the spell book they turn one page or, up and down, change the school. Elsewhere they drag |
+| two close in or spread | from the map to View World, through its scales, and back to the map around their place |
+
+The game takes a click where it last saw the mouse, so the mouse goes to the
+finger and comes back 0.25 s after it lifts. The pointer is drawn where the player
+left it all the time, and a map does not scroll because it was touched at its
+edge.
+
+[Touch.cpp](../src/Platform/Touch.cpp) tells the gestures apart. What lies
+under a finger the game says ([Platform/Touch.h](../include/Platform/Touch.h)), and it
+scrolls as it does for a gamepad. SDL's own mouse from fingers is off. A
+trackpad stays a mouse.
+
 ### Movies
 
 `SmackOpen` and `BinkOpen` receive the archive handle positioned at the

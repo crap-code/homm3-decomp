@@ -1,4 +1,5 @@
 #include "terrain.h"
+#include "focus.h"
 #include "gamepad.h"
 #include "text.h"
 #include "objnames.h"
@@ -7840,6 +7841,20 @@ bool advManager::IsBetweenSquares() const
     return scrollX || scrollY;
 }
 
+void advManager::PlaceMap(type_point point, i32 x, i32 y)
+{
+    AlignMap();
+    // The caller shows the map again, which draws it there.
+    map_origin.x = limit(-mapViewTileX(), point.x - ColumnAt(x),
+                         MAP_WIDTH - 1 - mapViewTileX());
+    map_origin.y = limit(-HERO_VIEW_TILE_Y, point.y - RowAt(y),
+                         MAP_HEIGHT - 1 - HERO_VIEW_TILE_Y);
+    if (map_origin.z != point.z) {
+        map_origin.z = point.z;
+        advWindow->SetElevationToggleImage(map_origin.z);
+    }
+}
+
 bool advManager::MayFitScreen() const
 {
     return status == STATUS_ACTIVE && advWindow && gpWindowManager->IsTopWindow(advWindow)
@@ -7866,6 +7881,9 @@ EMapDirection advManager::PointerEdge()
     i32 rx;
     i32 ry;
     EMapDirection direction = MAP_DIRECTION_NONE;
+    // A finger scrolls by moving, not by where it has the mouse.
+    if (PointerDrawnApart(rx, ry))
+        return direction;
     gpMouseManager->MouseCoords(rx, ry);
 
     if (rx >= -screenMargin() && rx < SCREEN_WIDTH + screenMargin() && ry >= 0

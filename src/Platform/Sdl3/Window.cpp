@@ -10,6 +10,7 @@
 #include "../InputReplay.h"
 #include "../Session.h"
 #include "../System.h"
+#include "../Touch.h"
 #include "../Trace.h"
 #include "../Writer.h"
 
@@ -387,11 +388,14 @@ void toGame(const ReplayAction& action)
         host::advanceClock(static_cast<std::uint32_t>(action.seconds));
         break;
     case ReplayAction::Kind::Date:
-    // Those of a gamepad end in focus::take.
+    // Those of a gamepad and of fingers end in focus::take.
     case ReplayAction::Kind::FocusStart:
     case ReplayAction::Kind::Scroll:
     case ReplayAction::Kind::Drag:
     case ReplayAction::Kind::ScrollEnd:
+    case ReplayAction::Kind::Zoom:
+    case ReplayAction::Kind::MouseAway:
+    case ReplayAction::Kind::MouseHome:
     case ReplayAction::Kind::Gamepad:
         break;
     }
@@ -570,6 +574,44 @@ void gamepadInput(bool mouse)
     s_mouse = false;
 }
 
+// A trackpad's fingers are none on the screen, and a pen is a mouse to SDL.
+bool isOnScreen(SDL_TouchID device)
+{
+    return device != SDL_MOUSE_TOUCHID && device != SDL_PEN_TOUCHID
+        && SDL_GetTouchDeviceType(device) == SDL_TOUCH_DEVICE_DIRECT;
+}
+
+// Those that the main task has yet to see.
+std::vector<SDL_Event> g_fingers;
+
+void fingerEvent(SDL_Event event)
+{
+    SDL_ConvertEventToRenderCoordinates(g_renderer, &event);
+    const SDL_TouchFingerEvent& finger = event.tfinger;
+    // One that lands on the bars beside the picture does nothing. One that
+    // slides onto them goes on.
+    const bool inside = finger.x >= 0 && finger.x < static_cast<float>(width())
+        && finger.y >= 0 && finger.y < static_cast<float>(kHeight);
+    const float left = static_cast<float>(margin());
+    const touch::Point at = { std::clamp(finger.x, 0.0f, static_cast<float>(width() - 1)) - left,
+                              std::clamp(finger.y, 0.0f, static_cast<float>(kHeight - 1)) };
+    switch (event.type) {
+    case SDL_EVENT_FINGER_DOWN:
+        if (inside)
+            touch::down(finger.fingerID, at, finger.timestamp, hostInput);
+        break;
+    case SDL_EVENT_FINGER_MOTION:
+        touch::move(finger.fingerID, at, finger.timestamp, hostInput);
+        break;
+    case SDL_EVENT_FINGER_UP:
+        touch::up(finger.fingerID, finger.timestamp, hostInput);
+        break;
+    default:
+        touch::cancel(finger.fingerID, hostInput);
+        break;
+    }
+}
+
 void hostEvents()
 {
     bool mouse = false;
@@ -665,9 +707,25 @@ void hostEvents()
             }
             break;
         }
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            // As a mouse, they take the lead from a gamepad.
+            if (!g_replay && isOnScreen(event.tfinger.touchID)) {
+                mouse = true;
+                g_fingers.push_back(event);
+            }
+            break;
         default:
             break;
         }
+    }
+    // The gestures ask the game's windows, as a gamepad does.
+    if (!g_replay && host::currentTask() == host::kMainTask) {
+        for (const SDL_Event& finger : std::exchange(g_fingers, {}))
+            fingerEvent(finger);
+        touch::poll(SDL_GetTicksNS(), hostInput);
     }
     gamepadInput(mouse);
 }
@@ -739,6 +797,8 @@ bool startup(const std::string& replayPath, const std::string& recordPath,
             g_replayStart = host::ticks();
     }
     system::setSdlHints();
+    // Fingers are no mouse here (Touch.h).
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         host::log("SDL_Init: %s", SDL_GetError());
         return false;

@@ -21,6 +21,12 @@ public:
     // The pixels of one square at the scale that is shown.
     i32 TileSize() const;
     type_point Origin() const { return origin; }
+    // Whether the map is at that place of the screen, and which square.
+    bool ShowsMapAt(i32 x, i32 y) const;
+    type_point PointAt(i32 x, i32 y) const;
+    // One scale larger for each step, or smaller below 0, with the same
+    // square at x and y. False when there is no further scale.
+    bool Zoom(i32 steps, i32 x, i32 y);
     // Shows the map so many pixels further east and south. False when it
     // stays.
     bool ScrollByPixels(i32 dx, i32 dy);
