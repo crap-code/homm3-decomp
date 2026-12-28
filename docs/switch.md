@@ -15,9 +15,9 @@ Start it from the homebrew menu opened over a game (hold R), not from the album.
 
 A finger on the touch screen is the mouse with its left button. Held at the
 picture's edge it scrolls the map. A touch on the black bars beside the picture
-does nothing. On the first player's controller the left stick moves the pointer,
-A is the left button and B the right one; the other buttons, and a single Joy-Con
-held sideways, do nothing. SDL also reads a mouse and a keyboard on the console's
+does nothing. The controllers work [as on a computer](porting.md#gamepads), with
+A to click and B to go back; a single Joy-Con held sideways does nothing. SDL
+also reads a mouse and a keyboard on the console's
 USB ports, which has not been tried.
 
 Clang compiles, because GCC has no `-mms-bitfields` for AArch64 and the saved
