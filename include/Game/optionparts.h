@@ -49,7 +49,7 @@ public:
         // One of several, 62 x 32, as the scroll speeds. The chosen one is
         // dimmed, as theirs.
         CHOICE,
-        // The same leather in any width.
+        // The same leather in any width, for a button or a choice.
         LEATHER,
         // 100 x 48, as Load Game.
         GOLD
@@ -61,6 +61,8 @@ public:
     virtual ~TOptionButton();
     virtual void Draw() const;
     void SetText(const char* text);
+    // Looks chosen, and can still be pressed. One that is dimmed cannot.
+    void SetChosen(bool chosen) { m_isChosen = chosen; }
 
 private:
     enum { AT_REST, PRESSED, CHOSEN, LOOK_COUNT };
@@ -69,6 +71,7 @@ private:
     void compose();
 
     TKind m_kind;
+    bool m_isChosen;
     std::string m_text;
     Bitmap16Bit* m_looks[LOOK_COUNT];
 };

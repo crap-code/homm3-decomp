@@ -28,8 +28,8 @@
 #include "hintline.h"
 #include "mainmenu.h"
 #include "message.h"
-#include "moreoptionswindow.h"
 #include "mousemgr.h"
+#include "optionwindow.h"
 #include "overview.h"
 #include "prefs.h"
 #include "singleselectionwindow.h"
@@ -250,7 +250,7 @@ platform::Screen PLATFORM_CALL screenNow()
     if (isBattle(*top))
         return Screen::Battle;
     if (dynamic_cast<const TSystemOptionsWindow*>(top) || dynamic_cast<const TCombatOptionsWindow*>(top)
-        || dynamic_cast<const TMoreOptionsWindow*>(top))
+        || dynamic_cast<const TOptionWindow*>(top))
         return Screen::Options;
     if (dynamic_cast<const TTownScreenWindow*>(top))
         return Screen::Town;

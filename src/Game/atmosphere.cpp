@@ -42,7 +42,7 @@ const char FILE_NAME[] = ".\\atmosphere.ini";
 
 const AtmosphereConfig DEFAULTS = {
     1, 0.20f, 0.8f, 1, 1, 0.8f,
-    1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 0.46f, 0.8f, 1, 33, 6,
+    1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 1, 0.46f, 0.8f, 1, 33, 6,
     1, 0.45f, 1.3f, 0.30f, 0.10f, 1, 1,
     0, 0.35f, 1.3f, 0.08f
 };
@@ -88,6 +88,63 @@ const TSetting g_settings[] = {
     { "town_light", &AtmosphereConfig::townLight, 2, "windows and torches" },
     { "town_rays", &AtmosphereConfig::townRays, 0.5f, "beams of the sun" }
 };
+
+// The strengths of a group at the lowest and the highest level. In the middle
+// they are the DEFAULTS, and off they are 0.
+struct TGroupSetting {
+    EGroup group;
+    float AtmosphereConfig::*value;
+    float subtle;
+    float vivid;
+};
+
+const TGroupSetting g_groupSettings[] = {
+    { GROUP_HOUR, &AtmosphereConfig::grade, 0.5f, 1.5f },
+    { GROUP_HOUR, &AtmosphereConfig::vignette, 0.10f, 0.32f },
+    { GROUP_HOUR, &AtmosphereConfig::dayCycle, 0.4f, 1 },
+    { GROUP_HOUR, &AtmosphereConfig::battleGrade, 0.6f, 1.8f },
+    { GROUP_HOUR, &AtmosphereConfig::battleHour, 0.4f, 1 },
+    { GROUP_HOUR, &AtmosphereConfig::mapDusk, 0.15f, 0.42f },
+    { GROUP_HOUR, &AtmosphereConfig::townDusk, 0.18f, 0.50f },
+    { GROUP_SHADOWS, &AtmosphereConfig::battleShadow, 0.40f, 0.68f },
+    { GROUP_SHADOWS, &AtmosphereConfig::contactShadow, 0.28f, 0.45f },
+    { GROUP_SHADOWS, &AtmosphereConfig::rowTint, 0.07f, 0.22f },
+    { GROUP_SHADOWS, &AtmosphereConfig::mapShadow, 0.35f, 0.58f },
+    { GROUP_BLUR, &AtmosphereConfig::softEdges, 0.3f, 1 },
+    { GROUP_BLUR, &AtmosphereConfig::mapSoftEdges, 0.3f, 1 },
+    { GROUP_LIGHTS, &AtmosphereConfig::battleLight, 0.6f, 1.7f },
+    { GROUP_LIGHTS, &AtmosphereConfig::mapLight, 0.8f, 1.8f },
+    { GROUP_LIGHTS, &AtmosphereConfig::townLight, 0.8f, 1.8f },
+    { GROUP_LIGHTS, &AtmosphereConfig::townRays, 0.04f, 0.15f },
+    { GROUP_WEATHER, &AtmosphereConfig::particles, 0.5f, 2 },
+    { GROUP_WEATHER, &AtmosphereConfig::battleParticles, 0.7f, 2.5f },
+    { GROUP_WEATHER, &AtmosphereConfig::mapClouds, 0.06f, 0.18f },
+    { GROUP_WEATHER, &AtmosphereConfig::mapWater, 0.6f, 1.6f },
+    { GROUP_WEATHER, &AtmosphereConfig::mapSmoke, 0.6f, 1.6f },
+    { GROUP_SPELLS, &AtmosphereConfig::spellLight, 0.7f, 1 },
+    { GROUP_SPELLS, &AtmosphereConfig::lightning, 1, 1 },
+    { GROUP_SPELLS, &AtmosphereConfig::spells, 1, 1 },
+    { GROUP_SPELLS, &AtmosphereConfig::strikeDim, 0.25f, 0.60f },
+    { GROUP_SPELLS, &AtmosphereConfig::hitStop, 0, 50 },
+    { GROUP_SPELLS, &AtmosphereConfig::shake, 2, 9 }
+};
+
+float strengthAt(const TGroupSetting& setting, i32 level)
+{
+    switch (level) {
+    case LEVEL_SUBTLE: return setting.subtle;
+    case LEVEL_NORMAL: return DEFAULTS.*setting.value;
+    case LEVEL_VIVID: return setting.vivid;
+    default: return 0;
+    }
+}
+
+void setLevel(EGroup group, i32 level)
+{
+    for (const TGroupSetting& setting : g_groupSettings)
+        if (setting.group == group)
+            config.*setting.value = strengthAt(setting, level);
+}
 
 void writeFile()
 {
@@ -358,6 +415,50 @@ void addCover(TShown& shown, i32 x, i32 y, i32 width, i32 height)
 }
 
 AtmosphereConfig config = DEFAULTS;
+
+void ReadSettings()
+{
+    readFile();
+}
+
+i32 Level(EGroup group)
+{
+    for (i32 level = LEVEL_OFF; level < LEVEL_COUNT; ++level) {
+        bool same = true;
+        // The file has the digits that a player would write.
+        for (const TGroupSetting& setting : g_groupSettings)
+            if (setting.group == group
+                && fabs(config.*setting.value - strengthAt(setting, level)) > 0.0005)
+                same = false;
+        if (same)
+            return level;
+    }
+    return LEVEL_OTHER;
+}
+
+i32 Preset()
+{
+    const i32 level = Level(GROUP_HOUR);
+    for (i32 group = 0; group < GROUP_COUNT; ++group)
+        if (Level(static_cast<EGroup>(group)) != level)
+            return LEVEL_OTHER;
+    return level;
+}
+
+void SetLevel(EGroup group, i32 level)
+{
+    setLevel(group, level);
+    writeFile();
+    Changed();
+}
+
+void SetPreset(i32 level)
+{
+    for (i32 group = 0; group < GROUP_COUNT; ++group)
+        setLevel(static_cast<EGroup>(group), level);
+    writeFile();
+    Changed();
+}
 
 bool On()
 {

@@ -70,6 +70,29 @@ namespace atmosphere {
 
 extern AtmosphereConfig config;
 
+// The strengths in groups, each off or at one of three levels: what the player
+// chooses. A preset has all groups at one level. The settings that belong to no
+// group are only in the file.
+enum EGroup {
+    GROUP_HOUR,
+    GROUP_SHADOWS,
+    GROUP_BLUR,
+    GROUP_LIGHTS,
+    GROUP_WEATHER,
+    GROUP_SPELLS,
+    GROUP_COUNT
+};
+enum { LEVEL_OTHER = -1, LEVEL_OFF, LEVEL_SUBTLE, LEVEL_NORMAL, LEVEL_VIVID, LEVEL_COUNT };
+
+// Reads the file, which the player may have changed.
+void ReadSettings();
+// LEVEL_OTHER if the strengths are those of no level.
+i32 Level(EGroup group);
+i32 Preset();
+// They write the file, and the light changes at once.
+void SetLevel(EGroup group, i32 level);
+void SetPreset(i32 level);
+
 bool On();
 // The display shows something new: notes what is on top, and where the light
 // has to stay under a window.
