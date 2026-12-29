@@ -10,6 +10,7 @@
 #include "terrain.h"
 #include "mapcell.h"
 #include "mapformat.h"
+#include "maplight.h"
 #include "map_io.h"
 
 #include "advmgr_objects.h"
@@ -499,6 +500,7 @@ NewfullMap::~NewfullMap()
     for (i = 0; i < Sprites.size(); ++i)
         ResourceManager::Dispose(Sprites[i]);
     Sprites.clear();
+    map_light::ForgetShadows();
 }
 
 // Init reuses the map's sprites. Only the destructor releases them.
@@ -3523,6 +3525,7 @@ i32 NewfullMap::readMapObjects(TAbstractFile* infile, i32 mapVersion)
     for (x = 0; x < oldSprites.size(); ++x)
         oldSprites[x]->Dispose();
     oldSprites.clear();
+    map_light::ForgetShadows();
 
     IncProgressBar(true);
 
@@ -3630,6 +3633,7 @@ i32 NewfullMap::loadMapObjects(TAbstractFile* infile)
     for (x = 0; x < oldSprites.size(); ++x)
         oldSprites[x]->Dispose();
     oldSprites.clear();
+    map_light::ForgetShadows();
 
     IncProgressBar(true);
 

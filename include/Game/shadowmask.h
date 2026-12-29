@@ -31,6 +31,9 @@ public:
     void Contact(float x, float y, float radiusX, float radiusY, float strength);
     // Blurs what there is by a pixel. The outermost pixels of the area stay.
     void Soften();
+    // Takes over a part of another mask, given in the other's places, and moves
+    // it by this much. Nothing may be there yet.
+    void Paste(const TShadowMask& from, SLimitData part, i32 dx, i32 dy);
     // Darkens this part of the area in a bitmap, toward this color.
     void Blend(Bitmap16Bit* bitmap, u16 color, SLimitData part) const;
 
@@ -44,9 +47,7 @@ private:
     SLimitData m_area;
     i32 m_width;
     bool m_empty;
-    // They keep their room.
-    std::vector<u8> m_mask;
-    std::vector<u8> m_before;
+    std::vector<u8> m_mask;  // keeps its room
 };
 
 #endif

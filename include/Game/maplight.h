@@ -24,6 +24,8 @@ bool CastsShadows();
 // All shadows in a part of the screen, over the ground and below everything
 // that stands. The square start_x, start_y is at the view's origin.
 void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part);
+// The kept shadows, before the pictures of the map's objects go.
+void ForgetShadows();
 void MapDrawn();
 void ScreenShown();
 
