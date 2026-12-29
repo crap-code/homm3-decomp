@@ -52,6 +52,7 @@
         "HOMM3_FIX_BUGS": "ON",
         "HOMM3_FREE_MAP_SCROLL": "ON",
         "HOMM3_DIALOG_EFFECTS": "ON",
+        "HOMM3_ATMOSPHERE": "ON",
         "HOMM3_SMOOTH_BATTLE": "ON",
         "HOMM3_CONSOLE_DEFAULTS": "ON",
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",

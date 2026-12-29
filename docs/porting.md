@@ -677,6 +677,7 @@ or the format of a saved game.
 | --- | --- | --- |
 | Wide Screen | `Wide Screen` | `HOMM3_WIDE_SCREEN` |
 | Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
+| Atmosphere | `Atmosphere` | `HOMM3_ATMOSPHERE` |
 | Opening Movies | `Show Intro`, the original's | always |
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
 | Adventure Map: Smooth Movement Free | `Free Map Scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
@@ -700,6 +701,33 @@ letters, or a game in another language, gets the game's font there.
 The panel beside the main menu goes on with the game that was saved last; it
 needs the room of a wide screen, the key G does not. `lastgame.dat` in the
 player's folder has its name, date and picture.
+
+## Atmosphere
+
+"Atmosphere" in More Options puts light, depth and weather over the original's
+pictures. The sprites stay as sharp as they are; there is no third dimension
+and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
+and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
+and the file is read again with every new screen. `map_dusk` and `town_dusk`,
+the evening, are 0 at first.
+
+The effects are of two kinds. Hard ones become part of the game's own picture:
+cast shadows, the haze over the far rows, rims and flashes, the layers of a
+town. A partial redraw has to give the same as a complete one, so the redraw
+check covers them. Smooth ones are drawn by the graphics card over the finished
+picture ([Overlay.h](../include/Platform/Overlay.h)): the color grade, soft
+edges, the vignette, glows, bolts, clouds and particles. Open windows are then
+drawn once more on top, without any of it.
+
+| Part | What it does |
+| --- | --- |
+| [battlelight.cpp](../src/Game/battlelight.cpp) | shadows of the stacks, lightning, the light of spells, the shake |
+| [maplight.cpp](../src/Game/maplight.cpp) | longer shadows, pools of light, clouds, water, smoke; nothing of squares the player has not seen |
+| [townlight.cpp](../src/Game/townlight.cpp) | layers that follow the pointer, windows, sun beams, what is in the air |
+
+The effects draw their own random numbers, so battles and saved games are the
+same with them and without. In a replay, `shot NAME` also writes
+`NAME-lit.bmp`, the picture with the smooth effects.
 
 ## The browser
 

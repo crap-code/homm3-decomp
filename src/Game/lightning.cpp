@@ -78,7 +78,7 @@ void TLightning::Draw(TLightBatch& batch, float alpha, float grown, float shiftX
         // Takes every such point: a wide line would fold at the small turns.
         i32 step;
     } layers[] = {
-        { 30, 0x6a3cff, 0.4f, 16 }, { 11, 0x46c8ff, 0.65f, 4 }, { 3.4f, 0xffffff, 1, 1 }
+        { 30, 0x6a3cff, 0.4f, 8 }, { 11, 0x46c8ff, 0.65f, 4 }, { 3.4f, 0xffffff, 1, 1 }
     };
     float x[POINTS];
     float y[POINTS];
