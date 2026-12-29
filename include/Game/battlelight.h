@@ -69,8 +69,13 @@ bool StrikeFrom(i32 x, i32 y, army& target);
 // A spell's picture starts here. The effect is one of TSpellEffectID.
 void Spell(i32 effect, i32 x, i32 y);
 void Spell(i32 effect, const army& target);
+// The same at a stack that a shot has set on fire, with a sprite of so many frames.
+void Burst(i32 effect, const army& target, i32 frames);
 // On several stacks: the light stands between them.
 void SpellOn(i32 effect, const bool (&stacks)[2][20]);
+
+// A stone came down, on a wall or on the ground.
+void Shock(bool wall);
 
 // For the smooth part.
 bool Busy(u32 now);

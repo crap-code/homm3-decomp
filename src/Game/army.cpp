@@ -48,6 +48,7 @@
 #include "Platform/Random.h"
 #include "Platform/Sound.h"
 #include "language.h"
+#include "spellshow.h"
 
 i32 giWalkingFrom = combatManager::INVALID_HEX_INDEX;
 i32 giWalkingFrom2 = combatManager::INVALID_HEX_INDEX;
@@ -672,7 +673,8 @@ void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
         }
     }
 
-    if (bShowPowEffect != 0 && bNumBoxOnly == 0) {
+    if (bShowPowEffect != 0 && bNumBoxOnly == 0
+        && !spell_show::Replaces(gpCombatManager->gCurLoadedSpellEffect)) {
         if (gpCombatManager->gCurSpellEffectFrame
             < gpCombatManager->gCurLoadedSpellIcon->GetNumFrames()) {
             switch (akSpellEffectTraits[gpCombatManager->gCurLoadedSpellEffect]
@@ -952,15 +954,6 @@ void army::animate_missile(army* armyToAttack)
         i32 height = missileIcon->GetHeight();
 
         i32 nframes = (arrowtraveldist + ARROW_STEP / 2) / ARROW_STEP;
-        i32 addX;
-        i32 addY;
-        if (nframes > 0) {
-            addX = deltaX / nframes;
-            addY = deltaY / nframes;
-        } else {
-            addX = deltaX;
-            addY = deltaY;
-        }
         i32 x = startX - width / 2;
         i32 y = startY - height / 2;
         const i32 firstX = x;
@@ -978,8 +971,8 @@ void army::animate_missile(army* armyToAttack)
                 saved.Draw(0, 0, width, height,
                            gpWindowManager->screenBitmap, x, y, false);
                 update_area = SLimitData(x, y, x + width - 1, y + height - 1);
-                x = firstX + arrowFrame * addX;
-                y = firstY + arrowFrame * addY;
+                x = firstX + FlightPlace(deltaX, nframes, arrowFrame);
+                y = firstY + FlightPlace(deltaY, nframes, arrowFrame);
             }
             saved.Grab(gpWindowManager->screenBitmap, x, y);
             missileIcon->Draw(0, missileFrame, 0, 0, width, height,
@@ -987,25 +980,32 @@ void army::animate_missile(army* armyToAttack)
                               destX < startX, true);
             update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
             update_area.Clip(combatManager::CombatAreaLimits);
+            spell_show::Fly(spell_show::FLIGHT_ARROW, static_cast<float>(x + width / 2),
+                            static_cast<float>(y + height / 2), 0);
+            spell_show::ColorOf(*gpWindowManager->screenBitmap, saved, x, y);
             gpWindowManager->UpdateScreen(update_area);
             redraw_check::buffer("missile", true);
             // Smooth movement: more places on the way to the next.
             SmoothStep between(next_frame_time, ARROW_PERIOD);
-            while (arrowFrame + 1 < nframes && between.Next()) {
+            while (between.Next()) {
                 saved.Draw(0, 0, width, height, gpWindowManager->screenBitmap, x, y, false);
                 update_area = SLimitData(x, y, x + width - 1, y + height - 1);
-                x = firstX + arrowFrame * addX + between.Of(addX);
-                y = firstY + arrowFrame * addY + between.Of(addY);
+                const i32 part = arrowFrame + 1 < nframes ? between.Part() : between.PartToEnd();
+                x = firstX + FlightPlace(deltaX, nframes, arrowFrame, part);
+                y = firstY + FlightPlace(deltaY, nframes, arrowFrame, part);
                 saved.Grab(gpWindowManager->screenBitmap, x, y);
                 missileIcon->Draw(0, missileFrame, 0, 0, width, height,
                     gpWindowManager->screenBitmap, x, y, destX < startX, true);
                 update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
                 update_area.Clip(combatManager::CombatAreaLimits);
+                spell_show::Fly(spell_show::FLIGHT_ARROW, static_cast<float>(x + width / 2),
+                                static_cast<float>(y + height / 2), 0);
                 gpWindowManager->UpdateScreen(update_area);
                 redraw_check::buffer("missile", true);
             }
             GameTime::DelayTil(next_frame_time);
         }
+        spell_show::Land(static_cast<float>(destX), static_cast<float>(destY));
         // Retail bug: a target nearer than half a step has no frame, and the
         // original draws the memory of a background that it never saved.
         if (nframes > 0)
@@ -1034,10 +1034,12 @@ void army::range_attack(army* armyToAttack)
                                                .m_name);
             i32 x = armyToAttack->MidX() - spr->GetWidth() / 2;
             i32 y = armyToAttack->MidY() - spr->GetHeight() / 2;
+            battle_light::Burst(effect_id, *armyToAttack, spr->GetNumFrames());
             for (i32 frame = 0; frame < spr->GetNumFrames(); frame++) {
                 gpCombatManager->DrawFrame(false, false, false,
                     combatManager::BASE_COMBAT_ANIMATION_PERIOD, true, true);
-                gpCombatManager->DrawSpellEffect(spr, frame, x, y, false, false);
+                if (!spell_show::Replaces(effect_id))
+                    gpCombatManager->DrawSpellEffect(spr, frame, x, y, false, false);
                 gpCombatManager->UpdateCombatArea();
             }
             gpCombatManager->DrawFrame();
@@ -1094,10 +1096,12 @@ void army::range_attack(army* armyToAttack)
                                                .m_name);
             i32 x = armyToAttack->MidX() - spr->GetWidth() / 2;
             i32 y = armyToAttack->MidY() - spr->GetHeight() / 2;
+            battle_light::Burst(effect, *armyToAttack, spr->GetNumFrames());
             for (i32 frame = 0; frame < spr->GetNumFrames(); frame++) {
                 gpCombatManager->DrawFrame(false, false, false,
                     combatManager::DEFAULT_FRAME_DELAY, true, true);
-                gpCombatManager->DrawSpellEffect(spr, frame, x, y, false, false);
+                if (!spell_show::Replaces(effect))
+                    gpCombatManager->DrawSpellEffect(spr, frame, x, y, false, false);
                 gpCombatManager->UpdateCombatArea();
             }
             gpCombatManager->DrawFrame();
@@ -3311,6 +3315,10 @@ void army::attack_wall(TWallTargetId wall, i32 levelsDestroyed)
         destY - explosion->GetHeight() / 2 + explosion->GetHeight() - 1);
     gpCombatManager->Extent.Clip(combatManager::CombatAreaLimits);
 
+    const bool painted = spell_show::Crash(static_cast<float>(destX), static_cast<float>(destY),
+                                           levelsDestroyed != 0, explosion->GetNumFrames());
+    if (painted)
+        battle_light::Shock(levelsDestroyed != 0);
     for (i32 frame = 0; frame < explosion->GetNumFrames(); frame++) {
         if (frame == combatManager::WALL_EXPLOSION_HIT_FRAME
             && levelsDestroyed != 0)
@@ -3319,7 +3327,8 @@ void army::attack_wall(TWallTargetId wall, i32 levelsDestroyed)
         // below the next.
         gpCombatManager->DrawFrame(false, false, true,
             combatManager::DEFAULT_FRAME_DELAY, true, true);
-        explosion->Draw(0, frame, 0, 0,
+        if (!painted)
+            explosion->Draw(0, frame, 0, 0,
                         gpCombatManager->Extent.Width(),
                         gpCombatManager->Extent.Height(),
                         gpWindowManager->screenBitmap,

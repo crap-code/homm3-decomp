@@ -44,6 +44,7 @@
 #include "wingraph.h"
 #include "winmgr.h"
 #include "Platform/Random.h"
+#include "spellshow.h"
 
 // One hex per grid row. The Fortress moat extends one more hex toward
 // the attackers, to the left of the usual moat.
@@ -2790,6 +2791,8 @@ void combatManager::ShootBallisticMissile(i32 startX, i32 startY, i32 destX,
         return;
 
     const i32 ARROW_TRAVEL_DIST = 20;
+    // Where the shadow falls, below the line from the launch to the target.
+    const i32 STONE_ABOVE_GROUND = 44;
     const i32 deltaX = destX - startX;
     const i32 deltaY = destY - startY;
     const i32 distance = static_cast<i32>(sqrt(static_cast<double>(
@@ -2827,6 +2830,9 @@ void combatManager::ShootBallisticMissile(i32 startX, i32 startY, i32 destX,
                       gpWindowManager->screenBitmap, x, y, false, true);
         update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
         update_area.Clip(combatManager::CombatAreaLimits);
+        spell_show::Fly(spell_show::FLIGHT_STONE, static_cast<float>(x + width / 2),
+                        static_cast<float>(y + height / 2),
+                        static_cast<float>(startY + step * deltaY / nframes - y + STONE_ABOVE_GROUND));
         gpWindowManager->UpdateScreen(update_area);
         redraw_check::buffer("missile", true);
         saved.Draw(0, 0, width, height,
@@ -2837,8 +2843,9 @@ void combatManager::ShootBallisticMissile(i32 startX, i32 startY, i32 destX,
             frame = 0;
         // Smooth movement: more places along the curve.
         SmoothStep between(next_frame_time, MISSILE_PERIOD);
-        while (step + 1 < nframes && between.Next()) {
-            const double part = step + static_cast<double>(between.Part()) / SmoothStep::WHOLE;
+        while (between.Next()) {
+            const double part = step + static_cast<double>(
+                step + 1 < nframes ? between.Part() : between.PartToEnd()) / SmoothStep::WHOLE;
             update_area = SLimitData(x, y, x + width - 1, y + height - 1);
             x = static_cast<i32>(startX + part * deltaX / nframes);
             y = static_cast<i32>(startY + part * (deltaY - (nframes - part) * flatness) / nframes);
@@ -2847,6 +2854,9 @@ void combatManager::ShootBallisticMissile(i32 startX, i32 startY, i32 destX,
                           gpWindowManager->screenBitmap, x, y, false, true);
             update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
             update_area.Clip(combatManager::CombatAreaLimits);
+            spell_show::Fly(spell_show::FLIGHT_STONE, static_cast<float>(x + width / 2),
+                            static_cast<float>(y + height / 2),
+                            static_cast<float>(startY + part * deltaY / nframes - y + STONE_ABOVE_GROUND));
             gpWindowManager->UpdateScreen(update_area);
             redraw_check::buffer("missile", true);
             saved.Draw(0, 0, width, height,
@@ -2854,9 +2864,11 @@ void combatManager::ShootBallisticMissile(i32 startX, i32 startY, i32 destX,
         }
         GameTime::DelayTil(next_frame_time);
     }
+    spell_show::Land(static_cast<float>(destX), static_cast<float>(destY));
 }
 
 // Select one sprite by angle and cycle its frames during the flight.
+
 void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
                                          i32 destY, i32 nsprites,
                                          const float* angles,
@@ -2872,15 +2884,6 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
         deltaX * deltaX + deltaY * deltaY)));
     const i32 ARROW_TRAVEL_DIST = 31;
     const i32 nframes = (distance + ARROW_TRAVEL_DIST / 2) / ARROW_TRAVEL_DIST;
-    i32 addX;
-    i32 addY;
-    if (nframes > 0) {
-        addX = deltaX / nframes;
-        addY = deltaY / nframes;
-    } else {
-        addX = deltaX;
-        addY = deltaY;
-    }
 
     i32 spriteIndex;
     if (deltaX == 0) {
@@ -2902,6 +2905,8 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
     }
 
     CSprite* const missile = ResourceManager::GetSprite(file_names[spriteIndex]);
+    const spell_show::EFlight flight = spell_show::KindOf(file_names[spriteIndex]);
+    const bool hidden = spell_show::Hides(flight);
     i32 width = missile->GetWidth();
     i32 height = missile->GetHeight();
     i32 x = startX - width / 2;
@@ -2923,15 +2928,18 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
                        gpWindowManager->screenBitmap, x, y, false);
             update_area = SLimitData(
                 x, y, x + width - 1, y + height - 1);
-            x = firstX + step * addX;
-            y = firstY + step * addY;
+            x = firstX + FlightPlace(deltaX, nframes, step);
+            y = firstY + FlightPlace(deltaY, nframes, step);
         }
         saved.Grab(gpWindowManager->screenBitmap, x, y);
-        missile->Draw(0, frame, 0, 0, width, height,
+        if (!hidden)
+            missile->Draw(0, frame, 0, 0, width, height,
                       gpWindowManager->screenBitmap, x, y, flipped, true);
         update_area.Include(SLimitData(
             x, y, x + width - 1, y + height - 1));
         update_area.Clip(combatManager::CombatAreaLimits);
+        spell_show::Fly(flight, static_cast<float>(x + width / 2), static_cast<float>(y + height / 2), 0);
+        spell_show::ColorOf(*gpWindowManager->screenBitmap, saved, x, y);
         gpWindowManager->UpdateScreen(update_area);
         redraw_check::buffer("missile", true);
         const i32 shown = frame;
@@ -2940,21 +2948,25 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
             frame = 0;
         // Smooth movement: more places on the way to the next.
         SmoothStep between(next_frame_time, ARROW_DELAY);
-        while (step + 1 < nframes && between.Next()) {
+        while (between.Next()) {
             saved.Draw(0, 0, width, height, gpWindowManager->screenBitmap, x, y, false);
             update_area = SLimitData(x, y, x + width - 1, y + height - 1);
-            x = firstX + step * addX + between.Of(addX);
-            y = firstY + step * addY + between.Of(addY);
+            const i32 part = step + 1 < nframes ? between.Part() : between.PartToEnd();
+            x = firstX + FlightPlace(deltaX, nframes, step, part);
+            y = firstY + FlightPlace(deltaY, nframes, step, part);
             saved.Grab(gpWindowManager->screenBitmap, x, y);
-            missile->Draw(0, shown, 0, 0, width, height,
+            if (!hidden)
+                missile->Draw(0, shown, 0, 0, width, height,
                 gpWindowManager->screenBitmap, x, y, flipped, true);
             update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
             update_area.Clip(combatManager::CombatAreaLimits);
+            spell_show::Fly(flight, static_cast<float>(x + width / 2), static_cast<float>(y + height / 2), 0);
             gpWindowManager->UpdateScreen(update_area);
             redraw_check::buffer("missile", true);
         }
         GameTime::DelayTil(next_frame_time);
     }
+    spell_show::Land(static_cast<float>(destX), static_cast<float>(destY));
 
     // Retail bug: a target nearer than half a step has no frame, and the
     // original draws the memory of a background that it never saved.
@@ -2979,15 +2991,6 @@ void combatManager::ShootMissile(i32 startX, i32 startY, i32 destX, i32 destY,
     i32 distance = static_cast<i32>(sqrt(static_cast<double>(
                        deltaX * deltaX + deltaY * deltaY)));
     const i32 nframes = (distance + ARROW_STEP / 2) / ARROW_STEP;
-    i32 addX;
-    i32 addY;
-    if (nframes > 0) {
-        addX = deltaX / nframes;
-        addY = deltaY / nframes;
-    } else {
-        addX = deltaX;
-        addY = deltaY;
-    }
 
     i32 width = missile->GetWidth();
     i32 height = missile->GetHeight();
@@ -3015,6 +3018,7 @@ void combatManager::ShootMissile(i32 startX, i32 startY, i32 destX, i32 destY,
             frame = missile->GetNumFrames() - 1;
     }
 
+    const spell_show::EFlight flight = spell_show::FLIGHT_ARROW;
     Bitmap16Bit saved(width, height);
     SLimitData update_area = heroWindowManager::NullLimits;
     DrawFrame(false);
@@ -3027,33 +3031,38 @@ void combatManager::ShootMissile(i32 startX, i32 startY, i32 destX, i32 destY,
             saved.Draw(0, 0, width, height,
                        gpWindowManager->screenBitmap, x, y, false);
             update_area = SLimitData(x, y, x + width - 1, y + height - 1);
-            x = firstX + step * addX;
-            y = firstY + step * addY;
+            x = firstX + FlightPlace(deltaX, nframes, step);
+            y = firstY + FlightPlace(deltaY, nframes, step);
         }
         saved.Grab(gpWindowManager->screenBitmap, x, y);
         missile->Draw(0, frame, 0, 0, width, height,
                       gpWindowManager->screenBitmap, x, y, flipped, true);
         update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
         update_area.Clip(combatManager::CombatAreaLimits);
+        spell_show::Fly(flight, static_cast<float>(x + width / 2), static_cast<float>(y + height / 2), 0);
+        spell_show::ColorOf(*gpWindowManager->screenBitmap, saved, x, y);
         gpWindowManager->UpdateScreen(update_area);
         redraw_check::buffer("missile", true);
         // Smooth movement: more places on the way to the next.
         SmoothStep between(next_frame_time, ARROW_DELAY);
-        while (step + 1 < nframes && between.Next()) {
+        while (between.Next()) {
             saved.Draw(0, 0, width, height, gpWindowManager->screenBitmap, x, y, false);
             update_area = SLimitData(x, y, x + width - 1, y + height - 1);
-            x = firstX + step * addX + between.Of(addX);
-            y = firstY + step * addY + between.Of(addY);
+            const i32 part = step + 1 < nframes ? between.Part() : between.PartToEnd();
+            x = firstX + FlightPlace(deltaX, nframes, step, part);
+            y = firstY + FlightPlace(deltaY, nframes, step, part);
             saved.Grab(gpWindowManager->screenBitmap, x, y);
             missile->Draw(0, frame, 0, 0, width, height,
                 gpWindowManager->screenBitmap, x, y, flipped, true);
             update_area.Include(SLimitData(x, y, x + width - 1, y + height - 1));
             update_area.Clip(combatManager::CombatAreaLimits);
+            spell_show::Fly(flight, static_cast<float>(x + width / 2), static_cast<float>(y + height / 2), 0);
             gpWindowManager->UpdateScreen(update_area);
             redraw_check::buffer("missile", true);
         }
         GameTime::DelayTil(next_frame_time);
     }
+    spell_show::Land(static_cast<float>(destX), static_cast<float>(destY));
 
     // Retail bug: a target nearer than half a step has no frame, and the
     // original draws the memory of a background that it never saved.

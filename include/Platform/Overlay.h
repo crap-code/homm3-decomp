@@ -32,7 +32,7 @@ enum OverlayBlend {
     overlayMultiplies  // under = under * (color + 1 - alpha), so up to twice as light
 };
 
-enum { overlayNoTexture = -1, OVERLAY_TEXTURES = 10 };
+enum { overlayNoTexture = -1, OVERLAY_TEXTURES = 13 };
 
 class OverlayPainter {
 public:

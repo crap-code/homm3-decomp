@@ -36,6 +36,7 @@
 #include "town.h"
 #include "widget.h"
 #include "winmgr.h"
+#include "spellshow.h"
 
 // The grid lines stay on the cached battlefield until the background
 // or a shaded area is redrawn.
@@ -2150,13 +2151,12 @@ void combatManager::SpellEffect(i32 effect, army* target_army, i32 iDelay,
     if ((effect == eSpellEffectLightning_Bolt || effect == eSpellEffectChainLightning_Bolt)
         && !bDoWince && battle_light::Strike(*target_army))
         return;
-    battle_light::Spell(effect, *target_army);
-
     if (target_army->currFrameType == cs_wince)
         bDoWince = false;
 
     if (LoadSpellEffect(effect))
         target_army->bShowPowEffect = true;
+    battle_light::Spell(effect, *target_army);
 
     i32 frame = 0;
     if (bDoWince) {
@@ -2222,7 +2222,8 @@ void combatManager::SpellEffect(i32 effect, i32 hex, i32 iDelay,
     for (i32 frame = 0; frame < gCurLoadedSpellIcon->GetNumFrames(); frame++) {
         DrawFrame(false, false, false, iDelay, true, true);
         // Retail bug: the original draws on into the control panel below.
-        gCurLoadedSpellIcon->DrawSpellEffect(
+        if (!spell_show::Replaces(effect))
+            gCurLoadedSpellIcon->DrawSpellEffect(
             0, frame, 0, 0, gCurLoadedSpellIcon->GetWidth(),
             min(gCurLoadedSpellIcon->GetHeight(), COMBAT_AREA_HEIGHT - y),
             gpWindowManager->screenBitmap, x, y, false,

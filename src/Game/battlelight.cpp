@@ -21,6 +21,7 @@
 #include "screen.h"
 #include "shadowmask.h"
 #include "spelleffect_type.h"
+#include "spellshow.h"
 #include "terrain_type.h"
 #include "wingraph.h"
 #include "winmgr.h"
@@ -299,8 +300,8 @@ const TEffectLight g_effects[] = {
     { eSpellEffectChainLightning_Dust, 0x9cc4ff, 0.5f, 600, PARTICLE_EMBER, 14, 0, false },
     { eSpellEffectMagicBolt_Burst, MAGIC, 0.9f, 650, PARTICLE_EMBER, 24, 0.2f, false },
     { eSpellEffectDisruptiveRay_Burst, MAGIC, 0.8f, 650, PARTICLE_EMBER, 20, 0, false },
-    { eSpellEffectDeathRipple, DEATH, 0.8f, 1000, PARTICLE_FIREFLY, 30, 0, true },
-    { eSpellEffectDecay, DEATH, 0.7f, 800, PARTICLE_FIREFLY, 16, 0, false },
+    { eSpellEffectDeathRipple, 0xff4030, 0.6f, 1000, PARTICLE_FIREFLY, 30, 0, false },
+    { eSpellEffectDecay, MAGIC, 0.7f, 800, PARTICLE_FIREFLY, 16, 0, false },
     { eSpellEffectDeathCloud, DEATH, 0.7f, 800, PARTICLE_FIREFLY, 20, 0, false },
     { eSpellEffectAnimateDead, DEATH, 0.8f, 1000, PARTICLE_FIREFLY, 26, 0, false },
     { eSpellEffectPrayer, HOLY, 0.8f, 1000, PARTICLE_FIREFLY, 24, 0, false },
@@ -308,7 +309,7 @@ const TEffectLight g_effects[] = {
     { eSpellEffectCure, HOLY, 0.8f, 1000, PARTICLE_FIREFLY, 20, 0, false },
     { eSpellEffectResurrection, HOLY, 1, 1200, PARTICLE_FIREFLY, 36, 0, false },
     { eSpellEffectSacrifice_Resurrect, HOLY, 1, 1200, PARTICLE_FIREFLY, 36, 0, false },
-    { eSpellEffectSacredBreath, HOLY, 0.9f, 1000, PARTICLE_FIREFLY, 30, 0, true }
+    { eSpellEffectSacredBreath, HOLY, 0.9f, 1000, PARTICLE_FIREFLY, 30, 0, false }
 };
 const TEffectLight g_otherEffect = { eSpellEffectNone, 0xc4ccff, 0.45f, 700, PARTICLE_FIREFLY, 8, 0,
                                      false };
@@ -376,6 +377,7 @@ void Shown(const RECT& part)
 
 void Forget()
 {
+    spell_show::Forget();
     g_spell.length = 0;
     g_strike.active = false;
     if (g_frame.power > 0 || g_frame.dim > 0)
@@ -654,34 +656,72 @@ bool StrikeFrom(i32 x, i32 y, army& target)
     return play(static_cast<float>(x), static_cast<float>(y), target);
 }
 
-void Spell(i32 effect, i32 x, i32 y)
+static void light(i32 effect, float x, float y)
 {
-    if (!atmosphere::On() || effect < 0 || gpCombatManager->IsQuickCombat())
-        return;
-    const TEffectLight* light = &g_otherEffect;
+    const TEffectLight* shine = &g_otherEffect;
     for (const TEffectLight& known : g_effects)
         if (known.effect == effect)
-            light = &known;
+            shine = &known;
     g_spell.start = platform::overlayClock();
-    g_spell.length = light->length;
+    g_spell.length = shine->length;
     g_spell.at.count = 0;
-    g_spell.at.Add(static_cast<float>(x), static_cast<float>(y));
-    g_spell.power = light->power;
-    g_spell.rgb = light->rgb;
-    g_spell.particle = light->particle;
-    g_spell.count = light->count;
-    g_spell.wide = light->wide;
-    if (light->shake > 0)
-        shake(light->shake * 0.7f, 420);
+    g_spell.at.Add(x, y);
+    g_spell.power = shine->power;
+    g_spell.rgb = shine->rgb;
+    g_spell.particle = shine->particle;
+    g_spell.count = shine->count;
+    g_spell.wide = shine->wide;
+    if (shine->shake > 0)
+        shake(shine->shake * 0.7f, 420);
+}
+
+static bool lights(i32 effect)
+{
+    return atmosphere::On() && effect >= 0 && !gpCombatManager->IsQuickCombat();
+}
+
+// The sprite is loaded by now, and tells how long the show lasts.
+static i32 spriteFrames()
+{
+    return gpCombatManager->gCurLoadedSpellIcon ? gpCombatManager->gCurLoadedSpellIcon->GetNumFrames() : 1;
+}
+
+static void show(i32 effect, const army& stack)
+{
+    spell_show::Start(effect, static_cast<float>(stack.MidX()), static_cast<float>(stack.MidY()),
+                      static_cast<float>(stack.BottomY() - stack.TopY()), spriteFrames());
+}
+
+void Spell(i32 effect, i32 x, i32 y)
+{
+    if (!lights(effect))
+        return;
+    light(effect, static_cast<float>(x), static_cast<float>(y));
+    spell_show::Start(effect, static_cast<float>(x), static_cast<float>(y), 0, spriteFrames());
 }
 
 void Spell(i32 effect, const army& target)
 {
-    Spell(effect, target.MidX(), target.BottomY() - 14);
+    if (!lights(effect))
+        return;
+    light(effect, static_cast<float>(target.MidX()), static_cast<float>(target.BottomY() - 14));
+    show(effect, target);
+}
+
+void Burst(i32 effect, const army& target, i32 frames)
+{
+    if (!lights(effect))
+        return;
+    const float x = static_cast<float>(target.MidX());
+    const float y = static_cast<float>(target.BottomY() - 14);
+    light(effect, x, y);
+    spell_show::Start(effect, x, y, 0, frames);
 }
 
 void SpellOn(i32 effect, const bool (&stacks)[2][20])
 {
+    if (!lights(effect))
+        return;
     TPlaces at = {};
     for (i32 side = 0; side < combatManager::NUM_SIDES; ++side) {
         for (i32 slot = 0; slot < gpCombatManager->numArmies[side]; ++slot) {
@@ -689,17 +729,25 @@ void SpellOn(i32 effect, const bool (&stacks)[2][20])
                 continue;
             const army& stack = gpCombatManager->Armies[side][slot];
             at.Add(static_cast<float>(stack.MidX()), static_cast<float>(stack.BottomY() - 14));
+            show(effect, stack);
         }
     }
     if (!at.count)
         return;
-    Spell(effect, static_cast<i32>(at.x[0]), static_cast<i32>(at.y[0]));
+    light(effect, at.x[0], at.y[0]);
     g_spell.at = at;
+}
+
+void Shock(bool wall)
+{
+    if (atmosphere::On())
+        shake(wall ? 0.8f : 0.3f, wall ? 360 : 200);
 }
 
 bool Busy(u32 now)
 {
-    return g_strike.active || spellPower(now) > 0 || Shakes(now);
+    return g_strike.active || spellPower(now) > 0 || Shakes(now)
+        || spell_show::Busy(now);
 }
 
 void Shake(u32 now, float& x, float& y)
@@ -849,6 +897,7 @@ void Paint(TLightBatch& batch, float strength, u32 now)
     float shakeY;
     Shake(now, shakeX, shakeY);
     paintLamps(batch, strength, now, shakeX, shakeY);
+    spell_show::Paint(batch, strength, now, shakeX, shakeY);
     if (g_strike.active) {
         const float t = strikeTime(now);
         if (t >= LEAD && t < LEAD + 40 && settings().shake > 0

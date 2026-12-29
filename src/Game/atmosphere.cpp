@@ -70,6 +70,7 @@ const TSetting g_settings[] = {
     { "row_tint", &AtmosphereConfig::rowTint, 0.6f, "haze over the back rows" },
     { "spell_light", &AtmosphereConfig::spellLight, 1, "glow, rims and swinging shadows" },
     { "lightning", &AtmosphereConfig::lightning, 1, "0 plays the original's bolts" },
+    { "spells", &AtmosphereConfig::spells, 1, "0 plays the original's fire, ice, missiles and stones" },
     { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f, "how dark it gets around a struck stack" },
     { "battle_hour", &AtmosphereConfig::battleHour, 1, "how much of the hour reaches battles" },
     { "battle_light", &AtmosphereConfig::battleLight, 2, "torches of a besieged town, and lava" },
