@@ -64,3 +64,4 @@ combatwindow\.cpp	ajp[a-z]+	cheat codes, written in ROT13
 command\.cpp	(Obstacle name: %s, owner: %d, visible:%s|true|false)	the debugger's description of an obstacle
 advmgr\.cpp	FPS: %10\.2f	the frame counter, which a debugging key shows
 language\.cpp	English	the name of the language in its own words
+atmosphere\.cpp	[\s\S]*	the names, notes and layout of atmosphere.ini, a file that players edit

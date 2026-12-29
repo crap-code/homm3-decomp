@@ -25,7 +25,7 @@ namespace {
 // The width of System Options, whose picture gives the parts.
 const char* const PICTURE = "SysOpBck.pcx";
 const i32 WINDOW_WIDTH = 481;
-const i32 WINDOW_HEIGHT = 391;
+const i32 WINDOW_HEIGHT = 420;
 const i32 PICTURE_HEIGHT = 487;
 const i32 BOTTOM_EDGE = 24;
 // Two columns with the same rows in both, below one heading and then two.
@@ -36,11 +36,11 @@ const i32 CHECK_LEFT = 4;
 const i32 UPPER_SECTION = 55;
 const i32 FIRST_CHECK = 84;
 const i32 CHECK_STEP = 29;
-const i32 LOWER_SECTION = 148;
-const i32 FIRST_GROUP = 177;
-const i32 SECOND_GROUP = 240;
-const i32 LINE_TOP = 305;
-const i32 BUTTON_TOP = 318;
+const i32 LOWER_SECTION = 177;
+const i32 FIRST_GROUP = 206;
+const i32 SECOND_GROUP = 269;
+const i32 LINE_TOP = 334;
+const i32 BUTTON_TOP = 347;
 
 struct TCheck {
     i32 column;
@@ -57,6 +57,9 @@ const TCheck g_checks[] = {
     { LEFT, FIRST_CHECK + CHECK_STEP, HOMM3_CODE("options.soft_shadows"),
       HOMM3_CODE("options.soft_shadows.help"),
       &TAdditions::softShadows },
+    { LEFT, FIRST_CHECK + 2 * CHECK_STEP, HOMM3_CODE("options.atmosphere"),
+      HOMM3_CODE("options.atmosphere.help"),
+      &TAdditions::atmosphere },
     { RIGHT, FIRST_CHECK, HOMM3_CODE("options.opening_movies"),
       HOMM3_CODE("options.opening_movies.help"), NULL },
     { RIGHT, FIRST_CHECK + CHECK_STEP, HOMM3_CODE("options.button_hints"),
