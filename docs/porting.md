@@ -702,7 +702,8 @@ pictures. The sprites stay as sharp as they are; there is no third dimension
 and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
 and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
 and the file is read again with every new screen. `map_dusk` and `town_dusk`,
-the evening, are 0 at first.
+the evening, are 0 at first, and so is `town_parallax`. The hour does not change
+by itself.
 
 The effects are of two kinds. Hard ones become part of the game's own picture:
 cast shadows, the haze over the far rows, rims and flashes, the layers of a

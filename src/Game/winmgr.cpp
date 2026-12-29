@@ -192,7 +192,9 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     if (newWindow->IsFullScreen())
         SetBackdrop(false, false);
     const bool showNow = update && !BackdropShown();
+    atmosphere::Opening(newWindow);
     if (newWindow->Open(newPriority, showNow)) {
+        atmosphere::Opening(NULL);
         Bitmap16Bit::marginsOpen = marginsWereOpen;
         if (marginsWereOpen && m_savedMargins)
             RestoreMargins();
@@ -225,6 +227,7 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     lastActive = newWindow;
     OpenOrCloseMargins();
     ShowBackdropChange(backdropBefore, *newWindow, update);
+    atmosphere::Opening(NULL);
 }
 
 const heroWindow* heroWindowManager::BackdropWindow() const

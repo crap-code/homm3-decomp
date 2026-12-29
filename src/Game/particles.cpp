@@ -78,20 +78,24 @@ void TParticles::Move(float x, float y)
     }
 }
 
-void TParticles::Draw(TLightBatch& batch, float shiftX, float shiftY) const
+void TParticles::Draw(TLightBatch& batch, float shiftX, float shiftY, float strength) const
 {
-    DrawKind(batch, true, shiftX, shiftY);
-    DrawKind(batch, false, shiftX, shiftY);
+    if (strength <= 0)
+        return;
+    DrawKind(batch, true, shiftX, shiftY, strength);
+    DrawKind(batch, false, shiftX, shiftY, strength);
 }
 
-void TParticles::DrawKind(TLightBatch& batch, bool smoke, float shiftX, float shiftY) const
+void TParticles::DrawKind(TLightBatch& batch, bool smoke, float shiftX, float shiftY,
+                          float strength) const
 {
     if (smoke)
         batch.Use(LIGHT_SMOKE, platform::overlayBlends);
     else
         batch.Use(LIGHT_GLOW, platform::overlayAdds);
     for (i32 i = 0; i < m_count; ++i) {
-        const TParticle& p = m_particles[i];
+        TParticle p = m_particles[i];
+        p.alpha *= strength;
         if ((p.kind == PARTICLE_SMOKE) != smoke)
             continue;
         const float t = p.age / p.life;
