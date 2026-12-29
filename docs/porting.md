@@ -703,7 +703,9 @@ and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
 and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
 and the file is read again with every new screen. `map_dusk` and `town_dusk`,
 the evening, are 0 at first, and so is `town_parallax`. The hour does not change
-by itself.
+by itself. On a dim display (the Switch in the hand) the evening and the dark
+corners fade away, as far as `dim_screen` says; `HOMM3_DISPLAY_BRIGHTNESS` is
+that light, 0 to 1, for a look at it elsewhere.
 
 The effects are of two kinds. Hard ones become part of the game's own picture:
 cast shadows, the haze over the far rows, rims and flashes, the layers of a

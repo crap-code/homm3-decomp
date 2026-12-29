@@ -1336,6 +1336,15 @@ void platform::setOverlay(Overlay* overlay)
     window::g_dirty = true;
 }
 
+float platform::displayBrightness()
+{
+    // For pictures of a replay, as they would be on a dim display.
+    static const std::string named = host::environment("HOMM3_DISPLAY_BRIGHTNESS");
+    if (!named.empty())
+        return std::clamp(std::strtof(named.c_str(), nullptr), 0.0f, 1.0f);
+    return system::displayBrightness ? system::displayBrightness() : 1.0f;
+}
+
 u32 platform::overlayClock()
 {
     return host::clockUnread();

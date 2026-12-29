@@ -39,7 +39,7 @@ namespace {
 const char FILE_NAME[] = ".\\atmosphere.ini";
 
 const AtmosphereConfig DEFAULTS = {
-    1, 0.45f, 0.8f, 1,
+    1, 0.45f, 0.8f, 1, 1,
     0.45f, 0.32f, 0.62f, 0.30f, 0.18f, 1, 1, 0.46f, 33, 6,
     0.40f, 1, 0, 0.07f, 1, 1,
     0, 0, 1, 0.06f
@@ -57,6 +57,7 @@ const TSetting g_settings[] = {
     { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
     { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom" },
     { "particles", &AtmosphereConfig::particles, 3, "how many embers, flakes and motes" },
+    { "dim_screen", &AtmosphereConfig::dimScreen, 1, "how much of the dark goes away on a dim display" },
     { "battle_shadow", &AtmosphereConfig::battleShadow, 0.9f, "darkness of the stacks' shadows" },
     { "shadow_height", &AtmosphereConfig::shadowHeight, 1, "their length for each pixel of height" },
     { "shadow_lean", &AtmosphereConfig::shadowLean, 2, "and how far they lean to the side" },
@@ -131,7 +132,7 @@ const heroWindow* g_opening = NULL;
 
 class TAtmosphere : public platform::Overlay {
 public:
-    TAtmosphere() : m_view(ATMOSPHERE_NONE), m_strength(0), m_light(0), m_last(0) {}
+    TAtmosphere() : m_view(ATMOSPHERE_NONE), m_strength(0), m_light(0), m_dark(1), m_last(0) {}
 
     i32 period() override;
     void makeTextures(platform::OverlayPainter& painter) override { MakeLightTextures(painter); }
@@ -151,6 +152,7 @@ private:
     float m_strength;
     // Of glows, clouds and particles, which stay out of the backdrop.
     float m_light;
+    float m_dark;
     u32 m_last;
 };
 
@@ -193,6 +195,19 @@ RECT TAtmosphere::area() const
     return area;
 }
 
+// How much of the evening and of the dark corners is left. A dim display is dark
+// enough by itself:
+//
+//     light of the display   0 .. 0.1    0.35    0.6 .. 1
+//     left                     0         0.5       1
+float darkness()
+{
+    const float DIM = 0.1f;
+    const float BRIGHT = 0.6f;
+    const float light = (platform::displayBrightness() - DIM) / (BRIGHT - DIM);
+    return 1 - config.dimScreen * (1 - std::clamp(light, 0.0f, 1.0f));
+}
+
 // Highlights gain more from a factor and shadows more from a sum:
 //
 //     red    x 1.08  + 0
@@ -227,7 +242,7 @@ void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
     }
     if (config.vignette > 0) {
         m_batch.Use(LIGHT_VIGNETTE, platform::overlayBlends);
-        const u32 dark = lightColor(0xffffff, config.vignette);
+        const u32 dark = lightColor(0xffffff, config.vignette * m_dark);
         m_batch.Rect(left, top, right, bottom, dark, dark);
     }
 }
@@ -242,6 +257,7 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     if (m_view != g_shown.view) {
         m_view = g_shown.view;
         m_strength = m_light = 0;
+        m_dark = darkness();
         m_particles.Clear();
     }
     if (m_view == ATMOSPHERE_NONE)
@@ -253,13 +269,16 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     follow(m_strength, !g_fading);
     follow(m_light, !g_fading && !g_shown.dark);
 
+    // Slowly, as the light of the display changes by itself.
+    m_dark += (darkness() - m_dark) * std::min<float>(1.0f, passed * 2);
+
     const RECT view = area();
     painter.clip(view);
     m_batch.Begin(painter, static_cast<float>(screenMargin()));
     if (m_view == ATMOSPHERE_MAP)
-        map_light::PaintDusk(m_batch, 1);
+        map_light::PaintDusk(m_batch, m_dark);
     else if (m_view == ATMOSPHERE_TOWN)
-        town_light::PaintDusk(m_batch, 1);
+        town_light::PaintDusk(m_batch, m_dark);
     grade(painter, view);
     m_particles.Update(seconds);
     float shiftX = 0;

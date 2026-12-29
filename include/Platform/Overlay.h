@@ -69,6 +69,10 @@ public:
 // and so in the middle of the game's work: it may read only what it keeps.
 void setOverlay(Overlay* overlay);
 
+// How bright the display is lit, 0 to 1. Always 1 where the system does not
+// tell, and on a television.
+float displayBrightness();
+
 // The game's clock without moving it on, in milliseconds.
 u32 overlayClock();
 

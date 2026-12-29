@@ -90,6 +90,28 @@ void countPicture()
     platform::console::tellOverlay();
 }
 
+// With automatic brightness the light differs from the player's setting, so this
+// is what the display has. It is asked once a second.
+float displayBrightness()
+{
+    static const bool ready = R_SUCCEEDED(lblInitialize());
+    static float light = 1;
+    static u64 asked = 0;
+    const u64 now = armTicksToNs(armGetSystemTick());
+    if (!ready || (asked && now - asked < 1000000000))
+        return light;
+    const bool first = !asked;
+    asked = now;
+    float value = 1;
+    if (appletGetOperationMode() == AppletOperationMode_Handheld
+        && R_FAILED(lblGetBrightnessSettingAppliedToBacklight(&value)))
+        value = 1;
+    light = std::clamp(value, 0.0f, 1.0f);
+    if (first)
+        std::fprintf(stderr, "[homm3] the display's light is %.2f\n", static_cast<double>(light));
+    return light;
+}
+
 // The folder of the player's profile in the one of the saved games, or none
 // when the player chose none.
 std::optional<std::string> profileFolder(const std::string& saves)
@@ -152,6 +174,7 @@ void setSdlHints()
     SDL_SetEventFilter(filterEvent, nullptr);
     platform::editText = ::editText;
     pictureShown = countPicture;
+    displayBrightness = ::displayBrightness;
 }
 
 audio::SoundPointer movieSound(movie::Movie& movie) { return movie.sound(); }

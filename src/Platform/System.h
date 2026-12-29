@@ -105,6 +105,9 @@ extern const WindowKind kWindow;
 // Told of every picture that was shown, where it is set.
 inline void (*pictureShown)() = nullptr;
 
+// The light of the display, 0 to 1, where it is set.
+inline float (*displayBrightness)() = nullptr;
+
 // Before SDL starts.
 void setSdlHints();
 
