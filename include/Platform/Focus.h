@@ -96,6 +96,22 @@ struct DrawnPointer {
 };
 inline DrawnPointer drawnPointer;
 
+// 5:6:5 pixels, of which those from left and top up to right and bottom may be
+// drawn on. pixels is the place of 0, 0, and pitch counts pixels.
+struct LitPicture {
+    u16* pixels;
+    i32 pitch;
+    i32 left;
+    i32 top;
+    i32 right;
+    i32 bottom;
+};
+
+// The soft light around the focused thing, strongest at its edge. The game marks
+// what is chosen with a thin line, which may be around another thing of the
+// window or around the same one, and shines through there.
+void drawLight(const LitPicture& picture, i32 left, i32 top, i32 width, i32 height);
+
 }
 
 #endif
