@@ -25,7 +25,9 @@ const i32 ROW = 70;
 const i32 FIRST_ROW = 30;
 const i32 ROWS = 8;
 const i32 BAND = 6;
-const i32 ORDER_WIDTH = PORTRAIT_WIDTH + 2 * BAND + 8;
+// A portrait and, on both sides, its frame of 2 and a band. A display of 16:10
+// has room for just that.
+const i32 ORDER_WIDTH = PORTRAIT_WIDTH + 2 * (BAND + 2);
 // How far the two sides stand apart, where there is room.
 const i32 LONGEST_SHIFT = 40;
 
@@ -90,8 +92,8 @@ void drawOrder(const std::vector<TShownTurn>& order)
     Painting painting(EDGE, 0, screenMargin() - EDGE, SCREEN_HEIGHT);
     Bitmap16Bit& canvas = painting.Canvas();
     const i32 first = painting.X() - EDGE + left;
-    smallFont->DrawBoundedString(headingOf(g_shownSide), &canvas, painting.X() + 2, 10,
-                                 screenMargin() - EDGE - 4, 16, font::HEADING,
+    smallFont->DrawBoundedString(headingOf(g_shownSide), &canvas, painting.X(), 10,
+                                 screenMargin() - EDGE, 16, font::HEADING,
                                  font::CENTER_JUSTIFIED);
     CSprite* const portraits = ResourceManager::GetSprite("twcrport.def");
     for (size_t i = 0; i < order.size(); ++i) {
