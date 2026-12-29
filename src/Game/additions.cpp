@@ -61,6 +61,14 @@ TAdditions OriginalAdditions()
     return additions;
 }
 
+TAdditions WithBattleOf(TAdditions additions, const TAdditions& others)
+{
+    additions.smoothBattle = others.smoothBattle;
+    additions.turnOrder = others.turnOrder;
+    additions.killsInEstimate = others.killsInEstimate;
+    return additions;
+}
+
 void ReadAdditions(platform::Settings key)
 {
     gAdditions = DefaultAdditions();

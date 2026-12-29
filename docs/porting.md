@@ -661,7 +661,8 @@ widths and compares the saved games byte for byte.
 ## More Options
 
 The button below the check boxes of the System Options, or O in the main menu,
-opens the window with what the port adds to the game. Its settings are in `registry.reg` with the
+opens the window with what the port adds to the game. What it adds to a battle
+is in Combat Options, the battle's own window. The settings are in `registry.reg` with the
 others. They change what is shown and told, never the rules, the random draws
 or the format of a saved game.
 
@@ -673,16 +674,17 @@ or the format of a saved game.
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
 | Adventure Map: Smooth Movement Free | `Free Map Scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
 | Autosave: Off, End, Both | the original's autosave, and `Autosave Turn Start` | End; Both with `HOMM3_CONSOLE_DEFAULTS` |
-| Battle: Smooth Movement | `Smooth Battle` | `HOMM3_SMOOTH_BATTLE` |
-| Turn Order | `Show Turn Order` | never |
-| Kills in Estimate | `Show Estimated Kills` | never |
+| Combat Options: Smooth Movement | `Smooth Battle` | `HOMM3_SMOOTH_BATTLE` |
+| Combat Options: Turn Order | `Show Turn Order` | never |
+| Combat Options: Kills in Estimate | `Show Estimated Kills` | never |
 | Button Hints, Rumble, Pointer Speed | the same names | on, Low, the middle |
 
-Original Game turns all of it off and Default brings back what a new player
-gets. [additions.h](../include/Game/additions.h) holds the settings.
+Original Game turns all of it off, for battles too, and the Default of each
+window brings back what a new player gets there. [additions.h](../include/Game/additions.h) holds the settings.
 `HOMM3_FIX_BUGS` stays an option of the build.
 
-The window has no picture of its own.
+More Options has no picture of its own, and Combat Options is taller than its
+picture.
 [optionparts.h](../include/Game/optionparts.h) cuts the frames, the leather and
 the edges of the buttons from the installed game's System Options, and writes
 on the gold buttons with the letters of the original ones. A text with other

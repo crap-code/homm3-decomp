@@ -8,10 +8,11 @@
 // change how the game looks and what it tells, never its rules, its random
 // draws or a saved game.
 //
-//     cmake options --> DefaultAdditions --> "More Options" --> gAdditions
-//                                                 |                ^
-//                                                 +--> settings ---+
+//     cmake options --> DefaultAdditions --> the windows --> gAdditions
+//                                                |                ^
+//                                                +--> settings ---+
 //
+// "Combat Options" has those of a battle, and "More Options" the others.
 // All are 0 or 1 unless a comment says more.
 struct TAdditions {
     i32 wideScreen;       // "Wide Screen"
@@ -36,6 +37,8 @@ extern TAdditions gAdditions;
 TAdditions DefaultAdditions();
 // Everything as in Complete.
 TAdditions OriginalAdditions();
+// These, but with the battle's settings of the others.
+TAdditions WithBattleOf(TAdditions additions, const TAdditions& others);
 
 // A setting that is missing or has no such value keeps the default.
 void ReadAdditions(platform::Settings key);

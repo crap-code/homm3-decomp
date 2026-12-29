@@ -7,6 +7,21 @@
 struct message;
 class textWidget;
 
+// The original's window, 50 pixels taller for what this port adds to a battle
+// (additions.h):
+//
+//     +-------------- Combat Options --------------+
+//     | [ ] View Hex Grid     |    Auto Combat     |
+//     |  ...                  | [v] Creatures      |
+//     | [v] Smooth Movement + |  ...               |
+//     | [ ] Turn Order      + |--------------------|
+//     |-----------------------|   Creature Info    |
+//     |  Animation Speed      | [ ] All Statistics |
+//     |-----------------------| [ ] Spells Only    |
+//     |  Music Volume         | [ ] Kills        + |
+//     |  Effects Volume       |--------------------|
+//     |                       | DEFAULT   RETURN   |
+//     +--------------------------------------------+
 class TCombatOptionsWindow : public heroWindow {
 public:
     TCombatOptionsWindow();
@@ -55,10 +70,16 @@ public:
         VIEW_HEX_ID = 235,
         MOVEMENT_SHADOW_ID = 236,
         SHADOW_CURSOR_ID = 237,
-        ANIMATE_SPELLBOOK_ID = 238
+        ANIMATE_SPELLBOOK_ID = 238,
+        // What this port adds, in the order of g_additions.
+        ADDITION_FIRST_ID = 239,
+        SMOOTH_BATTLE_ID = ADDITION_FIRST_ID,
+        TURN_ORDER_ID,
+        KILLS_IN_ESTIMATE_ID,
+        ADDITION_END_ID
     };
 
-    enum { NWIDGETS = 46 };
+    enum { NWIDGETS = 72 };
 
     // gConfig.iCombatViewArmy selects the panel shown over a stack.
     enum ECreatureInfoLevel {
@@ -79,6 +100,7 @@ private:
     void HighlightGrid();
     void HighlightMovementShadow();
     void HighlightMouseShadow();
+    void ShowAdditions();
 
     // The constructor leaves this pointer untouched.
     textWidget* RolloverWidget;
