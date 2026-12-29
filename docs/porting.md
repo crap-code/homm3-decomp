@@ -701,9 +701,13 @@ player's folder has its name, date and picture.
 pictures. The sprites stay as sharp as they are; there is no third dimension
 and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
 and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
-and the file is read again with every new screen. `map_dusk` and `town_dusk`
-are the evening; `town_parallax` is 0 at first. The hour does not change
-by itself. On a dim display (the Switch in the hand) the evening and the dark
+and the file is read again with every new screen. `town_parallax`
+is 0 at first. The hour follows the movement that the player's heroes have used
+([dayhour.h](../include/Game/dayhour.h)): morning, day, gold, sunset, and night
+once it is all gone or another player moves. The map, towns and battles share
+it, and there is no day under the ground. `day_cycle` is its strength;
+at 0 `map_dusk` and `town_dusk` are a fixed evening. `HOMM3_DAY_USED`, 0 to 1,
+sets it for a replay. On a dim display (the Switch in the hand) the evening and the dark
 corners fade away, as far as `dim_screen` says; `HOMM3_DISPLAY_BRIGHTNESS` is
 that light, 0 to 1, for a look at it elsewhere.
 
@@ -719,7 +723,7 @@ pointed with: chat, the numbers of the stacks, the pointer
 
 | Part | What it does |
 | --- | --- |
-| [battlelight.cpp](../src/Game/battlelight.cpp) | shadows of the stacks, lightning, the light of spells, the shake |
+| [battlelight.cpp](../src/Game/battlelight.cpp) | shadows of the stacks, lightning, the light of spells, the shake, torches of a besieged town, lava |
 | [maplight.cpp](../src/Game/maplight.cpp) | longer and softer shadows, pools of light, waves on the water, clouds, smoke; nothing of squares the player has not seen |
 | [townlight.cpp](../src/Game/townlight.cpp) | layers that follow the pointer, windows, sun beams, what is in the air |
 

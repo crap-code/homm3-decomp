@@ -22,6 +22,7 @@ resourcemanager\.cpp	Get(Resource|Bitmap816|Bitmap24|Bitmap16|Palette|Font|Text|
 resourcemanager\.cpp	<typeName =	the report on a missing resource: its kind
 font\.cpp	(glyph %04x %\.20s|foreign %06x|no installed language draws .*|byte %02x%02x|code page %d: .*)	the port's own reports (include/Platform/Report.h)
 .*	<(redraw_check::(combatScreen|buffer)|draw_probe::SeeThrough watched)\(	the drawing check's own report: where the picture was compared
+dayhour\.cpp	HOMM3_DAY_USED	an environment variable for replays
 redraw(check|combats)\.cpp	(?s:.*)	the drawing check's own report and its files
 messages\.cpp	.*	the port's own reports on language packs, and gettext's words
 language\.cpp	(cut off in a field of .*|cut off: |: missing or damaged; the language cannot be shown|missing.*|.*Make the language pack again.*|: )	the port's own reports on language packs

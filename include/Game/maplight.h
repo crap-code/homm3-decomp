@@ -29,6 +29,8 @@ void ScreenShown();
 
 void Emit(TParticles& particles, float seconds);
 // Evening first, below the particles; then the light.
+// Whether the map shows what is under the ground.
+bool Underground();
 void PaintDusk(TLightBatch& batch, float strength);
 void Paint(TLightBatch& batch, float strength, u32 now);
 

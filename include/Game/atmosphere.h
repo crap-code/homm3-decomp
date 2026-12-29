@@ -27,6 +27,7 @@ struct AtmosphereConfig {
     float softEdges;        // out of focus at the top and the bottom
     float particles;        // how many embers, flakes, motes
     float dimScreen;        // how much of the dark goes away on a dim display
+    float dayCycle;         // the hour that follows the heroes' movement
     // The battle, with its own in place of the first and the fourth above.
     float battleGrade;
     float battleParticles;
@@ -38,19 +39,21 @@ struct AtmosphereConfig {
     float spellLight;       // light of spells: glow, rims, swinging shadows
     float lightning;        // drawn bolts in place of the sprites
     float strikeDim;        // how dark it gets around a struck stack
+    float battleHour;       // how much of the hour reaches a battle
+    float battleLight;      // torches of a besieged town, lava
     float hitStop;          // milliseconds that a blow stands still
     float shake;            // pixels
     // The adventure map.
     float mapSoftEdges;
     float mapShadow;        // darkness of the shadows of objects
     float mapLight;         // pools of light at fires, lava, towns
-    float mapDusk;          // evening over the map
+    float mapDusk;          // evening over the map, without the cycle
     float mapClouds;        // darkness of the shadows of clouds
     float mapWater;         // waves, depth, glitter, foam
     float mapSmoke;         // volcanoes, chimneys, the edge of the unknown
     // The town.
     float townParallax;     // how far the buildings follow the pointer
-    float townDusk;         // evening over the town
+    float townDusk;         // evening over the town, without the cycle
     float townLight;        // windows and torches
     float townRays;         // beams of the sun
 };
