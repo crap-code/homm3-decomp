@@ -42,7 +42,7 @@ const AtmosphereConfig DEFAULTS = {
     1, 0.45f, 0.8f, 1,
     0.45f, 0.32f, 0.62f, 0.30f, 0.18f, 1, 1, 0.46f, 33, 6,
     0.40f, 1, 0, 0.07f, 1, 1,
-    1, 0, 1, 0.06f
+    0, 0, 1, 0.06f
 };
 
 struct TSetting {
@@ -127,10 +127,11 @@ struct TShown {
 };
 TShown g_shown;
 bool g_fading = false;
+const heroWindow* g_opening = NULL;
 
 class TAtmosphere : public platform::Overlay {
 public:
-    TAtmosphere() : m_view(ATMOSPHERE_NONE), m_strength(0), m_last(0) {}
+    TAtmosphere() : m_view(ATMOSPHERE_NONE), m_strength(0), m_light(0), m_last(0) {}
 
     i32 period() override;
     void makeTextures(platform::OverlayPainter& painter) override { MakeLightTextures(painter); }
@@ -145,7 +146,11 @@ private:
     TLightBatch m_batch;
     TParticles m_particles;
     EAtmosphereView m_view;
+    // Of what makes the picture brighter. What makes it darker is always whole,
+    // so that a screen comes out of the black in the tone that it keeps.
     float m_strength;
+    // Of glows, clouds and particles, which stay out of the backdrop.
+    float m_light;
     u32 m_last;
 };
 
@@ -198,7 +203,7 @@ void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
     const float right = static_cast<float>(area.right - screenMargin());
     const float top = static_cast<float>(area.top);
     const float bottom = static_cast<float>(area.bottom);
-    const float strength = m_strength * config.grade;
+    const float strength = config.grade;
     if (strength > 0) {
         const auto part = [strength](float gain) {
             return static_cast<u32>(255 * (0.8f + (gain - 1) * strength) + 0.5f);
@@ -208,13 +213,13 @@ void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
         m_batch.Use(LIGHT_PLAIN, platform::overlayMultiplies);
         m_batch.Rect(left, top, right, bottom, lightColor(gain, 0.8f), lightColor(gain, 0.8f));
         m_batch.Use(LIGHT_PLAIN, platform::overlayAdds);
-        const u32 cool = lightColor(0x200c58, 0.11f * strength);
+        const u32 cool = lightColor(0x200c58, 0.11f * strength * m_strength);
         m_batch.Rect(left, top, right, bottom, cool, cool);
     }
     if (config.softEdges > 0) {
         m_batch.Flush();
         const i32 edge = (area.bottom - area.top) / 10;
-        const float soft = m_strength * config.softEdges;
+        const float soft = config.softEdges;
         const RECT above = { area.left, area.top, area.right, area.top + edge };
         const RECT below = { area.left, area.bottom - edge, area.right, area.bottom };
         painter.blur(above, soft, 0);
@@ -222,7 +227,7 @@ void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
     }
     if (config.vignette > 0) {
         m_batch.Use(LIGHT_VIGNETTE, platform::overlayBlends);
-        const u32 dark = lightColor(0xffffff, m_strength * config.vignette);
+        const u32 dark = lightColor(0xffffff, config.vignette);
         m_batch.Rect(left, top, right, bottom, dark, dark);
     }
 }
@@ -236,27 +241,25 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     m_last = now;
     if (m_view != g_shown.view) {
         m_view = g_shown.view;
-        m_strength = 0;
+        m_strength = m_light = 0;
         m_particles.Clear();
-        return;
     }
     if (m_view == ATMOSPHERE_NONE)
         return;
-    const float wanted = g_fading ? 0.0f : g_shown.dark ? 0.4f : 1.0f;
-    if (m_strength < wanted)
-        m_strength = std::min<float>(wanted, m_strength + passed * 2.5f);
-    else
-        m_strength = std::max<float>(wanted, m_strength - passed * 8);
-    if (m_strength <= 0)
-        return;
+    const auto follow = [passed](float& strength, bool on) {
+        strength = on ? std::min<float>(1.0f, strength + passed * 5)
+                      : std::max<float>(0.0f, strength - passed * 10);
+    };
+    follow(m_strength, !g_fading);
+    follow(m_light, !g_fading && !g_shown.dark);
 
     const RECT view = area();
     painter.clip(view);
     m_batch.Begin(painter, static_cast<float>(screenMargin()));
     if (m_view == ATMOSPHERE_MAP)
-        map_light::PaintDusk(m_batch, m_strength);
+        map_light::PaintDusk(m_batch, 1);
     else if (m_view == ATMOSPHERE_TOWN)
-        town_light::PaintDusk(m_batch, m_strength);
+        town_light::PaintDusk(m_batch, 1);
     grade(painter, view);
     m_particles.Update(seconds);
     float shiftX = 0;
@@ -266,15 +269,15 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
         battle_light::Shake(now, shiftX, shiftY);
     } else if (m_view == ATMOSPHERE_MAP) {
         map_light::Emit(m_particles, seconds);
-        map_light::Paint(m_batch, m_strength, now);
+        map_light::Paint(m_batch, m_light, now);
     } else if (m_view == ATMOSPHERE_TOWN) {
         town_light::Emit(m_particles, seconds);
-        town_light::Paint(m_batch, m_strength, now);
+        town_light::Paint(m_batch, m_light, now);
         town_light::ParticleShift(shiftX, shiftY);
     }
-    m_particles.Draw(m_batch, shiftX, shiftY);
+    m_particles.Draw(m_batch, shiftX, shiftY, m_light);
     if (m_view == ATMOSPHERE_BATTLE)
-        battle_light::Paint(m_batch, m_strength, now);
+        battle_light::Paint(m_batch, m_light, now);
     m_batch.Flush();
     for (i32 i = 0; i < g_shown.covers; ++i)
         painter.pictureAgain(g_shown.cover[i]);
@@ -328,6 +331,8 @@ void ScreenShown()
     if (!gpWindowManager)
         return;
     TShown shown = TShown();
+    if (g_opening && !g_opening->IsFullScreen())
+        addCover(shown, g_opening->x, g_opening->y, g_opening->width, g_opening->height);
     for (const heroWindow* w = gpWindowManager->GetTopWindow(); w; w = w->prevWindow) {
         shown.view = viewOf(w);
         if (shown.view != ATMOSPHERE_NONE || w->IsFullScreen())
@@ -335,7 +340,7 @@ void ScreenShown()
         addCover(shown, w->x, w->y, w->width, w->height);
     }
     // A film fills the screen without a window.
-    if (gpWindowManager->isWaitingForFadeIn || (VideoPlaying() && !shown.covers))
+    if (VideoPlaying() && !shown.covers)
         shown.view = ATMOSPHERE_NONE;
     shown.dark = BackdropShown();
     map_light::ScreenShown();
@@ -355,6 +360,15 @@ void ScreenShown()
     if (!g_overlay)
         g_overlay.reset(new TAtmosphere());
     platform::setOverlay(g_overlay.get());
+}
+
+void Opening(const heroWindow* window)
+{
+    g_opening = window;
+    // While the display is black there is nothing to change.
+    if (!window && gpWindowManager && !gpWindowManager->isWaitingForFadeIn
+        && g_shown.view != ATMOSPHERE_NONE)
+        ScreenShown();
 }
 
 void Fading(bool fades)

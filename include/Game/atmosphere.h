@@ -3,6 +3,7 @@
 
 #include "fixed_ints.h"
 
+class heroWindow;
 struct SLimitData;
 
 // Light, depth and weather over the original's pictures ("Atmosphere" in More
@@ -65,7 +66,10 @@ bool On();
 // The display shows something new: notes what is on top, and where the light
 // has to stay under a window.
 void ScreenShown();
-// The screen goes black: the light goes first, and comes back with the next one.
+// A window shows itself before it is in the list of open ones: NULL once it is.
+void Opening(const heroWindow* window);
+// The screen goes black. What is only a darker tone stays to the end; whatever
+// shines goes out first.
 void Fading(bool fades);
 // The option, or the file, may have changed.
 void Changed();

@@ -32,7 +32,7 @@ public:
     void Update(float seconds);
     // The place they are at moved.
     void Move(float x, float y);
-    void Draw(TLightBatch& batch, float shiftX, float shiftY) const;
+    void Draw(TLightBatch& batch, float shiftX, float shiftY, float strength) const;
 
 private:
     struct TParticle {
@@ -44,7 +44,8 @@ private:
         float phase;
         float depth;
     };
-    void DrawKind(TLightBatch& batch, bool smoke, float shiftX, float shiftY) const;
+    void DrawKind(TLightBatch& batch, bool smoke, float shiftX, float shiftY,
+                  float strength) const;
 
     i32 m_count;
     TParticle m_particles[CAPACITY];
