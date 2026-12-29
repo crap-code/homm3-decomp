@@ -9,6 +9,7 @@
 #include "advmgr.h"
 #include "atmosphere.h"
 #include "csprite.h"
+#include "dayhour.h"
 #include "game.h"
 #include "hero.h"
 #include "lightbatch.h"
@@ -721,9 +722,21 @@ void Emit(TParticles& particles, float seconds)
     }
 }
 
+bool Underground()
+{
+    return g_shown.any && g_shown.z;
+}
+
 void PaintDusk(TLightBatch& batch, float strength)
 {
-    if (!g_shown.any || config.mapDusk <= 0)
+    if (!g_shown.any)
+        return;
+    if (day_hour::Moves()) {
+        day_hour::Paint(batch, static_cast<float>(mapViewLeft()), ADVENTURE_VIEW_TOP,
+                        static_cast<float>(mapViewRight()), ADVENTURE_VIEW_BOTTOM, strength);
+        return;
+    }
+    if (config.mapDusk <= 0)
         return;
     const float dusk = strength * config.mapDusk;
     const auto part = [dusk](float full) {
@@ -743,11 +756,11 @@ void Paint(TLightBatch& batch, float strength, u32 now)
     // Starts again after some hours, before a float gets coarse.
     const float time = static_cast<float>(now % 14400000) / 1000;
     if (config.mapClouds > 0 && g_shown.z == 0)
-        paintClouds(batch, strength, time);
+        paintClouds(batch, strength * (1 - 0.7f * day_hour::Night(0)), time);
     if (config.mapWater > 0)
         paintWater(batch, strength * std::min<float>(1.5f, config.mapWater), time);
     batch.Use(LIGHT_GLOW, platform::overlayAdds);
-    const float light = strength * config.mapLight * (1 + 0.6f * config.mapDusk);
+    const float light = strength * config.mapLight * (1 + 0.6f * day_hour::Night(config.mapDusk));
     for (i32 i = 0; i < g_shown.spots; ++i) {
         const TSpot& spot = g_shown.spot[i];
         const float x = spot.x - g_shown.left;

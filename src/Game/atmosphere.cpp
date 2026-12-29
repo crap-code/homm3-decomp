@@ -18,6 +18,7 @@
 #include "backdrop.h"
 #include "battlelight.h"
 #include "cleartext.h"
+#include "dayhour.h"
 #include "cmbtmgr.h"
 #include "combatcontrolsubwindow.h"
 #include "combatwindow.h"
@@ -40,8 +41,8 @@ namespace {
 const char FILE_NAME[] = ".\\atmosphere.ini";
 
 const AtmosphereConfig DEFAULTS = {
-    1, 0.20f, 0.8f, 1, 1,
-    1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 0.46f, 33, 6,
+    1, 0.20f, 0.8f, 1, 1, 0.8f,
+    1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 0.46f, 0.8f, 1, 33, 6,
     0.25f, 0.45f, 1.3f, 0.30f, 0.10f, 1, 1,
     0, 0.35f, 1.3f, 0.08f
 };
@@ -59,6 +60,7 @@ const TSetting g_settings[] = {
     { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom, in battles and towns" },
     { "particles", &AtmosphereConfig::particles, 3, "how many embers and motes, on the map and in towns" },
     { "dim_screen", &AtmosphereConfig::dimScreen, 1, "how much of the dark goes away on a dim display" },
+    { "day_cycle", &AtmosphereConfig::dayCycle, 1, "the hour follows the heroes' movement; 0 for a fixed evening" },
     { "battle_grade", &AtmosphereConfig::battleGrade, 2, "cool shadows and warm lights in battles" },
     { "battle_particles", &AtmosphereConfig::battleParticles, 3, "how many embers and flakes in battles" },
     { "battle_shadow", &AtmosphereConfig::battleShadow, 0.9f, "darkness of the stacks' shadows" },
@@ -69,17 +71,19 @@ const TSetting g_settings[] = {
     { "spell_light", &AtmosphereConfig::spellLight, 1, "glow, rims and swinging shadows" },
     { "lightning", &AtmosphereConfig::lightning, 1, "0 plays the original's bolts" },
     { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f, "how dark it gets around a struck stack" },
+    { "battle_hour", &AtmosphereConfig::battleHour, 1, "how much of the hour reaches battles" },
+    { "battle_light", &AtmosphereConfig::battleLight, 2, "torches of a besieged town, and lava" },
     { "hit_stop", &AtmosphereConfig::hitStop, 200, "milliseconds that a blow stands still" },
     { "shake", &AtmosphereConfig::shake, 24, "pixels" },
     { "map_soft_edges", &AtmosphereConfig::mapSoftEdges, 1, "the same on the map" },
     { "map_shadow", &AtmosphereConfig::mapShadow, 0.9f, "darkness of the objects' shadows" },
     { "map_light", &AtmosphereConfig::mapLight, 2, "light at fires, lava, mines and towns" },
-    { "map_dusk", &AtmosphereConfig::mapDusk, 1, "evening over the map" },
+    { "map_dusk", &AtmosphereConfig::mapDusk, 1, "evening over the map, if day_cycle is 0" },
     { "map_clouds", &AtmosphereConfig::mapClouds, 0.5f, "darkness of the shadows of clouds" },
     { "map_water", &AtmosphereConfig::mapWater, 2, "waves, depth, glitter and foam" },
     { "map_smoke", &AtmosphereConfig::mapSmoke, 2, "volcanoes and the edge of the unknown" },
     { "town_parallax", &AtmosphereConfig::townParallax, 2, "how far the buildings follow the pointer" },
-    { "town_dusk", &AtmosphereConfig::townDusk, 1, "evening over the town" },
+    { "town_dusk", &AtmosphereConfig::townDusk, 1, "evening over the town, if day_cycle is 0" },
     { "town_light", &AtmosphereConfig::townLight, 2, "windows and torches" },
     { "town_rays", &AtmosphereConfig::townRays, 0.5f, "beams of the sun" }
 };
@@ -266,7 +270,8 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     // After a pause the particles go on where they were.
     const float seconds = std::min<float>(passed, 0.1f);
     m_last = now;
-    if (m_view != g_shown.view) {
+    const bool another = m_view != g_shown.view;
+    if (another) {
         m_view = g_shown.view;
         m_strength = m_light = 0;
         m_dark = darkness();
@@ -284,6 +289,8 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     // Slowly, as the light of the display changes by itself.
     m_dark += (darkness() - m_dark) * std::min<float>(1.0f, passed * 2);
 
+    day_hour::Follow(passed, another);
+
     const RECT view = area();
     painter.clip(view);
     m_batch.Begin(painter, static_cast<float>(screenMargin()));
@@ -291,6 +298,8 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
         map_light::PaintDusk(m_batch, m_dark);
     else if (m_view == ATMOSPHERE_TOWN)
         town_light::PaintDusk(m_batch, m_dark);
+    else
+        battle_light::PaintDusk(m_batch, m_dark);
     grade(painter, view);
     m_particles.Update(seconds);
     float shiftX = 0;
@@ -389,6 +398,7 @@ void ScreenShown()
     if (shown.view != ATMOSPHERE_NONE && shown.view != g_shown.view)
         readFile();
     g_shown = shown;
+    day_hour::ScreenShown();
     if (!g_overlay)
         g_overlay.reset(new TAtmosphere());
     platform::setOverlay(g_overlay.get());

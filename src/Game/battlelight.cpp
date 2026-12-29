@@ -11,6 +11,7 @@
 #include "bitmap16.h"
 #include "cmbtmgr.h"
 #include "csprite.h"
+#include "dayhour.h"
 #include "drawing.h"
 #include "drawprobe.h"
 #include "kbwin.h"
@@ -113,6 +114,16 @@ struct TFrameLight {
 const TFrameLight DARK = { 0, { 0, {}, {} }, 0, 0, 0, -1, NULL };
 TFrameLight g_frame = DARK;
 bool g_unsettled = false;
+
+// Where the ground itself glows.
+struct TEmbers {
+    float x, y;
+    float power;
+    float phase;
+};
+const i32 MOST_EMBERS = 90;
+TEmbers g_embers[MOST_EMBERS];
+i32 g_emberCount = 0;
 
 TShadowMask g_mask;
 TLightning g_bolt;
@@ -372,9 +383,85 @@ void Forget()
     g_frame = DARK;
 }
 
+// Molten rock is red and has no blue. Every square with some of it is a light.
+void findEmbers(const Bitmap16Bit* ground)
+{
+    g_emberCount = 0;
+    if (gpCombatManager->combatTerrain != eTerrainLava)
+        return;
+    const i32 SQUARE = 32;
+    for (i32 top = COMBAT_GRID_TOP; top + SQUARE <= AREA_HEIGHT; top += SQUARE) {
+        for (i32 left = 0; left + SQUARE <= SCREEN_WIDTH; left += SQUARE) {
+            i32 count = 0;
+            i32 sumX = 0;
+            i32 sumY = 0;
+            for (i32 y = top; y < top + SQUARE; ++y) {
+                const u16* const pixels = ground->GetMap(0, y);
+                for (i32 x = left; x < left + SQUARE; ++x) {
+                    const i32 red = (pixels[x] >> 11) * 8;
+                    const i32 blue = (pixels[x] & 31) * 8;
+                    const i32 green = ((pixels[x] >> 5) & 63) * 4;
+                    if (red < 88 || red - blue < 56 || red - green < 56)
+                        continue;
+                    ++count;
+                    sumX += x;
+                    sumY += y;
+                }
+            }
+            if (count < 7 || g_emberCount == MOST_EMBERS)
+                continue;
+            TEmbers& ember = g_embers[g_emberCount++];
+            ember.x = static_cast<float>(sumX) / static_cast<float>(count);
+            ember.y = static_cast<float>(sumY) / static_cast<float>(count);
+            ember.power = std::min<float>(1.0f, 0.25f + static_cast<float>(count) / 90);
+            ember.phase = fmodf(ember.x * 0.731f + ember.y * 1.177f, 6.283f);
+        }
+    }
+}
+
+// What gives light all the time: brighter the later it is.
+void paintLamps(TLightBatch& batch, float strength, u32 now, float shakeX, float shakeY)
+{
+    const float night = day_hour::Night(0) * settings().battleHour;
+    const float light = strength * settings().battleLight * (0.35f + 0.65f * night);
+    if (light <= 0)
+        return;
+    const float time = static_cast<float>(now % 14400000) / 1000;
+    batch.Use(LIGHT_GLOW, platform::overlayAdds);
+    for (i32 i = 0; i < g_emberCount; ++i) {
+        const TEmbers& ember = g_embers[i];
+        const float breath = 0.75f + 0.25f * sinf(time * 0.9f + ember.phase);
+        batch.Glow(ember.x + shakeX, ember.y + shakeY, 58, 40,
+                   lightColor(0xff4a12, 0.34f * light * ember.power * breath));
+    }
+    if (!gpCombatManager->combatTown || !gpCombatManager->fortificationLevel)
+        return;
+    // Torches burn on what still stands of the walls.
+    static const TWallTargetId lit[] = { eTargetUpperTower, eTargetGate, eTargetLowerTower,
+                                         eTargetMainBuilding };
+    for (const TWallTargetId id : lit) {
+        const combatManager::TWallTarget& place = combatManager::wallTargets[id];
+        // A fort has a gate only, a citadel the keep, a castle its towers.
+        const i32 needs = id == eTargetGate ? eFortificationFort
+                        : id == eTargetMainBuilding ? eFortificationCitadel : eFortificationCastle;
+        if (gpCombatManager->fortificationLevel < needs || gpCombatManager->get_wall_strength(id) <= 0)
+            continue;
+        const float phase = static_cast<float>(id) * 1.9f;
+        const float flicker = 0.86f + 0.09f * sinf(time * 6.3f + phase)
+                            + 0.05f * sinf(time * 15.1f + phase * 2);
+        const float x = place.hit_x + shakeX;
+        const float y = place.hit_y + shakeY;
+        batch.Glow(x, y, 130, 92, lightColor(0xff8a34, 0.40f * light * flicker));
+        batch.Glow(x, y, 36, 36, lightColor(0xffc070, 0.42f * light * flicker));
+    }
+}
+
 void ShadeGround(Bitmap16Bit* ground)
 {
-    if (!atmosphere::On() || settings().rowTint <= 0)
+    if (!atmosphere::On())
+        return;
+    findEmbers(ground);
+    if (settings().rowTint <= 0)
         return;
     // 5:6:5 has few steps for so faint a change: they are spread over
     // sixteen pixels.
@@ -750,11 +837,18 @@ void Emit(TParticles& particles, float seconds, u32 now)
                       LIFE * atmosphere::Between(0.7f, 1.3f), 1.4f);
 }
 
+void PaintDusk(TLightBatch& batch, float strength)
+{
+    day_hour::Paint(batch, 0, 0, SCREEN_WIDTH, static_cast<float>(AREA_HEIGHT),
+                    strength * settings().battleHour);
+}
+
 void Paint(TLightBatch& batch, float strength, u32 now)
 {
     float shakeX;
     float shakeY;
     Shake(now, shakeX, shakeY);
+    paintLamps(batch, strength, now, shakeX, shakeY);
     if (g_strike.active) {
         const float t = strikeTime(now);
         if (t >= LEAD && t < LEAD + 40 && settings().shake > 0

@@ -8,6 +8,7 @@
 
 #include "atmosphere.h"
 #include "bitmap16.h"
+#include "dayhour.h"
 #include "lightbatch.h"
 #include "mousemgr.h"
 #include "particles.h"
@@ -331,6 +332,10 @@ void ParticleShift(float& x, float& y)
 
 void PaintDusk(TLightBatch& batch, float strength)
 {
+    if (day_hour::Moves()) {
+        day_hour::Paint(batch, 0, 0, SCREEN_WIDTH, TOWN_VIEW_HEIGHT, strength);
+        return;
+    }
     if (config.townDusk <= 0)
         return;
     const float dusk = strength * config.townDusk;
@@ -350,7 +355,7 @@ void Paint(TLightBatch& batch, float strength, u32 now)
     if (!in)
         return;
     const float time = static_cast<float>(now % 14400000) / 1000;
-    const float light = strength * config.townLight * (0.34f + 0.66f * config.townDusk);
+    const float light = strength * config.townLight * (0.34f + 0.66f * day_hour::Night(config.townDusk));
     if (light > 0) {
         const float shiftX = -g_viewX * TRAVEL_X * config.townParallax * g_follows[LAYER_MIDDLE];
         const float shiftY = -g_viewY * TRAVEL_Y * config.townParallax * g_follows[LAYER_MIDDLE];
@@ -368,7 +373,7 @@ void Paint(TLightBatch& batch, float strength, u32 now)
                        lightColor(0x7860ff, 0.46f * light * breath));
         }
     }
-    const float rays = strength * config.townRays * (1 - 0.8f * config.townDusk);
+    const float rays = strength * config.townRays * (1 - 0.8f * day_hour::Night(config.townDusk));
     if (in->rays && rays > 0) {
         batch.Use(LIGHT_RAY, platform::overlayAdds);
         // From the upper left. The texture runs down along the beam.
