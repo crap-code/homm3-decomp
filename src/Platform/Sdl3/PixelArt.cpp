@@ -114,6 +114,34 @@ void main()
 }
 )";
 
+// The picture out of focus. Every place takes the mean of twelve others around
+// it, in two rings that are the wider the stronger it is.
+const char* const kSoftFragment = R"(
+precision highp float;
+uniform sampler2D picture;
+uniform vec2 size;
+uniform vec2 rows;
+uniform vec2 strength;
+varying highp vec2 place;
+vec3 at(vec2 where) { return texture2D(picture, where / size).rgb; }
+vec3 around(vec2 a, vec2 b, vec2 c)
+{
+    return at(place + a) + at(place - a) + at(place + b) + at(place - b)
+         + at(place + c) + at(place - c);
+}
+void main()
+{
+    float soft = mix(strength.x, strength.y, clamp((place.y - rows.x) / (rows.y - rows.x), 0.0, 1.0));
+    float ring = 0.6 + 1.9 * soft;
+    vec2 pixel = floor(place - 0.25);
+    vec2 blend = clamp((place - 0.25 - pixel) * 2.0 - 1.0, 0.0, 1.0);
+    vec3 sharp = at(pixel + 0.5 + blend);
+    vec3 sum = around(ring * vec2(1.0, 0.0), ring * vec2(0.5, 0.866), ring * vec2(-0.5, 0.866))
+             + around(ring * vec2(0.433, 0.25), ring * vec2(0.0, 0.5), ring * vec2(-0.433, 0.25));
+    gl_FragColor = vec4(mix(sharp, sum / 12.0, clamp(soft * 2.5, 0.0, 1.0)), 1.0);
+}
+)";
+
 const GLuint kCorner = 0;
 // SDL's renderer uses the first four and leaves some enabled. It does not enable
 // them again by itself, so they are put back for what it draws over the picture.
@@ -132,6 +160,10 @@ struct PixelArt {
     GLuint partCorners = 0;
     std::vector<float> points;  // keeps its room
     GLint shown = -1;
+    GLuint softProgram = 0;
+    GLint softShown = -1;
+    GLint softRows = -1;
+    GLint softStrength = -1;
 
     ~PixelArt()
     {
@@ -143,12 +175,14 @@ struct PixelArt {
             gl.glDeleteBuffers(1, &partCorners);
         if (program)
             gl.glDeleteProgram(program);
+        if (softProgram)
+            gl.glDeleteProgram(softProgram);
     }
 
-    bool link()
+    bool link(GLuint& program, const char* fragment)
     {
         program = gl.glCreateProgram();
-        const auto add = [this](GLenum kind, const char* source) {
+        const auto add = [this, program](GLenum kind, const char* source) {
             const GLuint shader = gl.glCreateShader(kind);
             gl.glShaderSource(shader, 1, &source, nullptr);
             gl.glCompileShader(shader);
@@ -157,7 +191,7 @@ struct PixelArt {
             gl.glDeleteShader(shader);
         };
         add(GL_VERTEX_SHADER, kVertex);
-        add(GL_FRAGMENT_SHADER, kFragment);
+        add(GL_FRAGMENT_SHADER, fragment);
         gl.glBindAttribLocation(program, kCorner, "corner");
         gl.glLinkProgram(program);
         // Fails too when a shader did not compile.
@@ -169,11 +203,17 @@ struct PixelArt {
     bool make()
     {
         while (gl.glGetError() != GL_NO_ERROR) {}
-        if (!link())
+        if (!link(program, kFragment) || !link(softProgram, kSoftFragment))
             return false;
         shown = gl.glGetUniformLocation(program, "shown");
         gl.glUseProgram(program);
         gl.glUniform2f(gl.glGetUniformLocation(program, "size"), static_cast<float>(width),
+                       static_cast<float>(height));
+        softShown = gl.glGetUniformLocation(softProgram, "shown");
+        softRows = gl.glGetUniformLocation(softProgram, "rows");
+        softStrength = gl.glGetUniformLocation(softProgram, "strength");
+        gl.glUseProgram(softProgram);
+        gl.glUniform2f(gl.glGetUniformLocation(softProgram, "size"), static_cast<float>(width),
                        static_cast<float>(height));
 
         const float square[] = { 0, 0, 1, 0, 0, 1, 1, 1 };
@@ -227,7 +267,7 @@ bool updatePixelArt(PixelArt& art, const void* pixels)
     return true;
 }
 
-bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts, i32 count)
+bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts, i32 count, const Softness* soft)
 {
     i32 windowWidth;
     i32 windowHeight;
@@ -248,10 +288,14 @@ bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts, i32 count)
     gl.glViewport(left, bottom, width, height);
     gl.glDisable(GL_SCISSOR_TEST);
     gl.glDisable(GL_BLEND);
-    gl.glUseProgram(art.program);
+    gl.glUseProgram(soft ? art.softProgram : art.program);
     const float shownWidth = static_cast<float>(width) / scale;
     const float shownHeight = static_cast<float>(height) / scale;
-    gl.glUniform2f(art.shown, shownWidth, shownHeight);
+    gl.glUniform2f(soft ? art.softShown : art.shown, shownWidth, shownHeight);
+    if (soft) {
+        gl.glUniform2f(art.softRows, static_cast<float>(parts->y), static_cast<float>(parts->y + parts->h));
+        gl.glUniform2f(art.softStrength, soft->atTop, soft->atBottom);
+    }
     gl.glActiveTexture(GL_TEXTURE0);
     gl.glBindTexture(GL_TEXTURE_2D, art.texture);
     GLint enabled[kAttributes];

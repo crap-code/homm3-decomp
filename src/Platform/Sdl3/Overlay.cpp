@@ -33,8 +33,10 @@ SDL_BlendMode modeOf(OverlayBlend blend)
 
 }
 
-SdlPainter::SdlPainter(SDL_Renderer* renderer, i32 width, i32 height, ShowPicture showPicture)
-    : m_renderer(renderer), m_width(width), m_height(height), m_showPicture(std::move(showPicture))
+SdlPainter::SdlPainter(SDL_Renderer* renderer, i32 width, i32 height, ShowPicture showPicture,
+                       BlurPicture blurPicture)
+    : m_renderer(renderer), m_width(width), m_height(height), m_showPicture(std::move(showPicture)),
+      m_blurPicture(std::move(blurPicture))
 {
     m_vertices.reserve(4096);
 }
@@ -43,7 +45,8 @@ SdlPainter::~SdlPainter()
 {
     for (SDL_Texture* texture : m_textures)
         SDL_DestroyTexture(texture);
-    SDL_DestroyTexture(m_soft);
+    for (SDL_Texture* texture : m_soft)
+        SDL_DestroyTexture(texture);
 }
 
 void SdlPainter::check(bool done)
@@ -55,6 +58,7 @@ void SdlPainter::check(bool done)
 void SdlPainter::begin(const u16* pixels)
 {
     m_pixels = pixels;
+    m_blurs = 0;
 }
 
 void SdlPainter::end()
@@ -105,29 +109,36 @@ void SdlPainter::blur(const RECT& area, float atTop, float atBottom)
 {
     if (!m_pixels)
         return;
-    if (!m_soft) {
-        m_soft = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
-                                   m_width, m_height);
-        if (!m_soft) {
+    if (m_blurPicture(rectOf(area), atTop, atBottom))
+        return;
+    const i32 top = std::max(0, static_cast<i32>(area.top) - 2);
+    const i32 bottom = std::min(m_height, static_cast<i32>(area.bottom) + 2);
+    if (bottom <= top || m_blurs == m_soft.size())
+        return;
+    // Each area of a frame has a texture of its own and of its size. SDL turns
+    // the pixels into another format, which takes long for a whole picture; and
+    // for a texture that it has begun to draw with, the graphics card makes the
+    // game wait.
+    SDL_Texture*& soft = m_soft[m_blurs++];
+    if (!soft || soft->h != bottom - top) {
+        SDL_DestroyTexture(soft);
+        soft = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
+                                 m_width, bottom - top);
+        if (!soft) {
             check(false);
             return;
         }
-        SDL_SetTextureScaleMode(m_soft, SDL_SCALEMODE_LINEAR);
-        SDL_SetTextureBlendMode(m_soft, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(soft, SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(soft, SDL_BLENDMODE_BLEND);
     }
-    const i32 top = std::max(0, static_cast<i32>(area.top) - 2);
-    const i32 bottom = std::min(m_height, static_cast<i32>(area.bottom) + 2);
-    const SDL_Rect rows = { 0, top, m_width, bottom - top };
-    if (rows.h <= 0)
-        return;
-    check(SDL_UpdateTexture(m_soft, &rows, m_pixels + static_cast<std::ptrdiff_t>(top) * m_width,
+    check(SDL_UpdateTexture(soft, nullptr, m_pixels + static_cast<std::ptrdiff_t>(top) * m_width,
                             m_width * 2));
     static const float shifts[][2] = { { -1.1f, -0.4f }, { 1.1f, 0.4f }, { 0.4f, -1.1f }, { -0.4f, 1.1f },
                                        { -1.6f, 1.6f }, { 1.6f, -1.6f }, { -1.6f, -1.6f }, { 1.6f, 1.6f } };
     const float COUNT = 8;
     static const int corners[] = { 0, 1, 2, 2, 1, 3 };
     const float width = static_cast<float>(m_width);
-    const float height = static_cast<float>(m_height);
+    const float height = static_cast<float>(bottom - top);
     float left = COUNT;
     for (const float* shift : shifts) {
         --left;
@@ -137,10 +148,10 @@ void SdlPainter::blur(const RECT& area, float atTop, float atBottom)
             const float x = static_cast<float>(i & 1 ? area.right : area.left);
             const float y = static_cast<float>(i & 2 ? area.bottom : area.top);
             quad[i].position = { x, y };
-            quad[i].tex_coord = { (x + shift[0]) / width, (y + shift[1]) / height };
+            quad[i].tex_coord = { (x + shift[0]) / width, (y - static_cast<float>(top) + shift[1]) / height };
             quad[i].color = { 1, 1, 1, weight(i & 2 ? atBottom : atTop) };
         }
-        check(SDL_RenderGeometry(m_renderer, m_soft, quad, 4, corners, 6));
+        check(SDL_RenderGeometry(m_renderer, soft, quad, 4, corners, 6));
     }
 }
 

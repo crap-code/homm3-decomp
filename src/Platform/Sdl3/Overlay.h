@@ -17,7 +17,11 @@ public:
     // Shows the sharp picture in parts of the screen.
     using ShowPicture = std::function<bool(const SDL_Rect* parts, i32 count)>;
 
-    SdlPainter(SDL_Renderer* renderer, i32 width, i32 height, ShowPicture showPicture);
+    // Draws a part out of focus; false where this has to be done here.
+    using BlurPicture = std::function<bool(const SDL_Rect& part, float atTop, float atBottom)>;
+
+    SdlPainter(SDL_Renderer* renderer, i32 width, i32 height, ShowPicture showPicture,
+               BlurPicture blurPicture);
     ~SdlPainter() override;
     SdlPainter(const SdlPainter&) = delete;
     SdlPainter& operator=(const SdlPainter&) = delete;
@@ -41,9 +45,11 @@ private:
     i32 m_width;
     i32 m_height;
     ShowPicture m_showPicture;
+    BlurPicture m_blurPicture;
     const u16* m_pixels = nullptr;
     std::array<SDL_Texture*, OVERLAY_TEXTURES> m_textures {};
-    SDL_Texture* m_soft = nullptr;
+    std::array<SDL_Texture*, 4> m_soft{};  // the areas to blur
+    std::size_t m_blurs = 0;               // of this frame
     // They keep their room.
     std::vector<SDL_Vertex> m_vertices;
     std::vector<SDL_Rect> m_parts;

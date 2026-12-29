@@ -927,12 +927,27 @@ bool showParts(const SDL_Rect* parts, i32 count)
     return SDL_SetRenderClipRect(g_renderer, nullptr);
 }
 
+// The graphics card has the picture already, so it can blur it by itself.
+bool blurPart(const SDL_Rect& part, float atTop, float atBottom)
+{
+#ifdef HOMM3_PIXEL_ART
+    if (g_art) {
+        const Softness soft = { atTop, atBottom };
+        return drawPixelArt(*g_art, &part, 1, &soft);
+    }
+#endif
+    static_cast<void>(part);
+    static_cast<void>(atTop);
+    static_cast<void>(atBottom);
+    return false;
+}
+
 void makePainter()
 {
     delete std::exchange(g_painter, nullptr);
     if (!g_overlay || !g_renderer)
         return;
-    g_painter = new SdlPainter(g_renderer, width(), kHeight, showParts);
+    g_painter = new SdlPainter(g_renderer, width(), kHeight, showParts, blurPart);
     g_overlay->makeTextures(*g_painter);
 }
 
