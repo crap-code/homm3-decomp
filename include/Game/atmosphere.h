@@ -27,7 +27,9 @@ struct AtmosphereConfig {
     float softEdges;        // out of focus at the top and the bottom
     float particles;        // how many embers, flakes, motes
     float dimScreen;        // how much of the dark goes away on a dim display
-    // The battle.
+    // The battle, with its own in place of the first and the fourth above.
+    float battleGrade;
+    float battleParticles;
     float battleShadow;     // darkness of the shadows that stacks cast
     float shadowHeight;     // their length for each pixel of a stack's height
     float shadowLean;       // how far they lean to the side for each

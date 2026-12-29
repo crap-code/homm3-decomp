@@ -39,10 +39,10 @@ namespace {
 const char FILE_NAME[] = ".\\atmosphere.ini";
 
 const AtmosphereConfig DEFAULTS = {
-    1, 0.45f, 0.8f, 1, 1,
-    0.45f, 0.32f, 0.62f, 0.30f, 0.18f, 1, 1, 0.46f, 33, 6,
-    0.40f, 1, 0, 0.07f, 1, 1,
-    0, 0, 1, 0.06f
+    1, 0.20f, 0.8f, 1, 1,
+    1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 0.46f, 33, 6,
+    0.40f, 1.3f, 0.30f, 0.07f, 1, 1,
+    0, 0.35f, 1.3f, 0.08f
 };
 
 struct TSetting {
@@ -53,11 +53,13 @@ struct TSetting {
 };
 
 const TSetting g_settings[] = {
-    { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on every screen" },
+    { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on the map and in towns" },
     { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
     { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom" },
-    { "particles", &AtmosphereConfig::particles, 3, "how many embers, flakes and motes" },
+    { "particles", &AtmosphereConfig::particles, 3, "how many embers and motes, on the map and in towns" },
     { "dim_screen", &AtmosphereConfig::dimScreen, 1, "how much of the dark goes away on a dim display" },
+    { "battle_grade", &AtmosphereConfig::battleGrade, 2, "cool shadows and warm lights in battles" },
+    { "battle_particles", &AtmosphereConfig::battleParticles, 3, "how many embers and flakes in battles" },
     { "battle_shadow", &AtmosphereConfig::battleShadow, 0.9f, "darkness of the stacks' shadows" },
     { "shadow_height", &AtmosphereConfig::shadowHeight, 1, "their length for each pixel of height" },
     { "shadow_lean", &AtmosphereConfig::shadowLean, 2, "and how far they lean to the side" },
@@ -89,7 +91,7 @@ void writeFile()
                   "; 0 turns an effect off. Read again with every new screen; remove the\n"
                   "; file to begin anew.\n");
     for (const TSetting& setting : g_settings)
-        fprintf(file, "%-15s = %-6g ; %s, up to %g\n", setting.name,
+        fprintf(file, "%-16s = %-6g ; %s, up to %g\n", setting.name,
                 static_cast<double>(config.*setting.value), setting.note,
                 static_cast<double>(setting.largest));
     fclose(file);
@@ -218,7 +220,7 @@ void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
     const float right = static_cast<float>(area.right - screenMargin());
     const float top = static_cast<float>(area.top);
     const float bottom = static_cast<float>(area.bottom);
-    const float strength = config.grade;
+    const float strength = m_view == ATMOSPHERE_BATTLE ? config.battleGrade : config.grade;
     if (strength > 0) {
         const auto part = [strength](float gain) {
             return static_cast<u32>(255 * (0.8f + (gain - 1) * strength) + 0.5f);

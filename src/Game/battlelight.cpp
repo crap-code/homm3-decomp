@@ -651,7 +651,7 @@ void Displace(u16* pixels, i32 width, u32 now)
 
 void Emit(TParticles& particles, float seconds, u32 now)
 {
-    const float many = settings().particles;
+    const float many = settings().battleParticles;
     if (many <= 0)
         return;
     if (g_strike.active && !g_strike.blown && strikeTime(now) >= LEAD) {
