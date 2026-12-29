@@ -50,7 +50,7 @@ language\.cpp	(Language|format|place\.|smaller\.|scancodes|shift|keyboard|name|c
 misc\.cpp	ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789	digits of a number in base 36
 
 # Names of pictures, sounds and music.
-(townmgr|creaturetype|csprite|smackmgr|spelldefs|puzzlewindow|customcampaign|cmbtmgr|soundmgr)\.cpp	[\w%]+	names of pictures, sounds, movies and sprites in the archives
+(townmgr|creaturetype|csprite|smackmgr|spelldefs|spellshow|puzzlewindow|customcampaign|cmbtmgr|soundmgr)\.cpp	[\w%]+	names of pictures, sounds, movies and sprites in the archives
 (campaignmusic|command)\.cpp	[\w ]+	names of pieces of music
 (campaign|campaignwindow|gametypewindow|mainmenu|kb|game)\.cpp	(MainMenu|UltimateLose|Win Scenario|AITheme%d)	names of pieces of music
 advmgr\.cpp	fed	the letters of the picture names for a flag's place

@@ -39,6 +39,7 @@
 #include "winmgr.h"
 #include "language.h"
 #include "Platform/Sound.h"
+#include "spellshow.h"
 
 static i32 handle_sacrifice_beneficiary(message& msg);
 static i32 HandleCastSacrifice(message& msg);
@@ -2542,7 +2543,8 @@ void combatManager::Armageddon(i32 level, i32 power)
                 }
             }
             DrawFrame(false, false, false, DEFAULT_FRAME_DELAY, true, true);
-            if (gCurLoadedSpellIcon && frame < gCurLoadedSpellIcon->GetNumFrames()) {
+            if (gCurLoadedSpellIcon && frame < gCurLoadedSpellIcon->GetNumFrames()
+                && !spell_show::Replaces(eSpellEffectFirestorm)) {
                 for (i32 ty = 0; ty < ytiles; ty++) {
                     const i32 dy = ty * theight;
                     const i32 sh = theight <= COMBAT_AREA_HEIGHT - dy
@@ -3929,6 +3931,15 @@ void combatManager::Earthquake(i32 level)
             15 * combatManager::CombatSpeedMod[gConfig.iCombatSpeed]);
         CSprite* blast = ResourceManager::GetSprite("SGEXPL.DEF");
         launch_sample("WallHit.82m");
+        bool painted = false;
+        for (i = 0; i < kNumWallTargets; i++) {
+            if (damage[i] != 0
+                && spell_show::Crash(static_cast<float>(wallTargets[i].hit_x),
+                                     static_cast<float>(wallTargets[i].hit_y), true, blast->GetNumFrames()))
+                painted = true;
+        }
+        if (painted)
+            battle_light::Shock(true);
         for (i32 frame = 0; frame < blast->GetNumFrames(); frame++) {
             u32 iDelayTil = GameTime::Get() + FRAME_PERIOD;
             // Retail bug: the original draws each frame over the one
@@ -3949,7 +3960,8 @@ void combatManager::Earthquake(i32 level)
                 if (frame == 5) {
                     DamageWall(static_cast<TWallTargetId>(i), damage[i]);
                 }
-                blast->Draw(0, frame, 0, 0,
+                if (!painted)
+                    blast->Draw(0, frame, 0, 0,
                             Extent.Width(), Extent.Height(),
                             gpWindowManager->screenBitmap,
                             destX - blast->GetWidth() / 2, destY - blast->GetHeight() / 2,

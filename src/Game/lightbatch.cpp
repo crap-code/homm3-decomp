@@ -259,4 +259,48 @@ void MakeLightTextures(platform::OverlayPainter& painter)
         }
     }
     painter.setTexture(LIGHT_WAVES, SIZE, SIZE, pixels.data());
+
+    make(painter, LIGHT_FIRE, 128, 128, [](float x, float y) {
+        const float bendX = clouds(x * 2.1f + 5, y * 2.1f + 8, 3) - 0.5f;
+        const float bendY = clouds(x * 2.1f + 41, y * 2.1f + 23, 3) - 0.5f;
+        const float distance = sqrtf((x + bendX * 0.7f) * (x + bendX * 0.7f)
+                                     + (y + bendY * 0.7f) * (y + bendY * 0.7f));
+        const float torn = smooth(clouds(x * 3.4f + 13 + bendX, y * 3.4f + 57 + bendY, 4) * 3.2f - 0.95f);
+        return bell(sqrtf(x * x + y * y), 0.2f) * smooth((1 - distance) * 1.9f) * (0.06f + 0.94f * torn);
+    });
+
+    // These two bring their own light and shade.
+    const i32 SMALL = 48;
+    pixels.resize(static_cast<size_t>(SMALL) * SMALL);
+    for (i32 row = 0; row < SMALL; ++row) {
+        for (i32 column = 0; column < SMALL; ++column) {
+            const float x = (static_cast<float>(column) + 0.5f) * 2 / SMALL - 1;
+            const float y = (static_cast<float>(row) + 0.5f) * 2 / SMALL - 1;
+            const float angle = atan2f(y, x);
+            const float edge = 0.78f + 0.1f * sinf(angle * 3 + 1) + 0.07f * sinf(angle * 5 + 2);
+            const float inside = smooth((edge - sqrtf(x * x + y * y)) * 7);
+            const float light = 0.62f - 0.3f * (x + y) * 0.7f + 0.5f * (clouds(x * 3 + 7, y * 3 + 3, 3) - 0.5f);
+            const u32 grey = static_cast<u32>(std::max<float>(0.15f, std::min<float>(1.0f, light)) * 255);
+            pixels[static_cast<size_t>(row) * SMALL + column] = lightColor(grey * 0x010101, inside);
+        }
+    }
+    painter.setTexture(LIGHT_ROCK, SMALL, SMALL, pixels.data());
+
+    const i32 TALL = 96;
+    pixels.resize(static_cast<size_t>(SMALL) * TALL);
+    for (i32 row = 0; row < TALL; ++row) {
+        for (i32 column = 0; column < SMALL; ++column) {
+            const float x = (static_cast<float>(column) + 0.5f) * 2 / SMALL - 1;
+            const float down = (static_cast<float>(row) + 0.5f) / TALL;
+            // Widest at three quarters, with a ridge left of the middle.
+            const float half = 0.9f * (down < 0.72f ? down / 0.72f : (1 - down) / 0.28f * 0.4f + 0.6f);
+            const float inside = smooth((half - fabsf(x)) * 9 + 0.2f);
+            const float ridge = x + 0.22f * half;
+            const float light = (ridge < 0 ? 1.0f : 0.66f) + 0.4f * bell(fabsf(ridge) * 7, 1);
+            const u32 grey = static_cast<u32>(std::min<float>(1.0f, light) * 255);
+            pixels[static_cast<size_t>(row) * SMALL + column] =
+                lightColor(grey * 0x010101, inside * (0.62f + 0.38f * smooth(1.2f - down)));
+        }
+    }
+    painter.setTexture(LIGHT_SHARD, SMALL, TALL, pixels.data());
 }

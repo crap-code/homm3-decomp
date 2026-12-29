@@ -16,6 +16,9 @@ enum ELightTexture {
     LIGHT_VIGNETTE,   // dark at the edges, darkest in the corners
     LIGHT_POOL,       // to multiply with: brighter in the middle, up to twice
     LIGHT_WAVES,      // a net of bright lines that repeats on all sides
+    LIGHT_FIRE,       // a torn puff with a hot middle
+    LIGHT_ROCK,       // a lump with a lit side
+    LIGHT_SHARD,      // a crystal that points up
     LIGHT_TEXTURES
 };
 

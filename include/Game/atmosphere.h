@@ -38,6 +38,7 @@ struct AtmosphereConfig {
     float rowTint;          // haze over the back rows
     float spellLight;       // light of spells: glow, rims, swinging shadows
     float lightning;        // drawn bolts in place of the sprites
+    float spells;           // the same for fire, ice, missiles and stones
     float strikeDim;        // how dark it gets around a struck stack
     float battleHour;       // how much of the hour reaches a battle
     float battleLight;      // torches of a besieged town, lava
