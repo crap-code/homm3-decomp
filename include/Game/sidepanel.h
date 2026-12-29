@@ -43,6 +43,9 @@ void Clear();
 // Which stacks act next in the battle, the one that acts now first. Draws only
 // what changed.
 void ShowTurnOrder();
+// The pointer has come to another stack, or left one: marks it in the order as
+// it was shown last. An action can be under way, which the order waits for.
+void MarkPointedAt();
 // The battle is over.
 void ForgetTurnOrder();
 

@@ -7,6 +7,7 @@
 #include "cmbtmgr.h"
 #include "netmsg.h"
 #include "remote.h"
+#include "sidepanel.h"
 #include "winmgr.h"
 
 #include "combatcontrolsubwindow.h"
@@ -1751,6 +1752,12 @@ void combatManager::CheckChangeHighlighter(i32 current_index)
     }
 
     DrawFrame(true, true);
+    side_panel::MarkPointedAt();
+}
+
+const army* combatManager::HighlightedStack() const
+{
+    return highlighterOn && ValidHex(highlighterIndex) ? cell[highlighterIndex].get_army() : NULL;
 }
 
 void combatManager::TurnOffHighlighter(bool draw_it)
@@ -1764,8 +1771,10 @@ void combatManager::TurnOffHighlighter(bool draw_it)
 
         highlighterOn = false;
         highlighterIndex = INVALID_HEX_INDEX;
-        if (draw_it)
+        if (draw_it) {
             DrawFrame(true, true);
+            side_panel::MarkPointedAt();
+        }
     }
 }
 

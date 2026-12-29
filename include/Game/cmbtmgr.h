@@ -847,6 +847,8 @@ public:
     void CheckChangeHighlighter(i32 current_index);
     void TurnOffSelector(bool draw_it);
     void TurnOffHighlighter(bool draw_it);
+    // The stack that has the pointer's outline, or NULL.
+    const army* HighlightedStack() const;
     void SetCombatGrid(i32 bCombatShowEntireGrid, i32 bCombatShowMouseHex, i32 iCombatGridLevel,
                        bool draw_it_now);
     // The current tower fires at this slot in the attacking army.
