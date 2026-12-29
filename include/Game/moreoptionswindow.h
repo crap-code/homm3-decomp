@@ -5,17 +5,17 @@
 #include "advmgr_popup.h"
 #include "fixed_ints.h"
 
-// What this port adds to the original (additions.h), and two settings of the
-// original that it shows nowhere: the opening movies and the autosave.
+// What this port adds to the original (additions.h) outside of a battle, and
+// two settings of the original that it shows nowhere: the opening movies and
+// the autosave. Those of a battle are in Combat Options.
 //
 //     +------------- More Options -------------+
-//     |     Picture       |      Battle        |
-//     | [v] Wide Screen   | [v] Turn Order     |
-//     |  ...              |  ...               |
+//     |                Picture                 |
+//     | [v] Wide Screen     [v] Opening Movies |
+//     | [v] Soft Shadows    [v] Button Hints   |
 //     |  Adventure Map    |    Controller      |
 //     | Smooth Movement   | Pointer Speed      |
 //     | Autosave          | Rumble             |
-//     |                   | [v] Button Hints   |
 //     +----------------------------------------+
 //     | ORIGINAL GAME        DEFAULT    RETURN |
 //     +----------------------------------------+
@@ -46,7 +46,7 @@ public:
 
 private:
     void addBackground();
-    void addSection(i32 x, i32 y, const char* heading);
+    void addSection(i32 x, i32 y, i32 width, const char* heading);
     void addGroup(i32 x, i32 y, const char* heading, i32 firstID,
                   const char* const* texts);
     void showAll();

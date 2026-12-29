@@ -1,12 +1,15 @@
 #include "combatoptionswindow.h"
 
+#include "additions.h"
 #include "border.h"
 #include "button.h"
 #include "cmbtmgr.h"
 #include "iconwdgt.h"
 #include "kb.h"
+#include "language.h"
 #include "misc.h"
 #include "mousemgr.h"
+#include "optionparts.h"
 #include "prefs.h"
 #include "sample.h"
 #include "soundmgr.h"
@@ -19,26 +22,110 @@
 // The callback uses this pointer only while the dialog is open.
 static TCombatOptionsWindow* g_combatOptionsScreen;
 
+namespace {
+
+const char* const PICTURE = "comopbck.pcx";
+const i32 WINDOW_WIDTH = 481;
+const i32 PICTURE_HEIGHT = 431;
+// What the window is taller than its picture.
+const i32 ADDED_HEIGHT = 50;
+const i32 WINDOW_HEIGHT = PICTURE_HEIGHT + ADDED_HEIGHT;
+// The columns of check boxes.
+const i32 LEFT_CHECKS = 24;
+const i32 RIGHT_CHECKS = 246;
+const i32 FIRST_LEFT_CHECK = 55;
+const i32 CHECK_STEP = 30;
+const i32 KILLS_CHECK = 343;
+
+struct TAdditionCheck {
+    i32 x;
+    i32 y;
+    const char* text;
+    const char* help;
+    i32 TAdditions::*value;
+};
+
+const TAdditionCheck g_additions[] = {
+    { LEFT_CHECKS, FIRST_LEFT_CHECK + 4 * CHECK_STEP, HOMM3_CODE("options.smooth_battle"),
+      HOMM3_CODE("options.smooth_battle.help"), &TAdditions::smoothBattle },
+    { LEFT_CHECKS, FIRST_LEFT_CHECK + 5 * CHECK_STEP, HOMM3_CODE("options.turn_order"),
+      HOMM3_CODE("options.turn_order.help"), &TAdditions::turnOrder },
+    { RIGHT_CHECKS, KILLS_CHECK, HOMM3_CODE("options.kills"),
+      HOMM3_CODE("options.kills.help"), &TAdditions::killsInEstimate }
+};
+const i32 ADDITION_COUNT = sizeof(g_additions) / sizeof(g_additions[0]);
+static_assert(ADDITION_COUNT == TCombatOptionsWindow::ADDITION_END_ID
+                                    - TCombatOptionsWindow::ADDITION_FIRST_ID);
+
+// The picture has no room for more check boxes. So it is cut at the line that
+// ends the check boxes of a column, and what is below the cut lies lower:
+//
+//     +----------------+         +----------------+
+//     | []     | ====  |         | []     | ====  |
+//     | []     | []    |         | []     | []    |
+//     |--------| []    |   -->   | []     | []    |
+//     | speed  |-------|         |--------|-------|
+//     | music  | []    |         | speed  | []    |
+//     |        |-------|         | music  | []    |
+//     |        | gold  |         |        |-------|
+//     +----------------+         |        | gold  |
+//                                +----------------+
+void addBackground(std::vector<widget*>& widgets, i32 player)
+{
+    const i32 FRAME = 14;        // the window's gold and blue edge
+    const i32 MIDDLE = 232;      // the upright line, 3 wide
+    const i32 RIGHT = MIDDLE + 3;
+    const i32 TITLE_BOTTOM = 48;
+    const i32 LEFT_CUT = 189;    // the line above Animation Speed
+    const i32 RIGHT_CUT = 345;   // the line above the gold buttons
+    const i32 HEADING_BOTTOM = 276;  // of Creature Info
+    const i32 RIGHT_EDGE = WINDOW_WIDTH - FRAME;
+
+    bitmapBorder* const top = new bitmapBorder(0, 0, WINDOW_WIDTH, RIGHT_CUT,
+        TCombatOptionsWindow::BACKGROUND_ID, PICTURE, widget::BITMAP_BORDER);
+    top->SetPlayerPaletteColors(player);
+    widgets.push_back(top);
+    widgets.push_back(new TPicturePiece(0, LEFT_CUT + ADDED_HEIGHT, MIDDLE,
+        PICTURE_HEIGHT - LEFT_CUT, PICTURE, 0, LEFT_CUT));
+    widgets.push_back(new TPicturePiece(MIDDLE, RIGHT_CUT + ADDED_HEIGHT, WINDOW_WIDTH - MIDDLE,
+        PICTURE_HEIGHT - RIGHT_CUT, PICTURE, MIDDLE, RIGHT_CUT));
+    // The upright line and the edge go on from their plain parts.
+    widgets.push_back(new TPicturePiece(MIDDLE, LEFT_CUT, 3, 3, PICTURE, MIDDLE, 120));
+    widgets.push_back(new TPicturePiece(MIDDLE, RIGHT_CUT, 3, ADDED_HEIGHT, PICTURE, MIDDLE, 280));
+    widgets.push_back(new TPicturePiece(RIGHT_EDGE, RIGHT_CUT, FRAME, ADDED_HEIGHT, PICTURE,
+        RIGHT_EDGE, 280));
+    // Leather over the boxes of the picture, and then all of them anew.
+    widgets.push_back(new TLeatherArea(FRAME, TITLE_BOTTOM, MIDDLE - FRAME,
+        LEFT_CUT + ADDED_HEIGHT - TITLE_BOTTOM));
+    widgets.push_back(new TLeatherArea(RIGHT, HEADING_BOTTOM, RIGHT_EDGE - RIGHT,
+        RIGHT_CUT + ADDED_HEIGHT - HEADING_BOTTOM));
+    for (i32 i = 0; i < 6; ++i)
+        widgets.push_back(new TPicturePiece(LEFT_CHECKS + 1, FIRST_LEFT_CHECK + i * CHECK_STEP + 1,
+            32, 24, PICTURE, LEFT_CHECKS + 1, FIRST_LEFT_CHECK + 1));
+    for (i32 i = 0; i < 3; ++i)
+        widgets.push_back(new TPicturePiece(RIGHT_CHECKS + 1, KILLS_CHECK - i * CHECK_STEP + 1,
+            32, 24, PICTURE, RIGHT_CHECKS + 1, KILLS_CHECK - 2 * CHECK_STEP + 1));
+}
+
+}
+
 TCombatOptionsWindow::TCombatOptionsWindow()
-    : heroWindow(159, 84, 481, 431,
+    : heroWindow((SCREEN_WIDTH - WINDOW_WIDTH) / 2, (SCREEN_HEIGHT - WINDOW_HEIGHT) / 2,
+                 WINDOW_WIDTH, WINDOW_HEIGHT,
                  SAVEBACK | DROP_SHADOW),
       bPrefsChanged(false)
 {
     g_combatOptionsScreen = this;
     Widgets.reserve(NWIDGETS);
 
-    bitmapBorder* backgroundBorder = new bitmapBorder(
-        0, 0, 481, 431, BACKGROUND_ID, "comopbck.pcx", widget::BITMAP_BORDER);
-    backgroundBorder->SetPlayerPaletteColors(
-        gpCombatManager->iPlayer[gpCombatManager->currControl]);
-    Widgets.push_back(backgroundBorder);
+    addBackground(Widgets, gpCombatManager->iPlayer[gpCombatManager->currControl]);
 
     // As in System Options, the pressed frame comes first in both images.
     Widgets.push_back(new button(
-        246, 359, 100, 48, DEFAULT_ID, "codefaul.def", 1, 0));
+        246, 359 + ADDED_HEIGHT, 100, 48, DEFAULT_ID, "codefaul.def", 1, 0));
 
     button* accept = new button(
-        357, 359, 100, 48, DIALOG_RETURN_OK, "soretrn.def",
+        357, 359 + ADDED_HEIGHT, 100, 48, DIALOG_RETURN_OK, "soretrn.def",
         1, 0, false, KEYCODE_ENTER);
     accept->set_hotkey(KEYCODE_ESCAPE);
     Widgets.push_back(accept);
@@ -46,22 +133,22 @@ TCombatOptionsWindow::TCombatOptionsWindow()
     i32 i;
     for (i = 0; i < VOLUME_STEPS; ++i)
         Widgets.push_back(new iconWidget(
-            29 + i * (VOLUME_STEP_WIDTH + 1), 303,
+            29 + i * (VOLUME_STEP_WIDTH + 1), 303 + ADDED_HEIGHT,
             VOLUME_STEP_WIDTH, VOLUME_STEP_HEIGHT,
             i + MUSIC_VOLUME_0_ID, "syslb.def"));
 
     for (i = 0; i < VOLUME_STEPS; ++i)
         Widgets.push_back(new iconWidget(
-            29 + i * (VOLUME_STEP_WIDTH + 1), 369,
+            29 + i * (VOLUME_STEP_WIDTH + 1), 369 + ADDED_HEIGHT,
             VOLUME_STEP_WIDTH, VOLUME_STEP_HEIGHT,
             i + EFFECTS_VOLUME_0_ID, "syslb.def"));
 
     Widgets.push_back(new button(
-        28, 225, 62, 32, ANIMATION_SPEED_0_ID, "sysopb9.def"));
+        28, 225 + ADDED_HEIGHT, 62, 32, ANIMATION_SPEED_0_ID, "sysopb9.def"));
     Widgets.push_back(new button(
-        92, 225, 62, 32, ANIMATION_SPEED_1_ID, "sysob10.def"));
+        92, 225 + ADDED_HEIGHT, 62, 32, ANIMATION_SPEED_1_ID, "sysob10.def"));
     Widgets.push_back(new button(
-        156, 225, 62, 32, ANIMATION_SPEED_2_ID, "sysob11.def"));
+        156, 225 + ADDED_HEIGHT, 62, 32, ANIMATION_SPEED_2_ID, "sysob11.def"));
 
     Widgets.push_back(new iconWidget(
         246, 84, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
@@ -85,16 +172,16 @@ TCombatOptionsWindow::TCombatOptionsWindow()
         246, 313, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         CREATURE_INFO_SPELLS_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        24, 55, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        LEFT_CHECKS, FIRST_LEFT_CHECK, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         VIEW_HEX_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        24, 88, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        LEFT_CHECKS, FIRST_LEFT_CHECK + CHECK_STEP, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         MOVEMENT_SHADOW_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        24, 122, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        LEFT_CHECKS, FIRST_LEFT_CHECK + 2 * CHECK_STEP, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         SHADOW_CURSOR_ID, "sysopchk.def"));
     Widgets.push_back(new iconWidget(
-        24, 154, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+        LEFT_CHECKS, FIRST_LEFT_CHECK + 3 * CHECK_STEP, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
         ANIMATE_SPELLBOOK_ID, "sysopchk.def"));
 
     Widgets.push_back(new textWidget(
@@ -102,15 +189,15 @@ TCombatOptionsWindow::TCombatOptionsWindow()
         font::HEADING, NO_WIDGET_ID,
         font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(new textWidget(
-        26, 204, 193, 20, (*GameText)[GENERAL_TEXT_ANIMATION_SPEED], "medfont.fnt",
+        26, 204 + ADDED_HEIGHT, 193, 20, (*GameText)[GENERAL_TEXT_ANIMATION_SPEED], "medfont.fnt",
         font::HEADING, NO_WIDGET_ID,
         font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(new textWidget(
-        26, 283, 193, 20, (*GameText)[GENERAL_TEXT_MUSIC_VOLUME], "medfont.fnt",
+        26, 283 + ADDED_HEIGHT, 193, 20, (*GameText)[GENERAL_TEXT_MUSIC_VOLUME], "medfont.fnt",
         font::HEADING, NO_WIDGET_ID,
         font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(new textWidget(
-        26, 349, 193, 20, (*GameText)[GENERAL_TEXT_EFFECTS_VOLUME], "medfont.fnt",
+        26, 349 + ADDED_HEIGHT, 193, 20, (*GameText)[GENERAL_TEXT_EFFECTS_VOLUME], "medfont.fnt",
         font::HEADING, NO_WIDGET_ID,
         font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(new textWidget(
@@ -145,17 +232,28 @@ TCombatOptionsWindow::TCombatOptionsWindow()
         font::PRIMARY, NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
 
     Widgets.push_back(new textWidget(
-        61, 55, 168, 24, (*GameText)[GENERAL_TEXT_VIEW_HEX_GRID], "medfont.fnt",
+        61, FIRST_LEFT_CHECK, 168, 24, (*GameText)[GENERAL_TEXT_VIEW_HEX_GRID], "medfont.fnt",
         font::PRIMARY, NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(new textWidget(
-        61, 88, 168, 24, (*GameText)[GENERAL_TEXT_MOVEMENT_SHADOW], "medfont.fnt",
+        61, FIRST_LEFT_CHECK + CHECK_STEP, 168, 24, (*GameText)[GENERAL_TEXT_MOVEMENT_SHADOW], "medfont.fnt",
         font::PRIMARY, NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(new textWidget(
-        61, 122, 168, 24, (*GameText)[GENERAL_TEXT_CURSOR_SHADOW], "medfont.fnt",
+        61, FIRST_LEFT_CHECK + 2 * CHECK_STEP, 168, 24, (*GameText)[GENERAL_TEXT_CURSOR_SHADOW], "medfont.fnt",
         font::PRIMARY, NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
     Widgets.push_back(new textWidget(
-        61, 154, 168, 24, (*GameText)[GENERAL_TEXT_SPELL_BOOK_ANIMATION], "medfont.fnt",
+        61, FIRST_LEFT_CHECK + 3 * CHECK_STEP, 168, 24, (*GameText)[GENERAL_TEXT_SPELL_BOOK_ANIMATION], "medfont.fnt",
         font::PRIMARY, NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
+
+    for (i = 0; i < ADDITION_COUNT; ++i) {
+        const TAdditionCheck& check = g_additions[i];
+        Widgets.push_back(new iconWidget(
+            check.x, check.y, OPTION_CHECK_WIDTH, OPTION_CHECK_HEIGHT,
+            ADDITION_FIRST_ID + i, "sysopchk.def"));
+        Widgets.push_back(new textWidget(
+            check.x + 37, check.y, check.x == LEFT_CHECKS ? 168 : 182, 24,
+            language::Tr(check.text), "medfont.fnt",
+            font::PRIMARY, NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
+    }
 
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {
         if (*it)
@@ -203,6 +301,7 @@ TCombatOptionsWindow::TCombatOptionsWindow()
         gConfig.iCombatViewArmy == CREATURE_INFO_LEVEL_COMPACT);
     GetWidget(ANIMATE_SPELLBOOK_ID)->send_message(
         widget::WIDGET_SET_ICON_FRAME, gConfig.AnimateSpellBook);
+    ShowAdditions();
 
     gpMouseManager->SetPointer(mouseManager::DEFAULT_ARROW_POINTER,
                                mouseManager::DEFAULT_SET);
@@ -264,6 +363,13 @@ void TCombatOptionsWindow::HighlightMouseShadow()
         gConfig.bCombatShowMouseHex);
 }
 
+void TCombatOptionsWindow::ShowAdditions()
+{
+    for (i32 i = 0; i < ADDITION_COUNT; ++i)
+        GetWidget(ADDITION_FIRST_ID + i)->send_message(
+            widget::WIDGET_SET_ICON_FRAME, gAdditions.*g_additions[i].value);
+}
+
 // Each change updates the controls immediately. DoModal writes preferences
 // once, on closing the dialog.
 i32 TCombatOptionsWindow::CombatOptionsWindowHandler(message& msg)
@@ -275,6 +381,13 @@ i32 TCombatOptionsWindow::CombatOptionsWindowHandler(message& msg)
     if (msg.qualifier & MESSAGE_MODIFIER_RIGHT) {
         if (msg.codeX == widget::WIDGET_SELECT
                 || msg.codeX == widget::WIDGET_RIGHT_SELECT) {
+            if (msg.codeY >= TCombatOptionsWindow::ADDITION_FIRST_ID
+                    && msg.codeY < TCombatOptionsWindow::ADDITION_END_ID) {
+                NormalDialog(language::Tr(
+                    g_additions[msg.codeY - TCombatOptionsWindow::ADDITION_FIRST_ID].help),
+                    NORMAL_DIALOG_POPUP);
+                return MESSAGE_DISPATCH_CONSUME;
+            }
             i32 helpID = g_combatOptionsScreen->convertID2HelpID(msg.codeY);
             if (helpID >= 0)
                 NormalDialog(gCombatOptionsHelp[helpID].RightClick, NORMAL_DIALOG_POPUP);
@@ -285,7 +398,7 @@ i32 TCombatOptionsWindow::CombatOptionsWindowHandler(message& msg)
         case widget::WIDGET_SELECT: {
             i32 id = g_combatOptionsScreen->findWidget(msg.mouseX, msg.mouseY);
             if (id >= TCombatOptionsWindow::AUTO_CREATURES_ID
-                    && id <= TCombatOptionsWindow::ANIMATE_SPELLBOOK_ID
+                    && id < TCombatOptionsWindow::ADDITION_END_ID
                     && button::click_sample) {
                 button::click_sample->memSample.memVolume = BUTTON_CLICK_VOLUME;
                 button::click_sample->memSample.memLooping = MILES_PLAY_ONCE;
@@ -302,6 +415,8 @@ i32 TCombatOptionsWindow::CombatOptionsWindowHandler(message& msg)
                 switch (msg.codeY) {
                 case TCombatOptionsWindow::DEFAULT_ID: {
                     SetDefaultCombatOptions();
+                    SetAdditions(WithBattleOf(gAdditions, DefaultAdditions()));
+                    g_combatOptionsScreen->ShowAdditions();
                     g_combatOptionsScreen->HighlightCombatSpeed();
                     g_combatOptionsScreen->HighlightGrid();
                     g_combatOptionsScreen->HighlightMovementShadow();
@@ -547,6 +662,19 @@ i32 TCombatOptionsWindow::CombatOptionsWindowHandler(message& msg)
                     prefsChanged = true;
                     g_combatOptionsScreen->bPrefsChanged = true;
                     break;
+
+                case TCombatOptionsWindow::SMOOTH_BATTLE_ID:
+                case TCombatOptionsWindow::TURN_ORDER_ID:
+                case TCombatOptionsWindow::KILLS_IN_ESTIMATE_ID: {
+                    TAdditions wanted = gAdditions;
+                    wanted.*g_additions[msg.codeY
+                        - TCombatOptionsWindow::ADDITION_FIRST_ID].value ^= 1;
+                    SetAdditions(wanted);
+                    g_combatOptionsScreen->ShowAdditions();
+                    prefsChanged = true;
+                    g_combatOptionsScreen->bPrefsChanged = true;
+                    break;
+                }
 
                 default:
                     break;

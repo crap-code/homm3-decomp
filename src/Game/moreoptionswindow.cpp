@@ -25,10 +25,10 @@ namespace {
 // The width of System Options, whose picture gives the parts.
 const char* const PICTURE = "SysOpBck.pcx";
 const i32 WINDOW_WIDTH = 481;
-const i32 WINDOW_HEIGHT = 447;
+const i32 WINDOW_HEIGHT = 391;
 const i32 PICTURE_HEIGHT = 487;
 const i32 BOTTOM_EDGE = 24;
-// Two columns with the same rows in both.
+// Two columns with the same rows in both, below one heading and then two.
 const i32 LEFT = 24;
 const i32 RIGHT = 259;
 const i32 COLUMN_WIDTH = 198;
@@ -36,12 +36,11 @@ const i32 CHECK_LEFT = 4;
 const i32 UPPER_SECTION = 55;
 const i32 FIRST_CHECK = 84;
 const i32 CHECK_STEP = 29;
-const i32 LOWER_SECTION = 177;
-const i32 FIRST_GROUP = 206;
-const i32 SECOND_GROUP = 269;
-const i32 LAST_CHECK = 332;
-const i32 LINE_TOP = 361;
-const i32 BUTTON_TOP = 374;
+const i32 LOWER_SECTION = 148;
+const i32 FIRST_GROUP = 177;
+const i32 SECOND_GROUP = 240;
+const i32 LINE_TOP = 305;
+const i32 BUTTON_TOP = 318;
 
 struct TCheck {
     i32 column;
@@ -58,18 +57,9 @@ const TCheck g_checks[] = {
     { LEFT, FIRST_CHECK + CHECK_STEP, HOMM3_CODE("options.soft_shadows"),
       HOMM3_CODE("options.soft_shadows.help"),
       &TAdditions::softShadows },
-    { LEFT, FIRST_CHECK + 2 * CHECK_STEP, HOMM3_CODE("options.opening_movies"),
+    { RIGHT, FIRST_CHECK, HOMM3_CODE("options.opening_movies"),
       HOMM3_CODE("options.opening_movies.help"), NULL },
-    { RIGHT, FIRST_CHECK, HOMM3_CODE("options.smooth_battle"),
-      HOMM3_CODE("options.smooth_battle.help"),
-      &TAdditions::smoothBattle },
-    { RIGHT, FIRST_CHECK + CHECK_STEP, HOMM3_CODE("options.turn_order"),
-      HOMM3_CODE("options.turn_order.help"),
-      &TAdditions::turnOrder },
-    { RIGHT, FIRST_CHECK + 2 * CHECK_STEP, HOMM3_CODE("options.kills"),
-      HOMM3_CODE("options.kills.help"),
-      &TAdditions::killsInEstimate },
-    { RIGHT, LAST_CHECK, HOMM3_CODE("options.button_hints"),
+    { RIGHT, FIRST_CHECK + CHECK_STEP, HOMM3_CODE("options.button_hints"),
       HOMM3_CODE("options.button_hints.help"),
       &TAdditions::buttonHints }
 };
@@ -104,10 +94,9 @@ TMoreOptionsWindow::TMoreOptionsWindow()
     Widgets.push_back(new textWidget(26, 19, 432, 28, language::Tr("options.more"), "bigfont.fnt",
                                      font::HEADING, NO_WIDGET_ID,
                                      font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
-    addSection(LEFT, UPPER_SECTION, language::Tr("options.picture"));
-    addSection(RIGHT, UPPER_SECTION, language::Tr("options.battle"));
-    addSection(LEFT, LOWER_SECTION, language::Tr("options.adventure_map"));
-    addSection(RIGHT, LOWER_SECTION, language::Tr("options.controller"));
+    addSection(LEFT, UPPER_SECTION, RIGHT + COLUMN_WIDTH - LEFT, language::Tr("options.picture"));
+    addSection(LEFT, LOWER_SECTION, COLUMN_WIDTH, language::Tr("options.adventure_map"));
+    addSection(RIGHT, LOWER_SECTION, COLUMN_WIDTH, language::Tr("options.controller"));
 
     const char* const map[] = { language::Tr("options.off"), language::Tr("options.on"),
                                 language::Tr("options.smooth_map.free") };
@@ -176,7 +165,7 @@ void TMoreOptionsWindow::addBackground()
     Widgets.push_back(new TLeatherArea(LEFT, TITLE_BOTTOM, 437, edgeTop - TITLE_BOTTOM));
     // The upright line, from the picture's part without a crossing one.
     const i32 PART = 180;
-    for (i32 y = TITLE_BOTTOM; y < LINE_TOP; y += PART)
+    for (i32 y = LOWER_SECTION; y < LINE_TOP; y += PART)
         Widgets.push_back(new TPicturePiece(239, y, 4, LINE_TOP - y < PART ? LINE_TOP - y : PART,
                                             PICTURE, 232, 60));
     Widgets.push_back(new TPicturePiece(26, LINE_TOP, 218, 3, PICTURE, 238, 266));
@@ -184,20 +173,21 @@ void TMoreOptionsWindow::addBackground()
 }
 
 // The dark box of the window's title, as small as its corners allow.
-void TMoreOptionsWindow::addSection(i32 x, i32 y, const char* heading)
+void TMoreOptionsWindow::addSection(i32 x, i32 y, i32 width, const char* heading)
 {
     const i32 TITLE_TOP = 18;
     const i32 TITLE_BOTTOM = 47;
     const i32 TITLE_RIGHT = 461;
     const i32 HALF = 12;
-    const i32 WIDTH = COLUMN_WIDTH / 2;
+    const i32 first = width / 2;
+    const i32 second = width - first;
     for (i32 lower = 0; lower < 2; ++lower) {
         const i32 from = lower ? TITLE_BOTTOM - HALF : TITLE_TOP;
-        Widgets.push_back(new TPicturePiece(x, y + lower * HALF, WIDTH, HALF, PICTURE, 24, from));
-        Widgets.push_back(new TPicturePiece(x + WIDTH, y + lower * HALF, WIDTH, HALF, PICTURE,
-                                            TITLE_RIGHT - WIDTH, from));
+        Widgets.push_back(new TPicturePiece(x, y + lower * HALF, first, HALF, PICTURE, 24, from));
+        Widgets.push_back(new TPicturePiece(x + first, y + lower * HALF, second, HALF,
+                                            PICTURE, TITLE_RIGHT - second, from));
     }
-    Widgets.push_back(new textWidget(x + 2, y, COLUMN_WIDTH - 4, 2 * HALF, heading,
+    Widgets.push_back(new textWidget(x + 2, y, width - 4, 2 * HALF, heading,
                                      "medfont.fnt", font::HEADING, NO_WIDGET_ID,
                                      font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
 }
@@ -267,7 +257,9 @@ bool TMoreOptionsWindow::choose(i32 id)
     } else if (id >= POINTER_SPEED_FIRST_ID && id < POINTER_SPEED_FIRST_ID + 3) {
         wanted.pointerSpeed = id - POINTER_SPEED_FIRST_ID;
     } else if (id == ORIGINAL_ID || id == DEFAULT_ID) {
-        wanted = id == ORIGINAL_ID ? OriginalAdditions() : DefaultAdditions();
+        // Combat Options has a Default of its own.
+        wanted = id == ORIGINAL_ID ? OriginalAdditions()
+                                   : WithBattleOf(DefaultAdditions(), gAdditions);
         gConfig.AutoSave = 1;
         giShowIntro = 1;
         WriteShowIntro();
