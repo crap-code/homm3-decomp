@@ -11,6 +11,9 @@
 #include <SDL3/SDL.h>
 #include <switch.h>
 
+#include <fcntl.h>
+#include <sys/iosupport.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -22,6 +25,32 @@
 #include <utility>
 
 namespace {
+
+// The console lets nobody read a file that is open for writing. So the log is
+// open only while a line is written: it can be read while the game runs, and
+// is whole after a crash.
+const char kLog[] = "/switch/homm3/log.txt";
+
+ssize_t writeLog(struct _reent*, void*, const char* text, size_t length)
+{
+    const int file = open(kLog, O_WRONLY | O_CREAT | O_APPEND, 0666);
+    if (file >= 0) {
+        write(file, text, length);
+        close(file);
+    }
+    // A line that finds the file with a reader is lost, not the stream.
+    return static_cast<ssize_t>(length);
+}
+
+void openLog()
+{
+    static devoptab_t device = {};
+    device.name = "log";
+    device.write_r = writeLog;
+    unlink(kLog);
+    devoptab_list[STD_ERR] = &device;
+    std::setvbuf(stderr, nullptr, _IOLBF, 4096);
+}
 
 // The console's own window for errors, which needs none of the program's.
 void showError(const char* title, const char* text)
@@ -196,8 +225,7 @@ int __wrap_main(int argc, char** argv)
     // Beside the game, for what goes wrong before and after its window.
     mkdir("/switch", 0777);
     mkdir("/switch/homm3", 0777);
-    if (std::freopen("/switch/homm3/log.txt", "w", stderr))
-        std::setvbuf(stderr, nullptr, _IOLBF, 4096);
+    openLog();
     platform::console::openOverlay();
     mkdir("/switch/homm3-saves", 0777);
     setenv("HOMM3_DATA", "/switch/homm3", 1);

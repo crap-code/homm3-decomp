@@ -8,7 +8,8 @@ Docker. On the SD card:
 
 ```text
 /switch/homm3/         homm3.nro, and Data, Maps and Mp3 of an installed Complete
-                       log.txt, what went wrong in the last run
+                       log.txt, what went wrong in the last run; it can be
+                       read while the game runs
 /switch/homm3-saves/   a folder for each user of the console: Games, registry.reg
                        and profile.txt with the user's nickname
 ```
