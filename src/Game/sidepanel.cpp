@@ -12,6 +12,8 @@
 #include "wingraph.h"
 #include "winmgr.h"
 
+#include "Platform/Focus.h"
+
 #include <cstdio>
 #include <vector>
 
@@ -25,9 +27,9 @@ const i32 ROW = 70;
 const i32 FIRST_ROW = 30;
 const i32 ROWS = 8;
 const i32 BAND = 6;
-// A portrait and, on both sides, its frame of 2 and a band. A display of 16:10
+// A portrait and, on both sides, its frame of 1 and a band. A display of 16:10
 // has room for just that.
-const i32 ORDER_WIDTH = PORTRAIT_WIDTH + 2 * (BAND + 2);
+const i32 ORDER_WIDTH = PORTRAIT_WIDTH + 2 * (BAND + 1);
 // How far the two sides stand apart, where there is room.
 const i32 LONGEST_SHIFT = 40;
 
@@ -86,9 +88,8 @@ const char* headingOf(i32 side)
 //           [portrait]|
 //     |[portrait]
 //
-// The frame is gold around the one that acts, and thick and cyan around the one
-// under the pointer, in each of its turns: its outline on the battlefield shines
-// between that color and a darker one.
+// The frame is gold around the one that acts. The one under the pointer has the
+// light of the focus around it, in each of its turns.
 void drawOrder(const std::vector<TShownTurn>& order)
 {
     // Between the picture's edge and the end of the display.
@@ -108,23 +109,26 @@ void drawOrder(const std::vector<TShownTurn>& order)
         const i32 x = first + (defends ? shift : 0);
         portraits->DrawInterface(order[i].creature + 2, 0, 0, PORTRAIT_WIDTH, PORTRAIT_HEIGHT,
                                  &canvas, x, y, false);
-        const u16 frame = order[i].pointedAt ? shade(0, 255, 255)
-            : order[i].acts ? shade(255, 226, 140) : colorOf(order[i].side);
+        const u16 frame = order[i].acts ? shade(255, 226, 140) : colorOf(order[i].side);
         canvas.FrameRect(x - 1, y - 1, PORTRAIT_WIDTH + 2, PORTRAIT_HEIGHT + 2, frame);
-        canvas.FillRect(defends ? x + PORTRAIT_WIDTH + 2 : x - 2 - BAND, y - 2, BAND,
-                        PORTRAIT_HEIGHT + 4, colorOf(order[i].side));
-        if (order[i].acts || order[i].pointedAt)
-            canvas.FrameRect(x - 2, y - 2, PORTRAIT_WIDTH + 4, PORTRAIT_HEIGHT + 4, frame);
-        if (order[i].pointedAt) {
-            canvas.FrameRect(x, y, PORTRAIT_WIDTH, PORTRAIT_HEIGHT, frame);
-            canvas.FrameRect(x + 1, y + 1, PORTRAIT_WIDTH - 2, PORTRAIT_HEIGHT - 2, frame);
-        }
+        canvas.FillRect(defends ? x + PORTRAIT_WIDTH + 1 : x - 1 - BAND, y - 1, BAND,
+                        PORTRAIT_HEIGHT + 2, colorOf(order[i].side));
         char count[16];
         snprintf(count, sizeof(count), "%d", order[i].count);
         smallFont->DrawBoundedString(count, &canvas, x, y + PORTRAIT_HEIGHT - 16,
                                      PORTRAIT_WIDTH - 3, 16, font::WHITE, font::RIGHT_JUSTIFIED);
     }
     ResourceManager::Dispose(portraits);
+    // Over the portraits beside it, too.
+    const platform::LitPicture lit = { canvas.GetMap(), canvas.GetPitch() / static_cast<i32>(sizeof(u16)),
+                                       painting.X(), 0, painting.X() + screenMargin() - EDGE, SCREEN_HEIGHT };
+    for (size_t i = 0; i < order.size(); ++i) {
+        if (!order[i].pointedAt)
+            continue;
+        const i32 x = first + (order[i].side == COMBAT_DEFENDER ? shift : -BAND);
+        platform::drawLight(lit, x - 1, FIRST_ROW + static_cast<i32>(i) * ROW - 1,
+                            PORTRAIT_WIDTH + 2 + BAND, PORTRAIT_HEIGHT + 2);
+    }
     painting.Show();
 }
 
