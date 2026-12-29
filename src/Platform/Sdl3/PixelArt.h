@@ -20,9 +20,16 @@ void destroyPixelArt(PixelArt* art);
 
 // Pixels of 5, 6 and 5 bits, without gaps between the lines.
 bool updatePixelArt(PixelArt& art, const void* pixels);
+// Out of focus, 0 to 1, at the upper and the lower edge of a part.
+struct Softness {
+    float atTop;
+    float atBottom;
+};
+
 // In the middle of the window, as large as fits; or only these parts of the
 // picture, where they lie then.
-bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts = nullptr, i32 count = 0);
+bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts = nullptr, i32 count = 0,
+                  const Softness* soft = nullptr);
 
 }
 

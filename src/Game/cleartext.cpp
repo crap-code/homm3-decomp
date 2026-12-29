@@ -88,10 +88,18 @@ TNote::TNote(i32 at, i32 x, i32 y, i32 width, i32 height, bool wanted)
     : m_place(at)
 {
     TNoted& noted = g_noted[at];
+    m_had.swap(noted.has);
     noted.has.clear();
-    if (!wanted || !atmosphere::On())
+    if (!wanted || !atmosphere::On()) {
+        m_had.clear();
         return;
+    }
+    const i32 oldX = noted.x;
+    const i32 oldY = noted.y;
+    const i32 oldWidth = noted.width;
     place(noted, x, y, width, height);
+    if (noted.x != oldX || noted.y != oldY || noted.width != oldWidth || m_had.size() != sizeOf(noted))
+        m_had.clear();
     copyScreen(noted, m_before);
 }
 
@@ -100,10 +108,15 @@ TNote::~TNote()
     if (m_before.empty())
         return;
     TNoted& noted = g_noted[m_place];
-    copyScreen(noted, noted.pixels);
+    // The same text over itself changes nothing, and is still there.
     noted.has.resize(m_before.size());
+    for (size_t i = 0; i < m_had.size(); ++i)
+        noted.has[i] = m_had[i] && noted.pixels[i] == m_before[i];
+    if (m_had.empty())
+        std::fill(noted.has.begin(), noted.has.end(), static_cast<u8>(0));
+    copyScreen(noted, noted.pixels);
     for (size_t i = 0; i < m_before.size(); ++i)
-        noted.has[i] = noted.pixels[i] != m_before[i];
+        noted.has[i] = noted.pixels[i] != m_before[i] || (noted.has[i] != 0);
 }
 
 void Note(i32 at, const Bitmap16Bit& picture, i32 x, i32 y, i32 clear)

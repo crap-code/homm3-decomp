@@ -41,6 +41,7 @@ private:
 
     i32 m_place;
     std::vector<u16> m_before;
+    std::vector<u8> m_had;  // what was noted there before
 };
 
 // Notes a picture that lies there, without what has the color clear. The place

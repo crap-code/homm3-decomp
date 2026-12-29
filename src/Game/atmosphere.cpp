@@ -43,7 +43,7 @@ const char FILE_NAME[] = ".\\atmosphere.ini";
 const AtmosphereConfig DEFAULTS = {
     1, 0.20f, 0.8f, 1, 1, 0.8f,
     1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 0.46f, 0.8f, 1, 33, 6,
-    0.25f, 0.45f, 1.3f, 0.30f, 0.10f, 1, 1,
+    1, 0.45f, 1.3f, 0.30f, 0.10f, 1, 1,
     0, 0.35f, 1.3f, 0.08f
 };
 
@@ -150,7 +150,8 @@ public:
 
 private:
     RECT area() const;
-    void grade(platform::OverlayPainter& painter, const RECT& area);
+    void soften(platform::OverlayPainter& painter, const RECT& area) const;
+    void grade(const RECT& area);
 
     TLightBatch m_batch;
     TParticles m_particles;
@@ -218,11 +219,31 @@ float darkness()
     return 1 - config.dimScreen * (1 - std::clamp(light, 0.0f, 1.0f));
 }
 
+// Out of focus at the top and the bottom, as a small thing is close by. It
+// replaces the picture there, so it comes before every light.
+void TAtmosphere::soften(platform::OverlayPainter& painter, const RECT& area) const
+{
+    const float soft = m_view == ATMOSPHERE_MAP ? config.mapSoftEdges : config.softEdges;
+    if (soft > 0) {
+        // Two steps, so that it ends without a line to be seen.
+        const float middle = soft * 0.5f;
+        const i32 edge = (area.bottom - area.top) / 18;
+        const RECT above[] = { { area.left, area.top, area.right, area.top + edge },
+                               { area.left, area.top + edge, area.right, area.top + 2 * edge } };
+        const RECT below[] = { { area.left, area.bottom - 2 * edge, area.right, area.bottom - edge },
+                               { area.left, area.bottom - edge, area.right, area.bottom } };
+        painter.blur(above[0], soft, middle);
+        painter.blur(above[1], middle, 0);
+        painter.blur(below[0], 0, middle);
+        painter.blur(below[1], middle, soft);
+    }
+}
+
 // Highlights gain more from a factor and shadows more from a sum:
 //
 //     red    x 1.08  + 0
 //     blue   x 0.99  + 9
-void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
+void TAtmosphere::grade(const RECT& area)
 {
     const float left = static_cast<float>(area.left - screenMargin());
     const float right = static_cast<float>(area.right - screenMargin());
@@ -240,21 +261,6 @@ void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
         m_batch.Use(LIGHT_PLAIN, platform::overlayAdds);
         const u32 cool = lightColor(0x200c58, 0.11f * strength * m_strength);
         m_batch.Rect(left, top, right, bottom, cool, cool);
-    }
-    const float soft = m_view == ATMOSPHERE_MAP ? config.mapSoftEdges : config.softEdges;
-    if (soft > 0) {
-        m_batch.Flush();
-        // Two steps, so that it ends without a line to be seen.
-        const float middle = soft * 0.3f;
-        const i32 edge = (area.bottom - area.top) / 18;
-        const RECT above[] = { { area.left, area.top, area.right, area.top + edge },
-                               { area.left, area.top + edge, area.right, area.top + 2 * edge } };
-        const RECT below[] = { { area.left, area.bottom - 2 * edge, area.right, area.bottom - edge },
-                               { area.left, area.bottom - edge, area.right, area.bottom } };
-        painter.blur(above[0], soft, middle);
-        painter.blur(above[1], middle, 0);
-        painter.blur(below[0], 0, middle);
-        painter.blur(below[1], middle, soft);
     }
     if (config.vignette > 0) {
         m_batch.Use(LIGHT_VIGNETTE, platform::overlayBlends);
@@ -293,6 +299,7 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
 
     const RECT view = area();
     painter.clip(view);
+    soften(painter, view);
     m_batch.Begin(painter, static_cast<float>(screenMargin()));
     if (m_view == ATMOSPHERE_MAP)
         map_light::PaintDusk(m_batch, m_dark);
@@ -300,7 +307,7 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
         town_light::PaintDusk(m_batch, m_dark);
     else
         battle_light::PaintDusk(m_batch, m_dark);
-    grade(painter, view);
+    grade(view);
     m_particles.Update(seconds);
     float shiftX = 0;
     float shiftY = 0;
