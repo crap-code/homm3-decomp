@@ -807,7 +807,7 @@ public:
     void CycleCombatScreen();
     i32 DrawCreature(const CSprite* sprite, i32 sequence, i32 frame,
                      i32 x, i32 y, struct SLimitData* psLimitData,
-                     i32 id, bool isFlipped, i32 iColor);
+                     i32 id, bool isFlipped, i32 iColor, bool shadow = true);
     i32 DrawCreatureAlpha(const CSprite* sprite, i32 sequence, i32 frame,
                           i32 x, i32 y, SLimitData* psLimitData,
                           bool isFlipped, i32 iColor);
@@ -1075,7 +1075,7 @@ public:
                 i32 iAngleDistortMin, i32 iAngleDistortMax,
                 i32 iSegmentLength, i32 iDrawsPerSegment,
                 i32 bDistortAlways, i32 iDelay,
-                i32 bFlashLighten);
+                i32 bFlashLighten, bool hidden = false);
     void DoLuck(i32 iTargetGroup, i32 iTargetIndex);
     void display_failure_reason(SpellID spell, utf8::View msg,
                                 i32 hex);

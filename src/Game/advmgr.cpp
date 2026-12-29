@@ -16,6 +16,7 @@
 #include "bitmap16.h"
 #include "csprite.h"
 #include "mapcell.h"
+#include "maplight.h"
 #include "hero.h"
 #include "town.h"
 #include "castle.h"
@@ -3513,9 +3514,14 @@ void advManager::DrawSquares(i32 start_x, i32 start_y, i32 z, const RECT& square
         }
     }
 
-    for (y = squares.top; y <= squares.bottom; ++y) {
-        for (x = squares.left; x <= squares.right; ++x)
-            DrawAdvObjShadow(start_x + x, start_y + y, z, x, y);
+    if (map_light::CastsShadows()) {
+        const RECT view = { mapViewLeft(), 0, mapViewRight(), ADVENTURE_VIEW_HEIGHT };
+        map_light::DrawShadows(start_x, start_y, z, g_mapStrip ? *g_mapStrip : view);
+    } else {
+        for (y = squares.top; y <= squares.bottom; ++y) {
+            for (x = squares.left; x <= squares.right; ++x)
+                DrawAdvObjShadow(start_x + x, start_y + y, z, x, y);
+        }
     }
 
     if (bShowRoute && !gbDrawingPuzzle) {
@@ -3578,6 +3584,7 @@ void advManager::CompleteDraw(i32 start_x, i32 start_y, i32 z, bool bForceDraw, 
 
     const RECT squares = { -1, -1, drawwidth, drawheight };
     DrawSquares(start_x, start_y, z, squares);
+    map_light::MapDrawn();
     KeepMapPicture();
 
     DrawAdventureMapGems();
@@ -7706,6 +7713,7 @@ bool advManager::SlideMap()
     g_mapPicture.animation = animCtr;
     g_mapPicture.colors = glTimers[GLOBAL_COLOR_CYCLE_TIMER_SLOT];
     grabMapPicture(mapLeft, mapTop);
+    map_light::MapDrawn();
 
     DrawAdventureMapGems();
     PollSound();

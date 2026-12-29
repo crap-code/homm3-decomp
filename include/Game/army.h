@@ -431,6 +431,7 @@ public:
     void Cure(i32 level, i32 iSpellPower, const hero* casting_hero);
     i32 CanFit(i32 destIndex, i32 bAllowShifting,
                i32* iNewDestIndex) const;
+    void AddMovement(i32& x, i32& y) const;
     void DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly);
     enum { PLAY_TO_END = -1 };
     void PlayAnimation(i32 sequence, i32 nframes, i32 start_frame);

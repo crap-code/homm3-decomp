@@ -43,14 +43,17 @@ bool drawsWith(::SDL_Renderer* renderer, const char* name)
     X(PFNGLDISABLEPROC, glDisable) \
     X(PFNGLDISABLEVERTEXATTRIBARRAYPROC, glDisableVertexAttribArray) \
     X(PFNGLDRAWARRAYSPROC, glDrawArrays) \
+    X(PFNGLENABLEPROC, glEnable) \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
     X(PFNGLGENBUFFERSPROC, glGenBuffers) \
     X(PFNGLGENTEXTURESPROC, glGenTextures) \
     X(PFNGLGETERRORPROC, glGetError) \
     X(PFNGLGETPROGRAMIVPROC, glGetProgramiv) \
     X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) \
+    X(PFNGLGETVERTEXATTRIBIVPROC, glGetVertexAttribiv) \
     X(PFNGLLINKPROGRAMPROC, glLinkProgram) \
     X(PFNGLPIXELSTOREIPROC, glPixelStorei) \
+    X(PFNGLSCISSORPROC, glScissor) \
     X(PFNGLSHADERSOURCEPROC, glShaderSource) \
     X(PFNGLTEXIMAGE2DPROC, glTexImage2D) \
     X(PFNGLTEXPARAMETERIPROC, glTexParameteri) \
@@ -111,7 +114,8 @@ void main()
 )";
 
 const GLuint kCorner = 0;
-// SDL's renderer uses the first four and leaves some enabled.
+// SDL's renderer uses the first four and leaves some enabled. It does not enable
+// them again by itself, so they are put back for what it draws over the picture.
 const GLuint kAttributes = 4;
 
 }
@@ -217,7 +221,7 @@ bool updatePixelArt(PixelArt& art, const void* pixels)
     return true;
 }
 
-bool drawPixelArt(PixelArt& art)
+bool drawPixelArt(PixelArt& art, const ::SDL_Rect* part)
 {
     i32 windowWidth;
     i32 windowHeight;
@@ -233,20 +237,43 @@ bool drawPixelArt(PixelArt& art)
     const i32 height = static_cast<i32>(static_cast<float>(art.height) * scale + kRounding);
 
     const Gl& gl = art.gl;
-    gl.glViewport((windowWidth - width) / 2, (windowHeight - height) / 2, width, height);
+    const i32 left = (windowWidth - width) / 2;
+    const i32 bottom = (windowHeight - height) / 2;
+    gl.glViewport(left, bottom, width, height);
+    if (part) {
+        const auto along = [scale](i32 place) { return static_cast<i32>(static_cast<float>(place) * scale + 0.5f); };
+        const i32 x = along(part->x);
+        const i32 y = along(art.height - part->y - part->h);
+        gl.glEnable(GL_SCISSOR_TEST);
+        gl.glScissor(left + x, bottom + y, along(part->x + part->w) - x,
+                     along(art.height - part->y) - y);
+    } else {
+        gl.glDisable(GL_SCISSOR_TEST);
+    }
     gl.glDisable(GL_BLEND);
     gl.glUseProgram(art.program);
     gl.glUniform2f(art.shown, static_cast<float>(width) / scale,
                    static_cast<float>(height) / scale);
     gl.glActiveTexture(GL_TEXTURE0);
     gl.glBindTexture(GL_TEXTURE_2D, art.texture);
-    for (GLuint attribute = 0; attribute < kAttributes; ++attribute)
+    GLint enabled[kAttributes];
+    for (GLuint attribute = 0; attribute < kAttributes; ++attribute) {
+        gl.glGetVertexAttribiv(attribute, GL_VERTEX_ATTRIB_ARRAY_ENABLED, &enabled[attribute]);
         gl.glDisableVertexAttribArray(attribute);
+    }
     gl.glBindBuffer(GL_ARRAY_BUFFER, art.corners);
     gl.glEnableVertexAttribArray(kCorner);
     gl.glVertexAttribPointer(kCorner, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
     gl.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     gl.glBindBuffer(GL_ARRAY_BUFFER, 0);
+    for (GLuint attribute = 0; attribute < kAttributes; ++attribute) {
+        if (enabled[attribute])
+            gl.glEnableVertexAttribArray(attribute);
+        else
+            gl.glDisableVertexAttribArray(attribute);
+    }
+    if (part)
+        gl.glDisable(GL_SCISSOR_TEST);
     return true;
 }
 

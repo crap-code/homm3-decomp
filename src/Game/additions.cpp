@@ -4,6 +4,7 @@
 #include "Platform/Window.h"
 
 #include "advmgr.h"
+#include "atmosphere.h"
 #include "winmgr.h"
 
 TAdditions gAdditions = DefaultAdditions();
@@ -19,6 +20,7 @@ struct TSetting {
 const TSetting g_settings[] = {
     { "Wide Screen", &TAdditions::wideScreen, 1 },
     { "Soft Shadows", &TAdditions::softShadows, 1 },
+    { "Atmosphere", &TAdditions::atmosphere, 1 },
     { "Smooth Map", &TAdditions::smoothMap, 1 },
     { "Free Map Scroll", &TAdditions::freeScroll, 1 },
     { "Autosave Turn Start", &TAdditions::autosaveStart, 1 },
@@ -45,6 +47,7 @@ TAdditions DefaultAdditions()
     TAdditions additions = OriginalAdditions();
     additions.wideScreen = HOMM3_WIDE_SCREEN;
     additions.softShadows = HOMM3_DIALOG_EFFECTS;
+    additions.atmosphere = HOMM3_ATMOSPHERE;
     additions.smoothMap = HOMM3_SMOOTH_MAP;
     additions.freeScroll = HOMM3_FREE_MAP_SCROLL;
     additions.autosaveStart = HOMM3_CONSOLE_DEFAULTS;
@@ -91,10 +94,13 @@ void WriteAdditions(platform::Settings key)
 void SetAdditions(const TAdditions& additions)
 {
     const bool effects = gAdditions.softShadows != additions.softShadows;
+    const bool light = gAdditions.atmosphere != additions.atmosphere;
     gAdditions = additions;
     tellPlatform();
     if (!gAdditions.smoothMap && gpAdvManager && gpAdvManager->IsBetweenSquares())
         gpAdvManager->AlignMap();
+    if (light)
+        atmosphere::Changed();
     if (effects && gpWindowManager)
         gpWindowManager->DialogEffectsChanged();
 }

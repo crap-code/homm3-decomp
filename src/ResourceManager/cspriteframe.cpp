@@ -1058,12 +1058,64 @@ void CSpriteFrame::Draw(i32 sx, i32 sy, i32 sw, i32 sh,
 //     code        1      4      5       6       7
 //     no outline  3/4    1/2    skip    1/2     3/4
 //     outline     3/4    1/2    color   color   color
+i32 CSpriteFrame::GetSpans(i32 y, TSpan* spans, i32 capacity, ESpan kind) const
+{
+    const bool general = EncodingMethod == eEncodeGeneralRLE;
+    if ((!general && EncodingMethod != eEncodeAdvObjRLE) || y < 0 || y >= CroppedHeight)
+        return 0;
+    const u8* src = map + (general
+        ? static_cast<const TGeneralRLEOffset*>(static_cast<const void*>(map))[y]
+        : static_cast<const TAdvObjRLEOffset*>(static_cast<const void*>(map))[
+              y * (CroppedWidth / static_cast<i32>(kCellWidth))]);
+    const u8 solid = general ? kGeneralRLEOpaqueRunCode : static_cast<u8>(ePackedRleLiteral);
+    const u8 wanted = kind == SPAN_SOLID ? solid
+        : kind == SPAN_SHADOW ? static_cast<u8>(eRleControlShadow50)
+                              : static_cast<u8>(eRleControlShadow75);
+    i32 count = 0;
+    for (i32 x = 0; x < CroppedWidth;) {
+        u8 code = *src++;
+        i32 length;
+        if (general) {
+            length = *src++ + 1;
+        } else {
+            length = (code & kPackedLengthMask) + 1;
+            code >>= kPackedLengthBits;
+        }
+        if (code == solid)
+            src += length;
+        if (code == wanted) {
+            if (count && spans[count - 1].end == x)
+                spans[count - 1].end = x + length;
+            else if (count < capacity)
+                spans[count++] = { x, x + length };
+        }
+        x += length;
+    }
+    return count;
+}
+
+// The same run without the sprite's own shadow: what is under an outline and
+// a shadow stays an outline.
+static u8 WithoutShadow(u8 code)
+{
+    switch (code) {
+    case eRleControlShadow75:
+    case eRleControlShadow50:
+        return 0;
+    case eRleControlOutline6:
+    case eRleControlOutline7:
+        return eRleControlOutline5;
+    default:
+        return code;
+    }
+}
+
 void CSpriteFrame::DrawCreatureImpl(i32 sx, i32 sy, i32 sw, i32 sh,
                                     u16* dst, i32 dx, i32 dy,
                                     i32 dw, i32 dh, i32 dpitch,
                                     TPalette16& pal, bool hflip,
                                     u16 outcolor,
-                                    bool bAlpha) const
+                                    bool bAlpha, bool shadow) const
 {
     typedef u32 TOffset;
     typedef Bitmap16Bit::TPixel TDstPixel;
@@ -1127,6 +1179,8 @@ void CSpriteFrame::DrawCreatureImpl(i32 sx, i32 sy, i32 sw, i32 sh,
                 assert(runLength > 0);
                 if (runLength > remaining)
                     runLength = remaining;
+                if (!shadow)
+                    code = WithoutShadow(code);
                 if (code == kOpaqueRunCode) {
                     u32 count = runLength;
                     if (!bAlpha) {
@@ -1241,6 +1295,8 @@ void CSpriteFrame::DrawCreatureImpl(i32 sx, i32 sy, i32 sw, i32 sh,
                 assert(runLength > 0);
                 if (runLength > remaining)
                     runLength = remaining;
+                if (!shadow)
+                    code = WithoutShadow(code);
                 if (code == kOpaqueRunCode) {
                     u32 count = runLength;
                     if (!bAlpha) {

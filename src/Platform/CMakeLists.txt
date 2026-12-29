@@ -24,6 +24,7 @@ add_library(Platform STATIC
   Posix/Folder.cpp
   Posix/OpenFile.cpp
   Sdl3/Audio.cpp
+  Sdl3/Overlay.cpp
   Sdl3/Window.cpp
   Settings.cpp
   Sound.cpp

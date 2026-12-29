@@ -82,6 +82,7 @@ public:
     virtual void zBufferDraw(u16* zBuffer, i32 id) const;
     virtual void Draw() const;
     void Draw2() const;
+    void DrawShifted(i32 dx, i32 dy) const;
     virtual i32 GetRealWidth() const;
     virtual i32 GetRealHeight() const;
     virtual i32 Main(message& msg);

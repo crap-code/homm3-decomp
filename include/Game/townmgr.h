@@ -26,6 +26,9 @@ class textWidget;
 class town;
 class TResourceDisplay;
 
+// The panorama fills the screen down to the panel with the garrison.
+enum { TOWN_VIEW_HEIGHT = 374 };
+
 // A building in the town panorama. Each has a sprite, an outline, a
 // hotspot and a border.
 class townObject {
@@ -52,6 +55,7 @@ public:
     border* objBorder;
     ~townObject();
     void Draw(i32 incFrame, bool drawHotspots);
+    void DrawFrame(i32 frame);
     void DrawOutline();
     void DrawHotspot();
 };

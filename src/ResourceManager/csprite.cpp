@@ -154,7 +154,7 @@ i32 CSprite::get_memory_usage() const
 void CSprite::DrawCreature(i32 seqnum, i32 framenum, i32 sx, i32 sy,
                            i32 sw, i32 sh, u16* dst,
                            i32 dx, i32 dy, i32 dw, i32 dh, i32 dpitch,
-                           bool hflip, u16 outcolor) const
+                           bool hflip, u16 outcolor, bool shadow) const
 {
     // The sequence tells a stack from the corpse of its kind on its hex.
     const draw_probe::SeeThrough watched(
@@ -162,7 +162,7 @@ void CSprite::DrawCreature(i32 seqnum, i32 framenum, i32 sx, i32 sy,
         dst, dpitch, dx, dy, sw, sh, dw, dh);
     s[seqnum]->f[framenum]->DrawCreature(
         sx, sy, sw, sh, dst, dx, dy, dw, dh, dpitch,
-        *p, hflip, outcolor);
+        *p, hflip, outcolor, shadow);
 }
 
 void CSprite::DrawCreatureAlpha(i32 seqnum, i32 framenum, i32 sx, i32 sy,

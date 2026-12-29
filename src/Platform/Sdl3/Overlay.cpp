@@ -1,0 +1,149 @@
+#include "Overlay.h"
+
+#include "../Host.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace platform::window {
+
+namespace {
+
+SDL_Rect rectOf(const RECT& area)
+{
+    return { static_cast<int>(area.left), static_cast<int>(area.top),
+             static_cast<int>(area.right - area.left), static_cast<int>(area.bottom - area.top) };
+}
+
+SDL_FColor colorOf(u32 color)
+{
+    const auto part = [color](i32 shift) { return static_cast<float>((color >> shift) & 0xff) / 255.0f; };
+    return { part(16), part(8), part(0), part(24) };
+}
+
+SDL_BlendMode modeOf(OverlayBlend blend)
+{
+    switch (blend) {
+    case overlayAdds: return SDL_BLENDMODE_ADD;
+    case overlayMultiplies: return SDL_BLENDMODE_MUL;
+    case overlayBlends: break;
+    }
+    return SDL_BLENDMODE_BLEND;
+}
+
+}
+
+SdlPainter::SdlPainter(SDL_Renderer* renderer, i32 width, i32 height, ShowPicture showPicture)
+    : m_renderer(renderer), m_width(width), m_height(height), m_showPicture(std::move(showPicture))
+{
+    m_vertices.reserve(4096);
+}
+
+SdlPainter::~SdlPainter()
+{
+    for (SDL_Texture* texture : m_textures)
+        SDL_DestroyTexture(texture);
+    SDL_DestroyTexture(m_soft);
+}
+
+void SdlPainter::check(bool done)
+{
+    if (!done)
+        host::report("overlay", "%s", SDL_GetError());
+}
+
+void SdlPainter::begin(const u16* pixels)
+{
+    m_pixels = pixels;
+}
+
+void SdlPainter::end()
+{
+    m_pixels = nullptr;
+    check(SDL_SetRenderClipRect(m_renderer, nullptr));
+}
+
+void SdlPainter::setTexture(i32 index, i32 width, i32 height, const u32* pixels)
+{
+    SDL_Texture*& texture = m_textures[static_cast<std::size_t>(index)];
+    SDL_DestroyTexture(texture);
+    texture = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC,
+                                width, height);
+    check(texture && SDL_UpdateTexture(texture, nullptr, pixels, width * 4)
+          && SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR));
+}
+
+void SdlPainter::clip(const RECT& area)
+{
+    const SDL_Rect rect = rectOf(area);
+    check(SDL_SetRenderClipRect(m_renderer, &rect));
+}
+
+void SdlPainter::triangles(i32 texture, OverlayBlend blend, const OverlayPoint* points,
+                           i32 pointCount, const i32* corners, i32 cornerCount)
+{
+    if (pointCount <= 0 || cornerCount <= 0)
+        return;
+    m_vertices.clear();
+    for (i32 i = 0; i < pointCount; ++i) {
+        const OverlayPoint& point = points[i];
+        m_vertices.push_back({ { point.x, point.y }, colorOf(point.color), { point.u, point.v } });
+    }
+    SDL_Texture* const from = texture == overlayNoTexture
+        ? nullptr : m_textures[static_cast<std::size_t>(texture)];
+    const SDL_BlendMode mode = modeOf(blend);
+    check((from ? SDL_SetTextureBlendMode(from, mode) : SDL_SetRenderDrawBlendMode(m_renderer, mode))
+          && SDL_RenderGeometry(m_renderer, from, m_vertices.data(), pointCount, corners,
+                                cornerCount));
+}
+
+// The mean of the picture in four places a pixel away, one over the other:
+// each gets the weight that leaves all of them alike.
+void SdlPainter::blur(const RECT& area, float atTop, float atBottom)
+{
+    if (!m_pixels)
+        return;
+    if (!m_soft) {
+        m_soft = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
+                                   m_width, m_height);
+        if (!m_soft) {
+            check(false);
+            return;
+        }
+        SDL_SetTextureScaleMode(m_soft, SDL_SCALEMODE_LINEAR);
+        SDL_SetTextureBlendMode(m_soft, SDL_BLENDMODE_BLEND);
+    }
+    const i32 top = std::max(0, static_cast<i32>(area.top) - 2);
+    const i32 bottom = std::min(m_height, static_cast<i32>(area.bottom) + 2);
+    const SDL_Rect rows = { 0, top, m_width, bottom - top };
+    if (rows.h <= 0)
+        return;
+    check(SDL_UpdateTexture(m_soft, &rows, m_pixels + static_cast<std::ptrdiff_t>(top) * m_width,
+                            m_width * 2));
+    static const float shifts[][2] = { { -1.2f, -0.6f }, { 1.2f, 0.6f }, { 0.6f, -1.2f }, { -0.6f, 1.2f } };
+    static const int corners[] = { 0, 1, 2, 2, 1, 3 };
+    const float width = static_cast<float>(m_width);
+    const float height = static_cast<float>(m_height);
+    float weight = 1;
+    for (const float* shift : shifts) {
+        SDL_Vertex quad[4];
+        for (i32 i = 0; i < 4; ++i) {
+            const float x = static_cast<float>(i & 1 ? area.right : area.left);
+            const float y = static_cast<float>(i & 2 ? area.bottom : area.top);
+            quad[i].position = { x, y };
+            quad[i].tex_coord = { (x + shift[0]) / width, (y + shift[1]) / height };
+            quad[i].color = { 1, 1, 1, (i & 2 ? atBottom : atTop) / weight };
+        }
+        check(SDL_RenderGeometry(m_renderer, m_soft, quad, 4, corners, 6));
+        ++weight;
+    }
+}
+
+void SdlPainter::pictureAgain(const RECT& area)
+{
+    const SDL_Rect part = rectOf(area);
+    if (part.w > 0 && part.h > 0)
+        check(m_showPicture(&part));
+}
+
+}

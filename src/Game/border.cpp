@@ -1,4 +1,5 @@
 #include <string>
+#include <algorithm>
 #include <string.h>
 
 #include "border.h"
@@ -292,6 +293,14 @@ void bitmapBorder16::Draw2() const
     if (borderBitmap16)
         borderBitmap16->Draw(0, 0, width, height, gpWindowManager->screenBitmap,
             x, y, false);
+}
+
+// Over Draw2: the picture moved a little, within its own bounds.
+void bitmapBorder16::DrawShifted(i32 dx, i32 dy) const
+{
+    if (borderBitmap16)
+        borderBitmap16->Draw(std::max(0, -dx), std::max(0, -dy), width - abs(dx), height - abs(dy),
+                             gpWindowManager->screenBitmap, x + std::max(0, dx), y + std::max(0, dy), false);
 }
 
 i32 bitmapBorder16::GetRealWidth() const

@@ -46,6 +46,13 @@ target_sources(Heroes3 PRIVATE
   army.cpp
   armygrp.cpp
   additions.cpp
+  atmosphere.cpp
+  battlelight.cpp
+  lightbatch.cpp
+  lightning.cpp
+  maplight.cpp
+  particles.cpp
+  shadowmask.cpp
   hintline.cpp
   lastgame.cpp
   optionparts.cpp
@@ -167,6 +174,7 @@ target_sources(Heroes3 PRIVATE
   tiles.cpp
   town.cpp
   towngatewindow.cpp
+  townlight.cpp
   townmgr.cpp
   tradpost.cpp
   university_window.cpp

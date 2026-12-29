@@ -1,0 +1,396 @@
+#include "atmosphere.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
+#include "Platform/File.h"
+#include "Platform/Overlay.h"
+
+#include "additions.h"
+#include "adventuremapwindow.h"
+#include "advmgr.h"
+#include "backdrop.h"
+#include "battlelight.h"
+#include "cmbtmgr.h"
+#include "combatcontrolsubwindow.h"
+#include "combatwindow.h"
+#include "lightbatch.h"
+#include "maplight.h"
+#include "palette.h"
+#include "particles.h"
+#include "screen.h"
+#include "smackmgr.h"
+#include "townlight.h"
+#include "townmgr.h"
+#include "window.h"
+#include "wingraph.h"
+#include "winmgr.h"
+
+namespace atmosphere {
+
+namespace {
+
+const char FILE_NAME[] = ".\\atmosphere.ini";
+
+const AtmosphereConfig DEFAULTS = {
+    1, 0.45f, 0.8f, 1,
+    0.45f, 0.32f, 0.62f, 0.30f, 0.18f, 1, 1, 0.46f, 33, 6,
+    0.40f, 1, 0, 0.07f, 1, 1,
+    1, 0, 1, 0.06f
+};
+
+struct TSetting {
+    const char* name;
+    float AtmosphereConfig::*value;
+    float largest;
+    const char* note;
+};
+
+const TSetting g_settings[] = {
+    { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on every screen" },
+    { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
+    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom" },
+    { "particles", &AtmosphereConfig::particles, 3, "how many embers, flakes and motes" },
+    { "battle_shadow", &AtmosphereConfig::battleShadow, 0.9f, "darkness of the stacks' shadows" },
+    { "shadow_height", &AtmosphereConfig::shadowHeight, 1, "their length for each pixel of height" },
+    { "shadow_lean", &AtmosphereConfig::shadowLean, 2, "and how far they lean to the side" },
+    { "contact_shadow", &AtmosphereConfig::contactShadow, 0.9f, "darkness under the feet" },
+    { "row_tint", &AtmosphereConfig::rowTint, 0.6f, "haze over the back rows" },
+    { "spell_light", &AtmosphereConfig::spellLight, 1, "glow, rims and swinging shadows" },
+    { "lightning", &AtmosphereConfig::lightning, 1, "0 plays the original's bolts" },
+    { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f, "how dark it gets around a struck stack" },
+    { "hit_stop", &AtmosphereConfig::hitStop, 200, "milliseconds that a blow stands still" },
+    { "shake", &AtmosphereConfig::shake, 24, "pixels" },
+    { "map_shadow", &AtmosphereConfig::mapShadow, 0.9f, "darkness of the objects' shadows" },
+    { "map_light", &AtmosphereConfig::mapLight, 2, "light at fires, lava, mines and towns" },
+    { "map_dusk", &AtmosphereConfig::mapDusk, 1, "evening over the map" },
+    { "map_clouds", &AtmosphereConfig::mapClouds, 0.5f, "darkness of the shadows of clouds" },
+    { "map_water", &AtmosphereConfig::mapWater, 2, "glitter and foam" },
+    { "map_smoke", &AtmosphereConfig::mapSmoke, 2, "volcanoes and the edge of the unknown" },
+    { "town_parallax", &AtmosphereConfig::townParallax, 2, "how far the buildings follow the pointer" },
+    { "town_dusk", &AtmosphereConfig::townDusk, 1, "evening over the town" },
+    { "town_light", &AtmosphereConfig::townLight, 2, "windows and torches" },
+    { "town_rays", &AtmosphereConfig::townRays, 0.5f, "beams of the sun" }
+};
+
+void writeFile()
+{
+    FILE* const file = platform::openFile(FILE_NAME, "w");
+    if (!file)
+        return;
+    fprintf(file, "; The light, depth and weather of \"Atmosphere\" in More Options.\n"
+                  "; 0 turns an effect off. Read again with every new screen; remove the\n"
+                  "; file to begin anew.\n");
+    for (const TSetting& setting : g_settings)
+        fprintf(file, "%-15s = %-6g ; %s, up to %g\n", setting.name,
+                static_cast<double>(config.*setting.value), setting.note,
+                static_cast<double>(setting.largest));
+    fclose(file);
+}
+
+void readFile()
+{
+    config = DEFAULTS;
+    FILE* const file = platform::openFile(FILE_NAME, "r");
+    if (!file) {
+        writeFile();
+        return;
+    }
+    char line[256];
+    while (fgets(line, sizeof(line), file)) {
+        char name[64];
+        float value;
+        if (sscanf(line, " %63[a-z_] = %f", name, &value) != 2 || !(value >= 0))
+            continue;
+        for (const TSetting& setting : g_settings)
+            if (!strcmp(setting.name, name))
+                config.*setting.value = std::min(value, setting.largest);
+    }
+    fclose(file);
+}
+
+const i32 MOST_COVERS = 12;
+
+// The painter may be called at any time, in the middle of the game's work. It
+// has all it needs from here, as it was when the screen was last shown.
+struct TShown {
+    EAtmosphereView view;
+    bool dark;               // a large window dims what is behind it
+    i32 covers;
+    RECT cover[MOST_COVERS];
+};
+TShown g_shown;
+bool g_fading = false;
+
+class TAtmosphere : public platform::Overlay {
+public:
+    TAtmosphere() : m_view(ATMOSPHERE_NONE), m_strength(0), m_last(0) {}
+
+    i32 period() override;
+    void makeTextures(platform::OverlayPainter& painter) override { MakeLightTextures(painter); }
+    bool displaces() override;
+    void displace(u16* pixels, i32 width, i32 height) override;
+    void paint(platform::OverlayPainter& painter) override;
+
+private:
+    RECT area() const;
+    void grade(platform::OverlayPainter& painter, const RECT& area);
+
+    TLightBatch m_batch;
+    TParticles m_particles;
+    EAtmosphereView m_view;
+    float m_strength;
+    u32 m_last;
+};
+
+// It holds arrays of a fixed size, too large to be there while it is off.
+std::unique_ptr<TAtmosphere> g_overlay;
+
+i32 TAtmosphere::period()
+{
+    if (g_shown.view == ATMOSPHERE_NONE)
+        return 0;
+    if (g_shown.view == ATMOSPHERE_BATTLE && battle_light::Busy(platform::overlayClock()))
+        return 16;
+    return 33;
+}
+
+bool TAtmosphere::displaces()
+{
+    return g_shown.view == ATMOSPHERE_BATTLE && !g_shown.covers && !g_fading
+        && battle_light::Shakes(platform::overlayClock());
+}
+
+void TAtmosphere::displace(u16* pixels, i32 width, i32)
+{
+    battle_light::Displace(pixels, width, platform::overlayClock());
+}
+
+// The part of the screen that is a place and not a panel.
+RECT TAtmosphere::area() const
+{
+    const i32 margin = screenMargin();
+    RECT area = { margin, 0, margin + SCREEN_WIDTH, COMBAT_AREA_HEIGHT };
+    if (m_view == ATMOSPHERE_MAP) {
+        area.left = margin + mapViewLeft();
+        area.right = margin + mapViewRight();
+        area.top = ADVENTURE_VIEW_TOP;
+        area.bottom = ADVENTURE_VIEW_BOTTOM;
+    } else if (m_view == ATMOSPHERE_TOWN) {
+        area.bottom = TOWN_VIEW_HEIGHT;
+    }
+    return area;
+}
+
+// Highlights gain more from a factor and shadows more from a sum:
+//
+//     red    x 1.08  + 0
+//     blue   x 0.99  + 9
+void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
+{
+    const float left = static_cast<float>(area.left - screenMargin());
+    const float right = static_cast<float>(area.right - screenMargin());
+    const float top = static_cast<float>(area.top);
+    const float bottom = static_cast<float>(area.bottom);
+    const float strength = m_strength * config.grade;
+    if (strength > 0) {
+        const auto part = [strength](float gain) {
+            return static_cast<u32>(255 * (0.8f + (gain - 1) * strength) + 0.5f);
+        };
+        // With an alpha of 0.8 the factor is the color and 0.2 more.
+        const u32 gain = part(1.08f) << 16 | part(1.04f) << 8 | part(0.985f);
+        m_batch.Use(LIGHT_PLAIN, platform::overlayMultiplies);
+        m_batch.Rect(left, top, right, bottom, lightColor(gain, 0.8f), lightColor(gain, 0.8f));
+        m_batch.Use(LIGHT_PLAIN, platform::overlayAdds);
+        const u32 cool = lightColor(0x200c58, 0.11f * strength);
+        m_batch.Rect(left, top, right, bottom, cool, cool);
+    }
+    if (config.softEdges > 0) {
+        m_batch.Flush();
+        const i32 edge = (area.bottom - area.top) / 10;
+        const float soft = m_strength * config.softEdges;
+        const RECT above = { area.left, area.top, area.right, area.top + edge };
+        const RECT below = { area.left, area.bottom - edge, area.right, area.bottom };
+        painter.blur(above, soft, 0);
+        painter.blur(below, 0, soft);
+    }
+    if (config.vignette > 0) {
+        m_batch.Use(LIGHT_VIGNETTE, platform::overlayBlends);
+        const u32 dark = lightColor(0xffffff, m_strength * config.vignette);
+        m_batch.Rect(left, top, right, bottom, dark, dark);
+    }
+}
+
+void TAtmosphere::paint(platform::OverlayPainter& painter)
+{
+    const u32 now = platform::overlayClock();
+    const float passed = static_cast<float>(now - m_last) / 1000;
+    // After a pause the particles go on where they were.
+    const float seconds = std::min<float>(passed, 0.1f);
+    m_last = now;
+    if (m_view != g_shown.view) {
+        m_view = g_shown.view;
+        m_strength = 0;
+        m_particles.Clear();
+        return;
+    }
+    if (m_view == ATMOSPHERE_NONE)
+        return;
+    const float wanted = g_fading ? 0.0f : g_shown.dark ? 0.4f : 1.0f;
+    if (m_strength < wanted)
+        m_strength = std::min<float>(wanted, m_strength + passed * 2.5f);
+    else
+        m_strength = std::max<float>(wanted, m_strength - passed * 8);
+    if (m_strength <= 0)
+        return;
+
+    const RECT view = area();
+    painter.clip(view);
+    m_batch.Begin(painter, static_cast<float>(screenMargin()));
+    if (m_view == ATMOSPHERE_MAP)
+        map_light::PaintDusk(m_batch, m_strength);
+    else if (m_view == ATMOSPHERE_TOWN)
+        town_light::PaintDusk(m_batch, m_strength);
+    grade(painter, view);
+    m_particles.Update(seconds);
+    float shiftX = 0;
+    float shiftY = 0;
+    if (m_view == ATMOSPHERE_BATTLE) {
+        battle_light::Emit(m_particles, seconds, now);
+        battle_light::Shake(now, shiftX, shiftY);
+    } else if (m_view == ATMOSPHERE_MAP) {
+        map_light::Emit(m_particles, seconds);
+        map_light::Paint(m_batch, m_strength, now);
+    } else if (m_view == ATMOSPHERE_TOWN) {
+        town_light::Emit(m_particles, seconds);
+        town_light::Paint(m_batch, m_strength, now);
+        town_light::ParticleShift(shiftX, shiftY);
+    }
+    m_particles.Draw(m_batch, shiftX, shiftY);
+    if (m_view == ATMOSPHERE_BATTLE)
+        battle_light::Paint(m_batch, m_strength, now);
+    m_batch.Flush();
+    for (i32 i = 0; i < g_shown.covers; ++i)
+        painter.pictureAgain(g_shown.cover[i]);
+}
+
+EAtmosphereView viewOf(const heroWindow* window)
+{
+    if (gpCombatManager && window == gpCombatManager->mainWindow)
+        return ATMOSPHERE_BATTLE;
+    if (gpTownManager && window == gpTownManager->townWindow)
+        return ATMOSPHERE_TOWN;
+    if (gpAdvManager && window == gpAdvManager->advWindow)
+        return ATMOSPHERE_MAP;
+    return ATMOSPHERE_NONE;
+}
+
+void addCover(TShown& shown, i32 x, i32 y, i32 width, i32 height)
+{
+    const i32 left = std::max(0, x + screenMargin());
+    const i32 right = std::min(canvasWidth(), x + width + screenMargin());
+    const i32 top = std::max(0, y);
+    const i32 bottom = std::min(static_cast<i32>(SCREEN_HEIGHT), y + height);
+    if (shown.covers == MOST_COVERS || left >= right || top >= bottom)
+        return;
+    const RECT cover = { left, top, right, bottom };
+    shown.cover[shown.covers++] = cover;
+}
+
+}
+
+AtmosphereConfig config = DEFAULTS;
+
+bool On()
+{
+    return gAdditions.atmosphere != 0;
+}
+
+EAtmosphereView View()
+{
+    return g_shown.view;
+}
+
+void ScreenShown()
+{
+    if (!On()) {
+        platform::setOverlay(NULL);
+        g_overlay.reset();
+        g_shown = TShown();
+        return;
+    }
+    if (!gpWindowManager)
+        return;
+    TShown shown = TShown();
+    for (const heroWindow* w = gpWindowManager->GetTopWindow(); w; w = w->prevWindow) {
+        shown.view = viewOf(w);
+        if (shown.view != ATMOSPHERE_NONE || w->IsFullScreen())
+            break;
+        addCover(shown, w->x, w->y, w->width, w->height);
+    }
+    // A film fills the screen without a window.
+    if (gpWindowManager->isWaitingForFadeIn || (VideoPlaying() && !shown.covers))
+        shown.view = ATMOSPHERE_NONE;
+    shown.dark = BackdropShown();
+    map_light::ScreenShown();
+    if (shown.view == ATMOSPHERE_BATTLE) {
+        // Panels with numbers lie on the battlefield.
+        const TCombatWindow& window = *gpCombatManager->mainWindow;
+        for (const auto& panel : window.m_heroSubWindows)
+            if (panel && panel->IsShown())
+                addCover(shown, panel->X, panel->Y, panel->Width, panel->Height);
+        for (const auto& panel : window.m_creatureSubWindows)
+            if (panel && panel->IsShown())
+                addCover(shown, panel->X, panel->Y, panel->Width, panel->Height);
+    }
+    if (shown.view != ATMOSPHERE_NONE && shown.view != g_shown.view)
+        readFile();
+    g_shown = shown;
+    if (!g_overlay)
+        g_overlay.reset(new TAtmosphere());
+    platform::setOverlay(g_overlay.get());
+}
+
+void Fading(bool fades)
+{
+    g_fading = fades;
+    if (!fades)
+        g_shown.view = ATMOSPHERE_NONE;
+}
+
+void Changed()
+{
+    g_shown.view = ATMOSPHERE_NONE;
+    if (gpCombatManager) {
+        // The haze is in the kept background.
+        gpCombatManager->bBackgroundDrawn = 0;
+    }
+}
+
+float Chance()
+{
+    static u32 seed = 0x9e3779b9;
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return static_cast<float>(seed >> 8) / 16777216.0f;
+}
+
+float Between(float low, float high)
+{
+    return low + (high - low) * Chance();
+}
+
+void BlendPalette(u16* palette, u16 over, u32 strength)
+{
+    for (i32 i = 0; i < PALETTE_COLOR_COUNT; ++i)
+        palette[i] = Blend(palette[i], over, strength);
+}
+
+}

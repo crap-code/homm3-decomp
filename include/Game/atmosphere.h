@@ -1,0 +1,95 @@
+#ifndef HOMM3_ATMOSPHERE_H
+#define HOMM3_ATMOSPHERE_H
+
+#include "fixed_ints.h"
+
+struct SLimitData;
+
+// Light, depth and weather over the original's pictures ("Atmosphere" in More
+// Options). It changes only looks: it draws no random number of the game's,
+// and a battle, a map or a saved game is the same with it and without.
+//
+//     battlelight, maplight, townlight
+//         |                       |
+//         v                       v
+//     into the picture        over the picture (Platform/Overlay.h)
+//     cast shadows, tints,    grade, vignette, glows, bolts, smoke,
+//     rims: hard pixels       clouds, particles: smooth and additive
+//
+// All strengths are of 1 unless a comment says more, and 0 turns an effect
+// off. "atmosphere.ini" in the player's folder has them by name. The game
+// writes it if there is none, and reads it again with every new screen.
+struct AtmosphereConfig {
+    // Every screen.
+    float grade;            // cool shadows, warm lights
+    float vignette;         // how much darker the corners are
+    float softEdges;        // out of focus at the top and the bottom
+    float particles;        // how many embers, flakes, motes
+    // The battle.
+    float battleShadow;     // darkness of the shadows that stacks cast
+    float shadowHeight;     // their length for each pixel of a stack's height
+    float shadowLean;       // how far they lean to the side for each
+    float contactShadow;    // darkness under the feet
+    float rowTint;          // haze over the back rows
+    float spellLight;       // light of spells: glow, rims, swinging shadows
+    float lightning;        // drawn bolts in place of the sprites
+    float strikeDim;        // how dark it gets around a struck stack
+    float hitStop;          // milliseconds that a blow stands still
+    float shake;            // pixels
+    // The adventure map.
+    float mapShadow;        // darkness of the shadows of objects
+    float mapLight;         // pools of light at fires, lava, towns
+    float mapDusk;          // evening over the map
+    float mapClouds;        // darkness of the shadows of clouds
+    float mapWater;         // glitter and foam
+    float mapSmoke;         // volcanoes, chimneys, the edge of the unknown
+    // The town.
+    float townParallax;     // how far the buildings follow the pointer
+    float townDusk;         // evening over the town
+    float townLight;        // windows and torches
+    float townRays;         // beams of the sun
+};
+
+enum EAtmosphereView {
+    ATMOSPHERE_NONE,
+    ATMOSPHERE_BATTLE,
+    ATMOSPHERE_MAP,
+    ATMOSPHERE_TOWN
+};
+
+namespace atmosphere {
+
+extern AtmosphereConfig config;
+
+bool On();
+// The display shows something new: notes what is on top, and where the light
+// has to stay under a window.
+void ScreenShown();
+// The screen goes black: the light goes first, and comes back with the next one.
+void Fading(bool fades);
+// The option, or the file, may have changed.
+void Changed();
+// Which screen the light belongs to now.
+EAtmosphereView View();
+
+// Random numbers of its own: 0 to 1, and between two.
+float Chance();
+float Between(float low, float high);
+
+// 5:6:5 pixels, strength of 256.
+inline u16 Blend(u16 under, u16 over, u32 strength)
+{
+    const u32 MASK = 0x07e0f81f;
+    const u32 share = (strength + 4) >> 3;  // of 32
+    const u32 a = (under | (static_cast<u32>(under) << 16)) & MASK;
+    const u32 b = (over | (static_cast<u32>(over) << 16)) & MASK;
+    const u32 mixed = ((a * (32 - share) + b * share) >> 5) & MASK;
+    return static_cast<u16>(mixed | (mixed >> 16));
+}
+
+// All colors of a palette toward one.
+void BlendPalette(u16* palette, u16 over, u32 strength);
+
+}
+
+#endif

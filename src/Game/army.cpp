@@ -11,6 +11,7 @@
 
 #include "creaturetype.h"
 #include "army.h"
+#include "battlelight.h"
 
 #include "armygrp.h"
 #include "resourcemanager.h"
@@ -465,18 +466,9 @@ void army::SetMorale(const hero* ownerHero, const armyGroup* ownerGroup,
     iMorale = morale;
 }
 
-// Interpolate the walking position and tint the creature's palette for
-// the current effects. Draw the count box on the side with room for it.
-// The hue reflects the balance of helpful and harmful spells.
-void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
+// Where the stack is on its way to the next hex.
+void army::AddMovement(i32& x, i32& y) const
 {
-    if (gpCombatManager->bBattleOver != 0)
-        return;
-    if (gpCombatManager->IsQuickCombat())
-        return;
-    i32 powX;
-    i32 powY;
-
     y += ySpecialMod;
     x += xSpecialMod;
     if (currFrameType == cs_walk && !Is(creatureFlyingArmy)) {
@@ -494,7 +486,6 @@ void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
         case COMBAT_DIRECTION_NORTHEAST:
             x += stepX / 2;
             y -= stepY;
-            giWalkingYMod = -stepY;
             break;
         case COMBAT_DIRECTION_EAST:
             x += stepX;
@@ -502,12 +493,10 @@ void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
         case COMBAT_DIRECTION_SOUTHEAST:
             x += stepX / 2;
             y += stepY;
-            giWalkingYMod = stepY;
             break;
         case COMBAT_DIRECTION_SOUTHWEST:
             x -= stepX / 2;
             y += stepY;
-            giWalkingYMod = stepY;
             break;
         case COMBAT_DIRECTION_WEST:
             x -= stepX;
@@ -515,17 +504,35 @@ void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
         case COMBAT_DIRECTION_NORTHWEST:
             x -= stepX / 2;
             y -= stepY;
-            giWalkingYMod = -stepY;
             break;
         case COMBAT_DIRECTION_WIDE_UPPER:
             y -= stepY;
-            giWalkingYMod = -stepY;
             break;
         case COMBAT_DIRECTION_WIDE_LOWER:
             y += stepY;
-            giWalkingYMod = stepY;
             break;
         }
+    }
+}
+
+// Tint the creature's palette for the current effects. Draw the count box on
+// the side with room for it. The hue reflects the balance of helpful and harmful spells.
+void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
+{
+    if (gpCombatManager->bBattleOver != 0)
+        return;
+    if (gpCombatManager->IsQuickCombat())
+        return;
+    i32 powX;
+    i32 powY;
+
+    if (currFrameType == cs_walk && !Is(creatureFlyingArmy)) {
+        const i32 from = y + ySpecialMod;
+        AddMovement(x, y);
+        if (y != from)
+            giWalkingYMod = y - from;
+    } else {
+        AddMovement(x, y);
     }
 
     if (bNumBoxOnly == 0) {
@@ -573,9 +580,28 @@ void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
         else
             ulx = x - OFFSET_X;
         i32 drawY = y - OFFSET_Y;
-        gpCombatManager->DrawCreature(
-            stdIcon, currFrameType, currFrameIndex, ulx, drawY, NULL,
-            gridIndex, facing == FACING_LEFT, gGamePalette->Palette[iFrameColor]);
+        {
+            const battle_light::TStackColors colors(*this, stdIcon->GetPalette(), y);
+            if (colors.rimX && !gpCombatManager->ComputeExtentOnly) {
+                // The same picture in one color, a little to the side.
+                u16* const palette = stdIcon->GetPalette();
+                TPalette16 own_palette(palette);
+                std::fill(palette, palette + PALETTE_COLOR_COUNT, colors.rimColor);
+                const bool biggest = gpCombatManager->SaveBiggestExtent;
+                gpCombatManager->SaveBiggestExtent = false;
+                gpCombatManager->DrawCreature(
+                    stdIcon, currFrameType, currFrameIndex, ulx + colors.rimX,
+                    drawY + colors.rimY, NULL, gridIndex, facing == FACING_LEFT, 0, false);
+                gpCombatManager->SaveBiggestExtent = biggest;
+                memcpy(palette, own_palette.Palette, sizeof(own_palette.Palette));
+            }
+            gpCombatManager->DrawCreature(
+                stdIcon, currFrameType, currFrameIndex, ulx, drawY, NULL,
+                gridIndex, facing == FACING_LEFT, gGamePalette->Palette[iFrameColor],
+                !battle_light::CastsShadows());
+        }
+        if (gpCombatManager->SaveBiggestExtent)
+            battle_light::IncludeShadow(*this, x, y, gpCombatManager->Extent);
 
         if (palette_was_modified)
             memcpy(stdIcon->GetPalette(), save_palette.Palette, sizeof(save_palette.Palette));

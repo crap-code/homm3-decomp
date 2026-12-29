@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "townlight.h"
 #include "townmgr.h"
 #include "townmgr_globals.h"
 
@@ -924,11 +925,75 @@ townObject::~townObject()
         objHotspot->Dispose();
 }
 
+// The part of a picture that lies inside of the area.
+struct TTownPart {
+    i32 x, y, w, h;
+
+    TTownPart(i32 left, i32 top, i32 width, i32 height, const RECT& area)
+    {
+        x = max(0, static_cast<i32>(area.left) - left);
+        y = max(0, static_cast<i32>(area.top) - top);
+        w = min(width, static_cast<i32>(area.right) - left) - x;
+        h = min(height, static_cast<i32>(area.bottom) - top) - y;
+    }
+    bool IsEmpty() const { return w <= 0 || h <= 0; }
+};
+
+const RECT g_townArea = { 0, 0, SCREEN_WIDTH, TOWN_VIEW_HEIGHT };
+
 void townObject::DrawOutline()
 {
-    if (objOutline && gConfig.TownOutlines)
+    if (!objOutline || !gConfig.TownOutlines)
+        return;
+    i32 dx;
+    i32 dy;
+    town_light::ShiftOf(*this, dx, dy);
+    if (!dx && !dy) {
         objOutline->Draw(0, 0, w, h,
                            gpWindowManager->screenBitmap, x, y, true);
+        return;
+    }
+    const TTownPart part(x + dx, y + dy, w, h, g_townArea);
+    if (!part.IsEmpty())
+        objOutline->Draw(part.x, part.y, part.w, part.h, gpWindowManager->screenBitmap,
+                         x + dx + part.x, y + dy + part.y, true);
+}
+
+// A building that is cut off by the edge of the picture leaves a gap there as it
+// moves inward (town_light). What stood in the gap before goes on standing there.
+//
+//     |####       |  ####         |==####
+//     |####  -->  |  ####   -->   |==####
+void townObject::DrawFrame(i32 frame)
+{
+    i32 dx;
+    i32 dy;
+    town_light::ShiftOf(*this, dx, dy);
+    if (!dx && !dy) {
+        objIcon->Draw(0, frame, 0, 0, objIcon->GetWidth(), objIcon->GetHeight(),
+                      gpWindowManager->screenBitmap, x, y, false, true);
+        return;
+    }
+    const auto draw = [&](i32 left, i32 top, const RECT& area) {
+        const TTownPart part(left, top, w, h, area);
+        if (!part.IsEmpty())
+            objIcon->Draw(0, frame, part.x, part.y, part.w, part.h, gpWindowManager->screenBitmap,
+                          left + part.x, top + part.y, false, true);
+    };
+    RECT gap = g_townArea;
+    if (dx > 0 && x <= 0) {
+        gap.right = dx;
+        draw(x, y, gap);
+    } else if (dx < 0 && x + w >= SCREEN_WIDTH) {
+        gap.left = SCREEN_WIDTH + dx;
+        draw(x, y, gap);
+    }
+    if (dy < 0 && y + h >= TOWN_VIEW_HEIGHT) {
+        gap = g_townArea;
+        gap.top = TOWN_VIEW_HEIGHT + dy;
+        draw(x, y, gap);
+    }
+    draw(x + dx, y + dy, g_townArea);
 }
 
 void townObject::DrawHotspot()
@@ -949,26 +1014,18 @@ void townObject::Draw(i32 incFrame, bool drawHotspots)
         return;
     if (gpTownManager->currTown->townType == eTownDungeon && objId == const_mana_vortex) {
         if (gpTownManager->currTown->HasBuilding(MAGE_GUILD5_ID, false)) {
-            objIcon->Draw(0, GUILD_LIT_FIRST_FRAME, 0, 0,
-                          objIcon->GetWidth(), objIcon->GetHeight(),
-                          gpWindowManager->screenBitmap, x, y, false, true);
+            DrawFrame(GUILD_LIT_FIRST_FRAME);
             if (currFrame != GUILD_LIT_FIRST_FRAME)
-                objIcon->Draw(0, currFrame, 0, 0, objIcon->GetWidth(),
-                              objIcon->GetHeight(),
-                              gpWindowManager->screenBitmap, x, y, false, true);
+                DrawFrame(currFrame);
             if (incFrame == 1) {
                 currFrame++;
                 if (currFrame == GUILD_LIT_FRAME_END)
                     currFrame = GUILD_LIT_FIRST_FRAME;
             }
         } else {
-            objIcon->Draw(0, 0, 0, 0, objIcon->GetWidth(),
-                          objIcon->GetHeight(),
-                          gpWindowManager->screenBitmap, x, y, false, true);
+            DrawFrame(0);
             if (currFrame != 0)
-                objIcon->Draw(0, currFrame, 0, 0, objIcon->GetWidth(),
-                              objIcon->GetHeight(),
-                              gpWindowManager->screenBitmap, x, y, false, true);
+                DrawFrame(currFrame);
             if (incFrame == 1) {
                 currFrame++;
                 if (currFrame == GUILD_LIT_FIRST_FRAME)
@@ -984,13 +1041,9 @@ void townObject::Draw(i32 incFrame, bool drawHotspots)
                 currFrame = 0;
         }
         if (numFrames > 2) {
-            objIcon->Draw(0, 0, 0, 0, objIcon->GetWidth(),
-                          objIcon->GetHeight(),
-                          gpWindowManager->screenBitmap, x, y, false, true);
+            DrawFrame(0);
             if (currFrame != 0)
-                objIcon->Draw(0, currFrame, 0, 0, objIcon->GetWidth(),
-                              objIcon->GetHeight(),
-                              gpWindowManager->screenBitmap, x, y, false, true);
+                DrawFrame(currFrame);
             if (incFrame == 1) {
                 currFrame++;
                 if (currFrame == numFrames)
@@ -998,13 +1051,9 @@ void townObject::Draw(i32 incFrame, bool drawHotspots)
             }
         } else {
             if (numFrames == 0)
-                objIcon->Draw(0, 0, 0, 0,
-                              objIcon->GetWidth(), objIcon->GetHeight(),
-                              gpWindowManager->screenBitmap, x, y, false, true);
+                DrawFrame(0);
             else
-                objIcon->Draw(0, currFrame, 0, 0,
-                              objIcon->GetWidth(), objIcon->GetHeight(),
-                              gpWindowManager->screenBitmap, x, y, false, true);
+                DrawFrame(currFrame);
         }
     }
     if (g_outlinedTownObjectId == objId)
@@ -1718,7 +1767,7 @@ void townManager::SetupTown(bool fade)
 
         townBank->Update(true, false);
         messageText = language::FormatText("%sBack.pcx", g_townBackgroundPrefix[currTown->townType]);
-        panorama = new bitmapBorder16(0, 0, SCREEN_WIDTH, 374,
+        panorama = new bitmapBorder16(0, 0, SCREEN_WIDTH, TOWN_VIEW_HEIGHT,
                                      TTownScreenWindow::PANORAMA_ID, messageText, widget::BITMAP_BORDER);
         numObjects = 0;
         for (i = 0; i < MAX_BUILDING_TYPE; i++) {
@@ -4015,7 +4064,10 @@ i32 townManager::Main(message& msg)
         i32 interval = now - glTimers[GLOBAL_ANIMATION_TIMER_SLOT];
         glTimers[GLOBAL_ANIMATION_TIMER_SLOT] +=
             max(TOWN_ANIMATION_INTERVAL, interval);
+        town_light::Follow();
         DrawTown(1, 1, false);
+    } else if (town_light::Follow()) {
+        DrawTown(1, 0, false);
     }
 
     switch (msg.id) {
@@ -4892,14 +4944,20 @@ void townManager::DrawTown(i32 update, i32 incFrame, bool drawHotspots)
                        * sizeof(townWindow->zBuffer[0]));
     gpMouseManager->Disable();
     panorama->Draw2();
+    i32 panoramaX;
+    i32 panoramaY;
+    town_light::PanoramaShift(panoramaX, panoramaY);
+    if (panoramaX || panoramaY)
+        panorama->DrawShifted(panoramaX, panoramaY);
     PollSound();
     for (i32 i = 0; i < numObjects; i++) {
         objects[i]->Draw(incFrame, drawHotspots);
         PollSound();
     }
+    town_light::TownDrawn();
     gpMouseManager->Enable();
     if (update)
-        gpWindowManager->UpdateScreen(0, 0, SCREEN_WIDTH, 374);
+        gpWindowManager->UpdateScreen(0, 0, SCREEN_WIDTH, TOWN_VIEW_HEIGHT);
 }
 
 TBuyBuildWindow::TBuyBuildWindow(i32 x2, i32 y2, i32 Id)
@@ -5236,6 +5294,8 @@ void townManager::BuildObj(i32 buildingId)
     if (currTown->HasBuilding(buildingId, true))
         return;
 
+    // The new building appears in its own place.
+    town_light::Settle();
     DrawTown(1, 1, false);
 
     i32 builtId = currTown->BuildBuilding(buildingId, true, true);

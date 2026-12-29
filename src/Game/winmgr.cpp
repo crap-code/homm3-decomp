@@ -6,6 +6,8 @@
 #include "winmgr.h"
 
 #include "additions.h"
+#include "atmosphere.h"
+#include "battlelight.h"
 #include "backdrop.h"
 #include "bitmap16.h"
 #include "bitmap816.h"
@@ -845,6 +847,8 @@ void heroWindowManager::BlitToScreenWithPointer(i32 x, i32 y, i32 w, i32 h)
     tempRect.right = x + w;
     tempRect.bottom = y + h;
     RobAppBlit(&tempRect);
+    battle_light::Shown(tempRect);
+    atmosphere::ScreenShown();
     redraw_check::shown();
 }
 
@@ -854,7 +858,9 @@ void heroWindowManager::FadeScreen(i32 inOut, i32 speed, bool expect_fadein)
     if (inOut == FADE_TO_BLACK) {
         if (expect_fadein)
             gpMouseManager->HidePointer();
+        atmosphere::Fading(true);
         FadeToBlack(speed, expect_fadein);
+        atmosphere::Fading(false);
         if (expect_fadein)
             isWaitingForFadeIn = true;
     } else {
