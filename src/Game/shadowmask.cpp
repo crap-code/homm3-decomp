@@ -150,23 +150,45 @@ void TShadowMask::Paste(const TShadowMask& from, SLimitData part, i32 dx, i32 dy
     m_empty = false;
 }
 
+namespace {
+
+const i32 LANES = 16;
+
+// A loop of one length without a branch, which compilers turn into vector
+// instructions. Where the mask is empty the pixels stay as they are.
+void blendLanes(u16* pixels, const u8* mask, u16 color)
+{
+    u16 under[LANES];
+    u8 dark[LANES];
+    memcpy(under, pixels, sizeof(under));
+    memcpy(dark, mask, sizeof(dark));
+    for (i32 i = 0; i < LANES; ++i)
+        under[i] = atmosphere::Blend(under[i], color, dark[i]);
+    memcpy(pixels, under, sizeof(under));
+}
+
+}
+
 void TShadowMask::Blend(Bitmap16Bit* bitmap, u16 color, SLimitData part) const
 {
     if (m_empty || m_mask.empty())
         return;
     part.Clip(m_area);
+    const i32 last = part.iMaxX - m_area.iMinX;
     for (i32 y = part.iMinY; y <= part.iMaxY; ++y) {
         const u8* const mask = &m_mask[static_cast<size_t>(y - m_area.iMinY) * m_width];
         u16* const pixels = bitmap->GetMap(m_area.iMinX, y);
-        const i32 last = part.iMaxX - m_area.iMinX;
-        for (i32 x = part.iMinX - m_area.iMinX; x <= last; ++x) {
-            // Most of the ground has no shadow.
-            u64 eight;
-            while (x + 7 <= last && (memcpy(&eight, mask + x, 8), !eight))
-                x += 8;
-            if (x <= last && mask[x])
-                pixels[x] = atmosphere::Blend(pixels[x], color, mask[x]);
+        i32 x = part.iMinX - m_area.iMinX;
+        for (; x + LANES - 1 <= last; x += LANES) {
+            // Much of the ground has no shadow.
+            u64 any[2];
+            memcpy(any, mask + x, sizeof(any));
+            if (any[0] | any[1])
+                blendLanes(pixels + x, mask + x, color);
         }
+        for (; x <= last; ++x)
+            if (mask[x])
+                pixels[x] = atmosphere::Blend(pixels[x], color, mask[x]);
     }
 }
 
