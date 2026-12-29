@@ -109,16 +109,40 @@ void TShadowMask::Contact(float x, float y, float radiusX, float radiusY, float 
     m_empty = false;
 }
 
-void TShadowMask::Blend(Bitmap16Bit* bitmap, u16 color) const
+// 1 2 1 in both directions.
+void TShadowMask::Soften()
+{
+    const i32 height = m_area.Height();
+    if (m_empty || m_width < 3 || height < 3)
+        return;
+    m_before = m_mask;
+    for (i32 y = 1; y + 1 < height; ++y) {
+        const u8* const row = &m_before[static_cast<size_t>(y) * m_width];
+        const u8* const above = row - m_width;
+        const u8* const below = row + m_width;
+        u8* const to = &m_mask[static_cast<size_t>(y) * m_width];
+        i32 left = above[0] + 2 * row[0] + below[0];
+        i32 middle = above[1] + 2 * row[1] + below[1];
+        for (i32 x = 1; x + 1 < m_width; ++x) {
+            const i32 right = above[x + 1] + 2 * row[x + 1] + below[x + 1];
+            to[x] = static_cast<u8>((left + 2 * middle + right + 8) / 16);
+            left = middle;
+            middle = right;
+        }
+    }
+}
+
+void TShadowMask::Blend(Bitmap16Bit* bitmap, u16 color, SLimitData part) const
 {
     if (m_empty || m_mask.empty())
         return;
-    const u8* mask = m_mask.data();
-    for (i32 y = m_area.iMinY; y <= m_area.iMaxY; ++y) {
+    part.Clip(m_area);
+    for (i32 y = part.iMinY; y <= part.iMaxY; ++y) {
+        const u8* const mask = &m_mask[static_cast<size_t>(y - m_area.iMinY) * m_width];
         u16* const pixels = bitmap->GetMap(m_area.iMinX, y);
-        for (i32 x = 0; x < m_width; ++x, ++mask)
-            if (*mask)
-                pixels[x] = atmosphere::Blend(pixels[x], color, *mask);
+        for (i32 x = part.iMinX - m_area.iMinX; x <= part.iMaxX - m_area.iMinX; ++x)
+            if (mask[x])
+                pixels[x] = atmosphere::Blend(pixels[x], color, mask[x]);
     }
 }
 

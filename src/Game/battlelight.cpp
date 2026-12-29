@@ -246,9 +246,16 @@ void cast(army& stack, i32 x, i32 y)
                        settings().contactShadow);
 }
 
-void finishShadows()
+// A pixel around the area is known too, for soft edges.
+void beginShadows(const SLimitData& area)
 {
-    g_mask.Blend(gpWindowManager->screenBitmap, pack(0x0c0a22));
+    g_mask.Begin(SLimitData(area.iMinX - 1, area.iMinY - 1, area.iMaxX + 1, area.iMaxY + 1));
+}
+
+void finishShadows(const SLimitData& area)
+{
+    g_mask.Soften();
+    g_mask.Blend(gpWindowManager->screenBitmap, pack(0x0c0a22), area);
 }
 
 struct TEffectLight {
@@ -395,7 +402,7 @@ void DrawShadows()
     const SLimitData area = drawnArea();
     if (area.IsEmpty())
         return;
-    g_mask.Begin(area);
+    beginShadows(area);
     for (i32 index = 0; index < COMBAT_GRID_CELLS; ++index) {
         const hexcell& hex = gpCombatManager->cell[index];
         for (i32 body = 0; body < hex.iBodiesInHex; ++body) {
@@ -409,7 +416,7 @@ void DrawShadows()
         if (!stack->LetsPretendImNotHere && hex.partOfDouble != stack->facing)
             cast(*stack, hex.refX, hex.refY);
     }
-    finishShadows();
+    finishShadows(area);
 }
 
 void DrawShadowOf(army& stack, i32 x, i32 y)
@@ -419,9 +426,9 @@ void DrawShadowOf(army& stack, i32 x, i32 y)
     const SLimitData area = drawnArea();
     if (area.IsEmpty())
         return;
-    g_mask.Begin(area);
+    beginShadows(area);
     cast(stack, x, y);
-    finishShadows();
+    finishShadows(area);
 }
 
 void IncludeShadow(const army& stack, i32 x, i32 y, SLimitData& extent)
@@ -487,6 +494,16 @@ void DrawStrike()
         // It was drawn before, in its row.
         const draw_probe::Pause pause(true);
         target.DrawToBuffer(hex.refX, hex.refY, 0);
+    }
+    // The numbers stay as they are, to be read.
+    const draw_probe::Pause pause(true);
+    for (i32 index = 0; index < COMBAT_GRID_CELLS; ++index) {
+        const hexcell& hex = gpCombatManager->cell[index];
+        if (!hex.HasArmy())
+            continue;
+        army* const stack = hex.get_army();
+        if (stack != g_frame.target && !stack->LetsPretendImNotHere && hex.partOfDouble != stack->facing)
+            stack->DrawToBuffer(hex.refX, hex.refY, 1);
     }
 }
 
@@ -624,18 +641,25 @@ bool Shakes(u32 now)
 //     y = 0     sky and hills    a fifth
 //     86        the grid begins
 //     180       the third row    all of it
-void Displace(u16* pixels, i32 width, u32 now)
+void RowShift(i32 y, u32 now, i32& dx, i32& dy)
 {
     float shakeX;
     float shakeY;
     Shake(now, shakeX, shakeY);
+    const float share = 0.2f + 0.8f * inRange(static_cast<float>(y - COMBAT_GRID_TOP) / 94);
+    dx = static_cast<i32>(floorf(shakeX * share + 0.5f));
+    dy = static_cast<i32>(floorf(shakeY * share + 0.5f));
+}
+
+void Displace(u16* pixels, i32 width, u32 now)
+{
     static std::vector<u16> before;
     before.assign(pixels, pixels + static_cast<ptrdiff_t>(width) * AREA_HEIGHT);
     const i32 left = (width - SCREEN_WIDTH) / 2;
     for (i32 y = 0; y < AREA_HEIGHT; ++y) {
-        const float share = 0.2f + 0.8f * inRange(static_cast<float>(y - COMBAT_GRID_TOP) / 94);
-        const i32 dx = static_cast<i32>(floorf(shakeX * share + 0.5f));
-        const i32 dy = static_cast<i32>(floorf(shakeY * share + 0.5f));
+        i32 dx;
+        i32 dy;
+        RowShift(y, now, dx, dy);
         const i32 row = std::max(0, std::min(AREA_HEIGHT - 1, y - dy));
         const u16* const from = &before[static_cast<size_t>(row) * width + left];
         u16* const to = pixels + static_cast<ptrdiff_t>(y) * width + left;

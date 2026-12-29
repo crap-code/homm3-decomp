@@ -17,6 +17,7 @@
 #include "advmgr.h"
 #include "backdrop.h"
 #include "battlelight.h"
+#include "cleartext.h"
 #include "cmbtmgr.h"
 #include "combatcontrolsubwindow.h"
 #include "combatwindow.h"
@@ -41,7 +42,7 @@ const char FILE_NAME[] = ".\\atmosphere.ini";
 const AtmosphereConfig DEFAULTS = {
     1, 0.20f, 0.8f, 1, 1,
     1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 0.46f, 33, 6,
-    0.40f, 1.3f, 0.30f, 0.07f, 1, 1,
+    0.25f, 0.45f, 1.3f, 0.30f, 0.10f, 1, 1,
     0, 0.35f, 1.3f, 0.08f
 };
 
@@ -55,7 +56,7 @@ struct TSetting {
 const TSetting g_settings[] = {
     { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on the map and in towns" },
     { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
-    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom" },
+    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom, in battles and towns" },
     { "particles", &AtmosphereConfig::particles, 3, "how many embers and motes, on the map and in towns" },
     { "dim_screen", &AtmosphereConfig::dimScreen, 1, "how much of the dark goes away on a dim display" },
     { "battle_grade", &AtmosphereConfig::battleGrade, 2, "cool shadows and warm lights in battles" },
@@ -70,11 +71,12 @@ const TSetting g_settings[] = {
     { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f, "how dark it gets around a struck stack" },
     { "hit_stop", &AtmosphereConfig::hitStop, 200, "milliseconds that a blow stands still" },
     { "shake", &AtmosphereConfig::shake, 24, "pixels" },
+    { "map_soft_edges", &AtmosphereConfig::mapSoftEdges, 1, "the same on the map" },
     { "map_shadow", &AtmosphereConfig::mapShadow, 0.9f, "darkness of the objects' shadows" },
     { "map_light", &AtmosphereConfig::mapLight, 2, "light at fires, lava, mines and towns" },
     { "map_dusk", &AtmosphereConfig::mapDusk, 1, "evening over the map" },
     { "map_clouds", &AtmosphereConfig::mapClouds, 0.5f, "darkness of the shadows of clouds" },
-    { "map_water", &AtmosphereConfig::mapWater, 2, "glitter and foam" },
+    { "map_water", &AtmosphereConfig::mapWater, 2, "waves, depth, glitter and foam" },
     { "map_smoke", &AtmosphereConfig::mapSmoke, 2, "volcanoes and the edge of the unknown" },
     { "town_parallax", &AtmosphereConfig::townParallax, 2, "how far the buildings follow the pointer" },
     { "town_dusk", &AtmosphereConfig::townDusk, 1, "evening over the town" },
@@ -204,6 +206,8 @@ RECT TAtmosphere::area() const
 //     left                     0         0.5       1
 float darkness()
 {
+    if (config.dimScreen <= 0)
+        return 1;
     const float DIM = 0.1f;
     const float BRIGHT = 0.6f;
     const float light = (platform::displayBrightness() - DIM) / (BRIGHT - DIM);
@@ -233,14 +237,20 @@ void TAtmosphere::grade(platform::OverlayPainter& painter, const RECT& area)
         const u32 cool = lightColor(0x200c58, 0.11f * strength * m_strength);
         m_batch.Rect(left, top, right, bottom, cool, cool);
     }
-    if (config.softEdges > 0) {
+    const float soft = m_view == ATMOSPHERE_MAP ? config.mapSoftEdges : config.softEdges;
+    if (soft > 0) {
         m_batch.Flush();
-        const i32 edge = (area.bottom - area.top) / 10;
-        const float soft = config.softEdges;
-        const RECT above = { area.left, area.top, area.right, area.top + edge };
-        const RECT below = { area.left, area.bottom - edge, area.right, area.bottom };
-        painter.blur(above, soft, 0);
-        painter.blur(below, 0, soft);
+        // Two steps, so that it ends without a line to be seen.
+        const float middle = soft * 0.3f;
+        const i32 edge = (area.bottom - area.top) / 18;
+        const RECT above[] = { { area.left, area.top, area.right, area.top + edge },
+                               { area.left, area.top + edge, area.right, area.top + 2 * edge } };
+        const RECT below[] = { { area.left, area.bottom - 2 * edge, area.right, area.bottom - edge },
+                               { area.left, area.bottom - edge, area.right, area.bottom } };
+        painter.blur(above[0], soft, middle);
+        painter.blur(above[1], middle, 0);
+        painter.blur(below[0], 0, middle);
+        painter.blur(below[1], middle, soft);
     }
     if (config.vignette > 0) {
         m_batch.Use(LIGHT_VIGNETTE, platform::overlayBlends);
@@ -300,8 +310,9 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     if (m_view == ATMOSPHERE_BATTLE)
         battle_light::Paint(m_batch, m_light, now);
     m_batch.Flush();
-    for (i32 i = 0; i < g_shown.covers; ++i)
-        painter.pictureAgain(g_shown.cover[i]);
+    clear_text::ShowAgain(painter, displaces());
+    if (g_shown.covers)
+        painter.pictureAgain(g_shown.cover, g_shown.covers);
 }
 
 EAtmosphereView viewOf(const heroWindow* window)

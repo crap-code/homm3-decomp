@@ -53,6 +53,7 @@ target_sources(Heroes3 PRIVATE
   maplight.cpp
   particles.cpp
   shadowmask.cpp
+  cleartext.cpp
   hintline.cpp
   lastgame.cpp
   optionparts.cpp

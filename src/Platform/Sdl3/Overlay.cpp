@@ -97,8 +97,10 @@ void SdlPainter::triangles(i32 texture, OverlayBlend blend, const OverlayPoint* 
                                 cornerCount));
 }
 
-// The mean of the picture in four places a pixel away, one over the other:
-// each gets the weight that leaves all of them alike.
+// The mean of the picture in eight places around, one over the other. Each gets
+// the weight that leaves all of them alike:
+//
+//     strength / (8 - (8 - n) * strength)   for the n-th of 8
 void SdlPainter::blur(const RECT& area, float atTop, float atBottom)
 {
     if (!m_pixels)
@@ -120,30 +122,38 @@ void SdlPainter::blur(const RECT& area, float atTop, float atBottom)
         return;
     check(SDL_UpdateTexture(m_soft, &rows, m_pixels + static_cast<std::ptrdiff_t>(top) * m_width,
                             m_width * 2));
-    static const float shifts[][2] = { { -1.2f, -0.6f }, { 1.2f, 0.6f }, { 0.6f, -1.2f }, { -0.6f, 1.2f } };
+    static const float shifts[][2] = { { -1.1f, -0.4f }, { 1.1f, 0.4f }, { 0.4f, -1.1f }, { -0.4f, 1.1f },
+                                       { -1.6f, 1.6f }, { 1.6f, -1.6f }, { -1.6f, -1.6f }, { 1.6f, 1.6f } };
+    const float COUNT = 8;
     static const int corners[] = { 0, 1, 2, 2, 1, 3 };
     const float width = static_cast<float>(m_width);
     const float height = static_cast<float>(m_height);
-    float weight = 1;
+    float left = COUNT;
     for (const float* shift : shifts) {
+        --left;
+        const auto weight = [left, COUNT](float strength) { return strength / (COUNT - left * strength); };
         SDL_Vertex quad[4];
         for (i32 i = 0; i < 4; ++i) {
             const float x = static_cast<float>(i & 1 ? area.right : area.left);
             const float y = static_cast<float>(i & 2 ? area.bottom : area.top);
             quad[i].position = { x, y };
             quad[i].tex_coord = { (x + shift[0]) / width, (y + shift[1]) / height };
-            quad[i].color = { 1, 1, 1, (i & 2 ? atBottom : atTop) / weight };
+            quad[i].color = { 1, 1, 1, weight(i & 2 ? atBottom : atTop) };
         }
         check(SDL_RenderGeometry(m_renderer, m_soft, quad, 4, corners, 6));
-        ++weight;
     }
 }
 
-void SdlPainter::pictureAgain(const RECT& area)
+void SdlPainter::pictureAgain(const RECT* areas, i32 count)
 {
-    const SDL_Rect part = rectOf(area);
-    if (part.w > 0 && part.h > 0)
-        check(m_showPicture(&part));
+    m_parts.clear();
+    for (i32 i = 0; i < count; ++i) {
+        const SDL_Rect part = rectOf(areas[i]);
+        if (part.w > 0 && part.h > 0)
+            m_parts.push_back(part);
+    }
+    if (!m_parts.empty())
+        check(m_showPicture(m_parts.data(), static_cast<i32>(m_parts.size())));
 }
 
 }

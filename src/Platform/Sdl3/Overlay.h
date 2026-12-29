@@ -14,8 +14,8 @@ namespace platform::window {
 
 class SdlPainter : public OverlayPainter {
 public:
-    // Shows the sharp picture in a part of the screen, or all of it.
-    using ShowPicture = std::function<bool(const SDL_Rect* part)>;
+    // Shows the sharp picture in parts of the screen.
+    using ShowPicture = std::function<bool(const SDL_Rect* parts, i32 count)>;
 
     SdlPainter(SDL_Renderer* renderer, i32 width, i32 height, ShowPicture showPicture);
     ~SdlPainter() override;
@@ -31,7 +31,8 @@ public:
     void triangles(i32 texture, OverlayBlend blend, const OverlayPoint* points, i32 pointCount,
                    const i32* corners, i32 cornerCount) override;
     void blur(const RECT& area, float atTop, float atBottom) override;
-    void pictureAgain(const RECT& area) override;
+    const u16* picture() const override { return m_pixels; }
+    void pictureAgain(const RECT* areas, i32 count) override;
 
 private:
     void check(bool done);
@@ -43,7 +44,9 @@ private:
     const u16* m_pixels = nullptr;
     std::array<SDL_Texture*, OVERLAY_TEXTURES> m_textures {};
     SDL_Texture* m_soft = nullptr;
-    std::vector<SDL_Vertex> m_vertices;  // keeps its room
+    // They keep their room.
+    std::vector<SDL_Vertex> m_vertices;
+    std::vector<SDL_Rect> m_parts;
 };
 
 }

@@ -29,8 +29,10 @@ public:
              float strength);
     // A soft oval under something that stands.
     void Contact(float x, float y, float radiusX, float radiusY, float strength);
-    // Darkens the area in a bitmap, toward this color.
-    void Blend(Bitmap16Bit* bitmap, u16 color) const;
+    // Blurs what there is by a pixel. The outermost pixels of the area stay.
+    void Soften();
+    // Darkens this part of the area in a bitmap, toward this color.
+    void Blend(Bitmap16Bit* bitmap, u16 color, SLimitData part) const;
 
     // What Cast covers.
     static SLimitData Bounds(const CSprite& sprite, i32 sequence, i32 frame, i32 x, i32 y,
@@ -42,7 +44,9 @@ private:
     SLimitData m_area;
     i32 m_width;
     bool m_empty;
-    std::vector<u8> m_mask;  // keeps its room
+    // They keep their room.
+    std::vector<u8> m_mask;
+    std::vector<u8> m_before;
 };
 
 #endif

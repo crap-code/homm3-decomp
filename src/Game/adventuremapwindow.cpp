@@ -9,6 +9,7 @@
 #include "button.h"
 #include "terrain.h"
 #include "adventuremapwindow.h"
+#include "cleartext.h"
 
 #include "advmgr.h"
 #include "border.h"
@@ -1078,7 +1079,12 @@ void TAdventureMapWindow::UpdateResourceDisplay(bool draw, bool update)
 
 void TAdventureMapWindow::DrawChatText(bool update)
 {
-    DrawWindow(false, CHAT_TEXT_ID, CHAT_TEXT_ID);
+    {
+        const clear_text::TNote note(clear_text::CHAT, ChatTextWidget->x, ChatTextWidget->y,
+                                     ChatTextWidget->width, ChatTextWidget->height,
+                                     !ChatTextWidget->Text.empty());
+        DrawWindow(false, CHAT_TEXT_ID, CHAT_TEXT_ID);
+    }
     if (update)
         gpWindowManager->UpdateScreen(ChatTextWidget->x, ChatTextWidget->y,
             ChatTextWidget->width, ChatTextWidget->height);

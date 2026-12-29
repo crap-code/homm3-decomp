@@ -17,6 +17,7 @@
 #include "csprite.h"
 #include "mapcell.h"
 #include "maplight.h"
+#include "cleartext.h"
 #include "hero.h"
 #include "town.h"
 #include "castle.h"
@@ -3476,14 +3477,12 @@ void advManager::DrawAdventureMapGems(bool onPuzzle)
     const i32 left = (onPuzzle ? ADVENTURE_VIEW_LEFT : view.left) - 2;
     const i32 right = (onPuzzle ? ADVENTURE_VIEW_RIGHT : view.right) - 44;
     i32 pos = gpGame->GetLocalPlayerGamePos();
-    gemIcons[0]->Draw(0, pos, 0, 0, 46, 46,
-                      gpWindowManager->screenBitmap, left, 6, false, true);
-    gemIcons[1]->Draw(0, pos, 0, 0, 46, 46,
-                      gpWindowManager->screenBitmap, right, 6, false, true);
-    gemIcons[2]->Draw(0, pos, 0, 0, 46, 46,
-                      gpWindowManager->screenBitmap, left, 508, false, true);
-    gemIcons[3]->Draw(0, pos, 0, 0, 46, 46,
-                      gpWindowManager->screenBitmap, right, 508, false, true);
+    for (i32 corner = 0; corner < 4; ++corner) {
+        const i32 x = corner & 1 ? right : left;
+        const i32 y = corner & 2 ? 508 : 6;
+        const clear_text::TNote note(clear_text::GEMS + corner, x, y, 46, 46, !onPuzzle);
+        gemIcons[corner]->Draw(0, pos, 0, 0, 46, 46, gpWindowManager->screenBitmap, x, y, false, true);
+    }
 }
 
 // The map's layers, one over the other. squares are places of the view, the

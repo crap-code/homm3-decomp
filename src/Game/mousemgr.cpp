@@ -7,6 +7,7 @@
 #include "focus.h"
 #include "gamepad.h"
 #include "mousemgr.h"
+#include "cleartext.h"
 
 #include "bitmap16.h"
 #include "kbwin.h"
@@ -427,6 +428,7 @@ void mouseManager::LoadFrame(i32 new_frame)
     Bitmap16Bit mouse_bitmap(0, 0);
     mouse_bitmap.reference(surface.width, surface.height, surface.pitch, surface.pixels);
     Sprite->DrawPointer(new_frame, &mouse_bitmap, 0, 0, false);
+    clear_text::Note(clear_text::POINTER, mouse_bitmap, 0, 0, RGBto16(0, 255, 255));
     Frame = new_frame;
 }
 

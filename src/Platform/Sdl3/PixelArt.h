@@ -20,8 +20,9 @@ void destroyPixelArt(PixelArt* art);
 
 // Pixels of 5, 6 and 5 bits, without gaps between the lines.
 bool updatePixelArt(PixelArt& art, const void* pixels);
-// In the middle of the window, as large as fits; or only that part of the picture.
-bool drawPixelArt(PixelArt& art, const ::SDL_Rect* part = nullptr);
+// In the middle of the window, as large as fits; or only these parts of the
+// picture, where they lie then.
+bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts = nullptr, i32 count = 0);
 
 }
 

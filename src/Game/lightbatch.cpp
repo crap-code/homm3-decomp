@@ -159,6 +159,23 @@ float clouds(float x, float y, i32 octaves)
     return sum / (1 - share * 2);
 }
 
+// Noise with this many cells from 0 to 1, that goes on without a seam.
+float repeating(float x, float y, i32 cells)
+{
+    x = (x - floorf(x)) * static_cast<float>(cells);
+    y = (y - floorf(y)) * static_cast<float>(cells);
+    const i32 ix = static_cast<i32>(x);
+    const i32 iy = static_cast<i32>(y);
+    const float fx = smooth(x - static_cast<float>(ix));
+    const float fy = smooth(y - static_cast<float>(iy));
+    const auto at = [cells](i32 column, i32 row) {
+        return lattice(column % cells + cells * 7, row % cells + cells * 3);
+    };
+    const float top = at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx;
+    const float bottom = at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx;
+    return top * (1 - fy) + bottom * fy;
+}
+
 // x and y run from -1 to 1.
 template <class TAlpha>
 void make(platform::OverlayPainter& painter, i32 index, i32 width, i32 height, TAlpha alpha)
@@ -216,4 +233,30 @@ void MakeLightTextures(platform::OverlayPainter& painter)
         }
     }
     painter.setTexture(LIGHT_VIGNETTE, WIDTH, HEIGHT, pixels.data());
+
+    // With an alpha of 0 the factor is the color and 1 more.
+    const i32 SIZE = 128;
+    pixels.resize(static_cast<size_t>(SIZE) * SIZE);
+    for (i32 row = 0; row < SIZE; ++row) {
+        for (i32 column = 0; column < SIZE; ++column) {
+            const float x = (static_cast<float>(column) + 0.5f) * 2 / SIZE - 1;
+            const float y = (static_cast<float>(row) + 0.5f) * 2 / SIZE - 1;
+            const u32 bright = static_cast<u32>(bell(sqrtf(x * x + y * y), 1.1f) * 255 + 0.5f);
+            pixels[static_cast<size_t>(row) * SIZE + column] = bright * 0x010101;
+        }
+    }
+    painter.setTexture(LIGHT_POOL, SIZE, SIZE, pixels.data());
+
+    for (i32 row = 0; row < SIZE; ++row) {
+        for (i32 column = 0; column < SIZE; ++column) {
+            const float x = static_cast<float>(column) / SIZE;
+            const float y = static_cast<float>(row) / SIZE;
+            const float bend = repeating(x, y, 4) - 0.5f;
+            const float net = 1 - std::abs(2 * repeating(x + bend * 0.12f, y + bend * 0.09f, 8) - 1);
+            const float fine = 1 - std::abs(2 * repeating(x - bend * 0.08f, y + 0.37f, 16) - 1);
+            pixels[static_cast<size_t>(row) * SIZE + column] =
+                lightColor(0xffffff, powf(net, 5) * 0.65f + powf(fine, 6) * 0.35f);
+        }
+    }
+    painter.setTexture(LIGHT_WAVES, SIZE, SIZE, pixels.data());
 }
