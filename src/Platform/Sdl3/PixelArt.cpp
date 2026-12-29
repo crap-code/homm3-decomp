@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <memory>
+#include <vector>
 
 namespace platform::window {
 
@@ -53,7 +55,6 @@ bool drawsWith(::SDL_Renderer* renderer, const char* name)
     X(PFNGLGETVERTEXATTRIBIVPROC, glGetVertexAttribiv) \
     X(PFNGLLINKPROGRAMPROC, glLinkProgram) \
     X(PFNGLPIXELSTOREIPROC, glPixelStorei) \
-    X(PFNGLSCISSORPROC, glScissor) \
     X(PFNGLSHADERSOURCEPROC, glShaderSource) \
     X(PFNGLTEXIMAGE2DPROC, glTexImage2D) \
     X(PFNGLTEXPARAMETERIPROC, glTexParameteri) \
@@ -128,6 +129,8 @@ struct PixelArt {
     GLuint program = 0;
     GLuint texture = 0;
     GLuint corners = 0;
+    GLuint partCorners = 0;
+    std::vector<float> points;  // keeps its room
     GLint shown = -1;
 
     ~PixelArt()
@@ -136,6 +139,8 @@ struct PixelArt {
             gl.glDeleteTextures(1, &texture);
         if (corners)
             gl.glDeleteBuffers(1, &corners);
+        if (partCorners)
+            gl.glDeleteBuffers(1, &partCorners);
         if (program)
             gl.glDeleteProgram(program);
     }
@@ -176,6 +181,7 @@ struct PixelArt {
         gl.glBindBuffer(GL_ARRAY_BUFFER, corners);
         gl.glBufferData(GL_ARRAY_BUFFER, sizeof(square), square, GL_STATIC_DRAW);
         gl.glBindBuffer(GL_ARRAY_BUFFER, 0);
+        gl.glGenBuffers(1, &partCorners);
 
         gl.glGenTextures(1, &texture);
         gl.glActiveTexture(GL_TEXTURE0);
@@ -221,7 +227,7 @@ bool updatePixelArt(PixelArt& art, const void* pixels)
     return true;
 }
 
-bool drawPixelArt(PixelArt& art, const ::SDL_Rect* part)
+bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts, i32 count)
 {
     i32 windowWidth;
     i32 windowHeight;
@@ -240,20 +246,12 @@ bool drawPixelArt(PixelArt& art, const ::SDL_Rect* part)
     const i32 left = (windowWidth - width) / 2;
     const i32 bottom = (windowHeight - height) / 2;
     gl.glViewport(left, bottom, width, height);
-    if (part) {
-        const auto along = [scale](i32 place) { return static_cast<i32>(static_cast<float>(place) * scale + 0.5f); };
-        const i32 x = along(part->x);
-        const i32 y = along(art.height - part->y - part->h);
-        gl.glEnable(GL_SCISSOR_TEST);
-        gl.glScissor(left + x, bottom + y, along(part->x + part->w) - x,
-                     along(art.height - part->y) - y);
-    } else {
-        gl.glDisable(GL_SCISSOR_TEST);
-    }
+    gl.glDisable(GL_SCISSOR_TEST);
     gl.glDisable(GL_BLEND);
     gl.glUseProgram(art.program);
-    gl.glUniform2f(art.shown, static_cast<float>(width) / scale,
-                   static_cast<float>(height) / scale);
+    const float shownWidth = static_cast<float>(width) / scale;
+    const float shownHeight = static_cast<float>(height) / scale;
+    gl.glUniform2f(art.shown, shownWidth, shownHeight);
     gl.glActiveTexture(GL_TEXTURE0);
     gl.glBindTexture(GL_TEXTURE_2D, art.texture);
     GLint enabled[kAttributes];
@@ -261,10 +259,26 @@ bool drawPixelArt(PixelArt& art, const ::SDL_Rect* part)
         gl.glGetVertexAttribiv(attribute, GL_VERTEX_ATTRIB_ARRAY_ENABLED, &enabled[attribute]);
         gl.glDisableVertexAttribArray(attribute);
     }
-    gl.glBindBuffer(GL_ARRAY_BUFFER, art.corners);
+    gl.glBindBuffer(GL_ARRAY_BUFFER, parts ? art.partCorners : art.corners);
     gl.glEnableVertexAttribArray(kCorner);
     gl.glVertexAttribPointer(kCorner, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-    gl.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    if (parts) {
+        // Two triangles for each, cut out of the whole square.
+        art.points.clear();
+        for (i32 i = 0; i < count; ++i) {
+            const float x0 = static_cast<float>(parts[i].x) / shownWidth;
+            const float x1 = static_cast<float>(parts[i].x + parts[i].w) / shownWidth;
+            const float y0 = 1 - static_cast<float>(parts[i].y) / shownHeight;
+            const float y1 = 1 - static_cast<float>(parts[i].y + parts[i].h) / shownHeight;
+            const float corners[] = { x0, y0, x1, y0, x0, y1, x0, y1, x1, y0, x1, y1 };
+            art.points.insert(art.points.end(), std::begin(corners), std::end(corners));
+        }
+        gl.glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(art.points.size() * sizeof(float)),
+                        art.points.data(), GL_STREAM_DRAW);
+        gl.glDrawArrays(GL_TRIANGLES, 0, count * 6);
+    } else {
+        gl.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
     gl.glBindBuffer(GL_ARRAY_BUFFER, 0);
     for (GLuint attribute = 0; attribute < kAttributes; ++attribute) {
         if (enabled[attribute])
@@ -272,8 +286,6 @@ bool drawPixelArt(PixelArt& art, const ::SDL_Rect* part)
         else
             gl.glDisableVertexAttribArray(attribute);
     }
-    if (part)
-        gl.glDisable(GL_SCISSOR_TEST);
     return true;
 }
 

@@ -904,18 +904,27 @@ bool marginWaits()
 namespace {
 
 // The sharp picture that was given last, or a part of it.
-bool showPicture(const SDL_Rect* part)
+bool showPicture()
 {
 #ifdef HOMM3_PIXEL_ART
     if (g_art)
-        return drawPixelArt(*g_art, part);
+        return drawPixelArt(*g_art);
 #endif
-    if (!part)
-        return SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
+    return SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
+}
+
+bool showParts(const SDL_Rect* parts, i32 count)
+{
+#ifdef HOMM3_PIXEL_ART
+    if (g_art)
+        return drawPixelArt(*g_art, parts, count);
+#endif
     // Cut out of the whole, so that its pixels lie as they do there.
-    return SDL_SetRenderClipRect(g_renderer, part)
-        && SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr)
-        && SDL_SetRenderClipRect(g_renderer, nullptr);
+    for (i32 i = 0; i < count; ++i)
+        if (!SDL_SetRenderClipRect(g_renderer, &parts[i])
+            || !SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr))
+            return false;
+    return SDL_SetRenderClipRect(g_renderer, nullptr);
 }
 
 void makePainter()
@@ -923,7 +932,7 @@ void makePainter()
     delete std::exchange(g_painter, nullptr);
     if (!g_overlay || !g_renderer)
         return;
-    g_painter = new SdlPainter(g_renderer, width(), kHeight, showPicture);
+    g_painter = new SdlPainter(g_renderer, width(), kHeight, showParts);
     g_overlay->makeTextures(*g_painter);
 }
 
@@ -1155,7 +1164,7 @@ bool draw(const std::uint16_t* pixels)
         g_overlay->displace(moved.data(), width(), kHeight);
         pixels = moved.data();
     }
-    if (!update(pixels) || !SDL_RenderClear(g_renderer) || !showPicture(nullptr))
+    if (!update(pixels) || !SDL_RenderClear(g_renderer) || !showPicture())
         return false;
     if (!lit)
         return true;

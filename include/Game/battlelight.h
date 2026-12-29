@@ -77,6 +77,8 @@ bool Busy(u32 now);
 bool Shakes(u32 now);
 void Shake(u32 now, float& x, float& y);
 void Displace(u16* pixels, i32 width, u32 now);
+// How far it moves this row.
+void RowShift(i32 y, u32 now, i32& dx, i32& dy);
 void Emit(TParticles& particles, float seconds, u32 now);
 void Paint(TLightBatch& batch, float strength, u32 now);
 

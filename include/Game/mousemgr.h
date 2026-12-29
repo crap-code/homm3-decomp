@@ -53,6 +53,8 @@ public:
     bool IsVis() const;
     // The part of the screen under the pointer.
     const RECT& GetDrawnRect() const { return LastDraw; }
+    // Where the pointer's picture begins, also beyond the screen.
+    POINT GetImagePlace() const { const POINT place = { ImageX, ImageY }; return place; }
     i32 GetFrame() const;
     EPointerSet GetSet() const;
     i32 bNoChangePointer;

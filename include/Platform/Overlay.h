@@ -32,12 +32,13 @@ enum OverlayBlend {
     overlayMultiplies  // under = under * (color + 1 - alpha), so up to twice as light
 };
 
-enum { overlayNoTexture = -1, OVERLAY_TEXTURES = 8 };
+enum { overlayNoTexture = -1, OVERLAY_TEXTURES = 10 };
 
 class OverlayPainter {
 public:
     virtual ~OverlayPainter() {}
-    // Pixels are 0xAARRGGBB, smoothed when they are drawn larger.
+    // Pixels are 0xAARRGGBB, smoothed when they are drawn larger. A texture
+    // repeats where a place in it is beyond 0 to 1.
     virtual void setTexture(i32 index, i32 width, i32 height, const u32* pixels) = 0;
     // What follows is drawn only in here.
     virtual void clip(const RECT& area) = 0;
@@ -47,8 +48,10 @@ public:
     // The picture out of focus, in this strength (0 to 1) at the top and at the
     // bottom of the area.
     virtual void blur(const RECT& area, float atTop, float atBottom) = 0;
-    // The sharp picture over all that was painted.
-    virtual void pictureAgain(const RECT& area) = 0;
+    // The pixels of the sharp picture, line after line.
+    virtual const u16* picture() const = 0;
+    // It over all that was painted, in these areas.
+    virtual void pictureAgain(const RECT* areas, i32 count) = 0;
 };
 
 class Overlay {

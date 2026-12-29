@@ -99,8 +99,10 @@ void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part)
 {
     static TShadowMask mask;
     advManager& adventure = *gpAdvManager;
-    const SLimitData area(part.left, part.top + ADVENTURE_VIEW_TOP, part.right - 1,
-                          part.bottom - 1 + ADVENTURE_VIEW_TOP);
+    const SLimitData whole(part.left, part.top + ADVENTURE_VIEW_TOP, part.right - 1,
+                           part.bottom - 1 + ADVENTURE_VIEW_TOP);
+    // A pixel around it is known too, for soft edges.
+    const SLimitData area(whole.iMinX - 1, whole.iMinY - 1, whole.iMaxX + 1, whole.iMaxY + 1);
     mask.Begin(area);
     // The screen's place of the map's first pixel.
     const i32 mapX = mapViewOrigin() + adventure.scrollX - start_x * ADV_TILE_SIZE;
@@ -112,27 +114,44 @@ void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part)
     const i32 top = square(area.iMinY - mapY) - REACH_UP;
     const i32 bottom = square(area.iMaxY - mapY) + REACH_DOWN;
 
+    struct TStanding {
+        i32 index, x, y;
+        const CObject* object;
+        const CSprite* sprite;
+    };
+    static std::vector<TStanding> standing;
+    standing.clear();
     eachObject(left, top, right, bottom, z,
                [&](i32 index, const CObject& object, const CObjectType& type) {
         // What has no shadow of its own lies flat.
         if (type.IsUnderlay || type.ShadowMask.none() || !objectSeen(object, type))
             return;
-        const CSprite* sprite = adventure.map->Sprites[object.TypeID];
         const i32 x = mapX + (object.x - type.Width + 1) * ADV_TILE_SIZE;
         const i32 y = mapY + (object.y - type.Height + 1) * ADV_TILE_SIZE;
         if (x - 4 * ADV_TILE_SIZE > area.iMaxX || y > area.iMaxY
             || x + type.Width * ADV_TILE_SIZE < area.iMinX
             || y + type.Height * ADV_TILE_SIZE < area.iMinY)
             return;
-        const i32 frame = (object.frameOffset + adventure.animCtr) % sprite->GetNumFrames();
-        if (index == adventure.monAttackObjIndex)
-            mask.Lay(*adventure.monAttackSprites, 0,
-                     adventure.monAttackSpriteIndex * 2 + adventure.monAttackFlip, x, y, false, 0.5f);
-        else
-            mask.Lay(*sprite, 0, frame, x, y, false, 0.5f);
-        const i32 ground = y + sprite->GetCroppedY(0, 0) + sprite->GetCroppedHeight(0, 0) - 2;
-        mask.Cast(*sprite, 0, 0, x, y, false, ground, LEAN, HEIGHT, config.mapShadow);
+        const TStanding stands = { index, x, y, &object, adventure.map->Sprites[object.TypeID] };
+        standing.push_back(stands);
     });
+    for (const TStanding& at : standing) {
+        const i32 ground = at.y + at.sprite->GetCroppedY(0, 0) + at.sprite->GetCroppedHeight(0, 0) - 2;
+        mask.Cast(*at.sprite, 0, 0, at.x, at.y, false, ground, LEAN, HEIGHT, config.mapShadow);
+    }
+    // Only what stands still: what is soft reaches a pixel farther, and a
+    // picture that moves is drawn again only in its own squares.
+    mask.Soften();
+    for (const TStanding& at : standing) {
+        if (at.index == adventure.monAttackObjIndex)
+            mask.Lay(*adventure.monAttackSprites, 0,
+                     adventure.monAttackSpriteIndex * 2 + adventure.monAttackFlip, at.x, at.y, false,
+                     0.5f);
+        else
+            mask.Lay(*at.sprite, 0,
+                     (at.object->frameOffset + adventure.animCtr) % at.sprite->GetNumFrames(), at.x,
+                     at.y, false, 0.5f);
+    }
 
     for (i32 y = std::max(0, top); y <= std::min(MAP_HEIGHT - 1, bottom); ++y) {
         for (i32 x = std::max(0, left); x <= std::min(MAP_WIDTH - 1, right); ++x) {
@@ -172,7 +191,11 @@ void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part)
                    advManager::CURSOR_DEST_Y0 * ADV_TILE_SIZE + ADVENTURE_VIEW_TOP,
                    walking->GetHflip());
     }
-    mask.Blend(gpWindowManager->screenBitmap, SHADOW);
+    // The frame around the map is no ground.
+    SLimitData ground(mapX, mapY, mapX + MAP_WIDTH * ADV_TILE_SIZE - 1,
+                      mapY + MAP_HEIGHT * ADV_TILE_SIZE - 1);
+    ground.Clip(whole);
+    mask.Blend(gpWindowManager->screenBitmap, SHADOW, ground);
 }
 
 namespace {
@@ -201,6 +224,7 @@ struct TSpot {
 const i32 MOST_SPOTS = 640;
 const i32 MOST_COLUMNS = 72;
 const i32 MOST_ROWS = 24;
+const i32 DEEP = 3;
 
 // The map as it was drawn.
 struct TMapView {
@@ -211,6 +235,11 @@ struct TMapView {
     i32 firstColumn, firstRow;  // the first square in known
     i32 columns, rows;
     bool known[MOST_ROWS][MOST_COLUMNS];
+    // How much of the water's surface shows; and how many squares it is to the
+    // shore, up to DEEP.
+    float open[MOST_ROWS][MOST_COLUMNS];
+    u8 depth[MOST_ROWS][MOST_COLUMNS];
+    i32 openSquares;
     i32 spots;
     i32 count[SPOT_KINDS];
     TSpot spot[MOST_SPOTS];
@@ -287,6 +316,47 @@ void addObject(const CObject& object, const CObjectType& type)
     case TERRAIN_VOLCANIC_VENT_2:
         addSpot(SPOT_VENT, x, y, 44, 0.18f, 0xff6828);
         break;
+    case LITH_ONEWAY_ENTRANCE:
+    case LITH_ONEWAY_EXIT:
+    case LITH_TWOWAY:
+        addSpot(SPOT_LAMP, x, bottom - 26, 66, 0.30f, 0x9098ff);
+        break;
+    case MAGIC_SPRING:
+    case MAGIC_WELL:
+    case FOUNTAIN_OF_YOUTH:
+    case FOUNTAIN_OF_FORTUNE:
+        addSpot(SPOT_LAMP, x, bottom - 20, 60, 0.24f, 0x70c8ff);
+        break;
+    case SHRINE1:
+    case SHRINE2:
+    case SHRINE3:
+    case GARDEN_OF_REVELATION:
+    case MAGIC_SCHOOL:
+        addSpot(SPOT_LAMP, doorX, doorY - 10, 58, 0.22f, 0xa8b8ff);
+        break;
+    case FAERIE_RING:
+    case WITCH_HUT:
+        addSpot(SPOT_LAMP, x, bottom - 24, 62, 0.22f, 0x98f0a0);
+        break;
+    case UNDERGROUND_GATE:
+    case ALTAR_OF_SACRIFICE:
+        addSpot(SPOT_FIRE, doorX, doorY - 6, 70, 0.26f, 0xff9048);
+        break;
+    case SANCTUARY:
+    case TEMPLE:
+    case STABLES:
+    case TRADING_POST:
+    case HILL_FORT:
+    case WINDMILL:
+    case WATER_WHEEL:
+    case SEER:
+    case HUT_OF_MAGI:
+    case REFUGEE_CAMP:
+    case MERC_CAMP:
+    case CREATURE_GENERATOR_1:
+    case CREATURE_GENERATOR_4:
+        addSpot(SPOT_LAMP, doorX, doorY - 10, 54, 0.18f, 0xffc078);
+        break;
     default:
         break;
     }
@@ -298,6 +368,15 @@ bool known(i32 column, i32 row)
         && g_shown.known[row][column];
 }
 
+u32 scaled(u32 rgb, float strength)
+{
+    const float by = std::max<float>(0.0f, std::min<float>(1.0f, strength));
+    u32 result = 0;
+    for (i32 shift = 0; shift < 24; shift += 8)
+        result |= static_cast<u32>(static_cast<float>((rgb >> shift) & 0xff) * by) << shift;
+    return result;
+}
+
 float flicker(const TSpot& spot, float time)
 {
     if (spot.kind == SPOT_LAMP)
@@ -306,37 +385,113 @@ float flicker(const TSpot& spot, float time)
 }
 
 // A pool of light on the ground, square by square, so that it fades before the
-// unknown: a corner that touches a square nobody has seen stays dark.
-void paintPool(TLightBatch& batch, const TSpot& spot, float alpha)
+// unknown: a corner that touches a square nobody has seen stays dark. The
+// squares at the rim end where the light does.
+void paintPool(TLightBatch& batch, const TSpot& spot, float strength, bool multiplies)
 {
     const float size = static_cast<float>(ADV_TILE_SIZE);
     const float flat = spot.radius * 0.72f;
-    const i32 left = static_cast<i32>(floorf((spot.x - spot.radius) / size));
+    const float spotLeft = spot.x - spot.radius;
+    const float spotTop = spot.y - flat;
+    const i32 left = static_cast<i32>(floorf(spotLeft / size));
     const i32 right = static_cast<i32>(floorf((spot.x + spot.radius) / size));
-    const i32 top = static_cast<i32>(floorf((spot.y - flat) / size));
+    const i32 top = static_cast<i32>(floorf(spotTop / size));
     const i32 bottom = static_cast<i32>(floorf((spot.y + flat) / size));
-    const auto corner = [&](i32 column, i32 row) {
+    const auto lit = [](i32 column, i32 row) {
         const i32 c = column - g_shown.firstColumn;
         const i32 r = row - g_shown.firstRow;
-        const bool lit = known(c, r) && known(c - 1, r) && known(c, r - 1) && known(c - 1, r - 1);
-        const float x = static_cast<float>(column) * size;
-        const float y = static_cast<float>(row) * size;
-        platform::OverlayPoint point;
-        point.x = x - g_shown.left;
-        point.y = y - g_shown.top;
-        point.u = (x - spot.x) / (2 * spot.radius) + 0.5f;
-        point.v = (y - spot.y) / (2 * flat) + 0.5f;
-        point.color = lightColor(spot.rgb, lit ? alpha : 0);
-        return point;
+        return known(c, r) && known(c - 1, r) && known(c, r - 1) && known(c - 1, r - 1) ? 1.0f : 0.0f;
     };
     for (i32 row = top; row <= bottom; ++row) {
         for (i32 column = left; column <= right; ++column) {
-            const platform::OverlayPoint corners[4] = {
-                corner(column, row), corner(column + 1, row),
-                corner(column, row + 1), corner(column + 1, row + 1)
-            };
-            if ((corners[0].color | corners[1].color | corners[2].color | corners[3].color) >> 24)
-                batch.Quad(corners);
+            const float cellX = static_cast<float>(column) * size;
+            const float cellY = static_cast<float>(row) * size;
+            const float light[4] = { lit(column, row), lit(column + 1, row),
+                                     lit(column, row + 1), lit(column + 1, row + 1) };
+            if (light[0] + light[1] + light[2] + light[3] <= 0)
+                continue;
+            platform::OverlayPoint corners[4];
+            for (i32 i = 0; i < 4; ++i) {
+                const float x = std::max<float>(spotLeft, std::min<float>(spot.x + spot.radius, cellX + (i & 1 ? size : 0)));
+                const float y = std::max<float>(spotTop, std::min<float>(spot.y + flat, cellY + (i & 2 ? size : 0)));
+                const float along = (x - cellX) / size;
+                const float down = (y - cellY) / size;
+                const float here = strength
+                    * ((light[0] * (1 - along) + light[1] * along) * (1 - down)
+                       + (light[2] * (1 - along) + light[3] * along) * down);
+                corners[i].x = x - g_shown.left;
+                corners[i].y = y - g_shown.top;
+                corners[i].u = (x - spotLeft) / (2 * spot.radius);
+                corners[i].v = (y - spotTop) / (2 * flat);
+                corners[i].color = multiplies ? scaled(spot.rgb, here) : lightColor(spot.rgb, here);
+            }
+            batch.Quad(corners);
+        }
+    }
+}
+
+// The surface of the water: darker far from the shore, and two nets of light
+// that move through each other. It fades toward land, toward ships and
+// toward the unknown.
+void paintWater(TLightBatch& batch, float strength, float time)
+{
+    if (!g_shown.openSquares)
+        return;
+    const float size = static_cast<float>(ADV_TILE_SIZE);
+    const auto depthAt = [](i32 column, i32 row) {
+        return std::min(std::min(g_shown.depth[row][column], g_shown.depth[row][column - 1]),
+                        std::min(g_shown.depth[row - 1][column], g_shown.depth[row - 1][column - 1]));
+    };
+    const auto openAt = [](i32 column, i32 row) {
+        return std::min(std::min(g_shown.open[row][column], g_shown.open[row][column - 1]),
+                        std::min(g_shown.open[row - 1][column], g_shown.open[row - 1][column - 1]));
+    };
+    struct TNet {
+        float scale, vx, vy, alpha;
+        u32 rgb;
+    };
+    static const TNet nets[] = { { 1.0f / 118, 0.024f, 0.016f, 0.17f, 0x90d0ff },
+                                 { 1.0f / 83, -0.029f, 0.019f, 0.13f, 0xb8e4ff } };
+    for (i32 layer = -1; layer < 2; ++layer) {
+        if (layer < 0)
+            batch.Use(LIGHT_PLAIN, platform::overlayBlends);
+        else
+            batch.Use(LIGHT_WAVES, platform::overlayAdds);
+        for (i32 row = 1; row + 1 < g_shown.rows; ++row) {
+            for (i32 column = 1; column + 1 < g_shown.columns; ++column) {
+                if (g_shown.open[row][column] <= 0)
+                    continue;
+                platform::OverlayPoint corners[4];
+                bool any = false;
+                for (i32 i = 0; i < 4; ++i) {
+                    const i32 c = column + (i & 1);
+                    const i32 r = row + (i >> 1);
+                    const float x = static_cast<float>(g_shown.firstColumn + c) * size;
+                    const float y = static_cast<float>(g_shown.firstRow + r) * size;
+                    float alpha = 0;
+                    corners[i].x = x - g_shown.left;
+                    corners[i].y = y - g_shown.top;
+                    corners[i].u = corners[i].v = 0;
+                    if (layer < 0) {
+                        if (openAt(c, r) > 0)
+                            alpha = 0.10f * static_cast<float>(depthAt(c, r)) * strength;
+                        corners[i].color = lightColor(0x061034, alpha);
+                    } else {
+                        const TNet& net = nets[layer];
+                        alpha = net.alpha * strength * openAt(c, r)
+                              * (depthAt(c, r) >= DEEP ? 0.75f : 1);
+                        // A slow swell goes over it.
+                        alpha *= 0.75f + 0.25f * sinf(x * 0.013f + y * 0.019f - time * 0.7f);
+                        const float turns = 64;
+                        corners[i].u = fmodf(x * net.scale + time * net.vx, turns);
+                        corners[i].v = fmodf(y * net.scale * 1.5f + time * net.vy, turns);
+                        corners[i].color = lightColor(net.rgb, alpha);
+                    }
+                    any = any || corners[i].color >> 24;
+                }
+                if (any)
+                    batch.Quad(corners);
+            }
         }
     }
 }
@@ -376,6 +531,39 @@ const TSpot* pick(ESpot kind)
         if (g_shown.spot[i].kind == kind && left-- <= 0)
             return &g_shown.spot[i];
     return NULL;
+}
+
+// A shore that the player has not seen makes no water shallow.
+void noteWater(i32 z)
+{
+    g_drawn.openSquares = 0;
+    for (i32 row = 0; row < g_drawn.rows; ++row) {
+        for (i32 column = 0; column < g_drawn.columns; ++column) {
+            g_drawn.open[row][column] = 0;
+            g_drawn.depth[row][column] = DEEP;
+            if (!g_drawn.known[row][column])
+                continue;
+            const NewmapCell& cell = *gpAdvManager->GetCell(g_drawn.firstColumn + column,
+                                                           g_drawn.firstRow + row, z);
+            if (cell.GroundSet != eTerrainWater) {
+                g_drawn.depth[row][column] = 0;
+            } else if (cell.type != HERO && cell.type != BOAT) {
+                g_drawn.open[row][column] = cell.ObjectCellList.empty() ? 1.0f : 0.4f;
+                ++g_drawn.openSquares;
+            }
+        }
+    }
+    for (i32 pass = 1; pass < DEEP && g_drawn.openSquares; ++pass) {
+        for (i32 row = 1; row + 1 < g_drawn.rows; ++row) {
+            for (i32 column = 1; column + 1 < g_drawn.columns; ++column) {
+                u8& depth = g_drawn.depth[row][column];
+                for (i32 dy = -1; dy <= 1; ++dy)
+                    for (i32 dx = -1; dx <= 1; ++dx)
+                        if (g_drawn.depth[row + dy][column + dx] == pass - 1 && depth > pass)
+                            depth = static_cast<u8>(pass);
+            }
+        }
+    }
 }
 
 // How many begin now, for a number that begin in a second.
@@ -419,6 +607,7 @@ void MapDrawn()
             addObject(object, type);
     });
 
+    noteWater(z);
     for (i32 row = 1; row + 1 < g_drawn.rows; ++row) {
         for (i32 column = 1; column + 1 < g_drawn.columns; ++column) {
             if (!g_drawn.known[row][column])
@@ -498,7 +687,7 @@ void Emit(TParticles& particles, float seconds)
     }
     if (config.mapWater > 0) {
         const float shine = config.mapWater;
-        for (i32 i = births(std::min<float>(26.0f, 0.22f * static_cast<float>(
+        for (i32 i = births(std::min<float>(34.0f, 0.30f * static_cast<float>(
                  g_shown.count[SPOT_WATER] + g_shown.count[SPOT_SHORE])) * often * shine); i > 0; --i) {
             const TSpot* at = pick(atmosphere::Chance() < 0.6f ? SPOT_WATER : SPOT_SHORE);
             if (!at)
@@ -555,6 +744,8 @@ void Paint(TLightBatch& batch, float strength, u32 now)
     const float time = static_cast<float>(now % 14400000) / 1000;
     if (config.mapClouds > 0 && g_shown.z == 0)
         paintClouds(batch, strength, time);
+    if (config.mapWater > 0)
+        paintWater(batch, strength * std::min<float>(1.5f, config.mapWater), time);
     batch.Use(LIGHT_GLOW, platform::overlayAdds);
     const float light = strength * config.mapLight * (1 + 0.6f * config.mapDusk);
     for (i32 i = 0; i < g_shown.spots; ++i) {
@@ -572,8 +763,8 @@ void Paint(TLightBatch& batch, float strength, u32 now)
             if (config.mapWater > 0) {
                 const float wave = sinf(time * 1.3f + (spot.x + spot.y * 0.6f) * 0.021f);
                 const float foam = wave > 0 ? wave * wave : 0;
-                batch.Glow(x + 5 * sinf(spot.phase), y + 5 * cosf(spot.phase) - 2 * wave, 26, 15,
-                           lightColor(0x9cd0e8, 0.17f * config.mapWater * strength * foam));
+                batch.Glow(x + 5 * sinf(spot.phase), y + 9 * cosf(spot.phase) - 2 * wave, 34, 6,
+                           lightColor(0x9cd0e8, 0.20f * config.mapWater * strength * foam));
             }
             break;
         case SPOT_WATER:
@@ -581,9 +772,21 @@ void Paint(TLightBatch& batch, float strength, u32 now)
         case SPOT_KINDS:
             break;
         default:
-            if (light > 0)
-                paintPool(batch, spot, spot.alpha * light * flicker(spot, time));
             break;
+        }
+    }
+    if (light <= 0)
+        return;
+    // Light brings out the colors of the ground; a little of it hangs in the air.
+    for (i32 pass = 0; pass < 2; ++pass) {
+        const bool multiplies = pass == 0;
+        batch.Use(multiplies ? LIGHT_POOL : LIGHT_GLOW,
+                  multiplies ? platform::overlayMultiplies : platform::overlayAdds);
+        for (i32 i = 0; i < g_shown.spots; ++i) {
+            const TSpot& spot = g_shown.spot[i];
+            if (spot.kind <= SPOT_VENT)
+                paintPool(batch, spot, spot.alpha * light * flicker(spot, time) * (multiplies ? 1.25f : 0.36f),
+                          multiplies);
         }
     }
 }

@@ -14,6 +14,8 @@ enum ELightTexture {
     LIGHT_RAY,        // a beam that fades at its end
     LIGHT_RING,       // a soft circle
     LIGHT_VIGNETTE,   // dark at the edges, darkest in the corners
+    LIGHT_POOL,       // to multiply with: brighter in the middle, up to twice
+    LIGHT_WAVES,      // a net of bright lines that repeats on all sides
     LIGHT_TEXTURES
 };
 

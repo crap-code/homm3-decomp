@@ -713,12 +713,14 @@ town. A partial redraw has to give the same as a complete one, so the redraw
 check covers them. Smooth ones are drawn by the graphics card over the finished
 picture ([Overlay.h](../include/Platform/Overlay.h)): the color grade, soft
 edges, the vignette, glows, bolts, clouds and particles. Open windows are then
-drawn once more on top, without any of it.
+drawn once more on top, without any of it, and so is what is to be read or
+pointed with: chat, the numbers of the stacks, the pointer
+([cleartext.h](../include/Game/cleartext.h)).
 
 | Part | What it does |
 | --- | --- |
 | [battlelight.cpp](../src/Game/battlelight.cpp) | shadows of the stacks, lightning, the light of spells, the shake |
-| [maplight.cpp](../src/Game/maplight.cpp) | longer shadows, pools of light, clouds, water, smoke; nothing of squares the player has not seen |
+| [maplight.cpp](../src/Game/maplight.cpp) | longer and softer shadows, pools of light, waves on the water, clouds, smoke; nothing of squares the player has not seen |
 | [townlight.cpp](../src/Game/townlight.cpp) | layers that follow the pointer, windows, sun beams, what is in the air |
 
 The effects draw their own random numbers, so battles and saved games are the

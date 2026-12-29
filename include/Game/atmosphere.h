@@ -41,11 +41,12 @@ struct AtmosphereConfig {
     float hitStop;          // milliseconds that a blow stands still
     float shake;            // pixels
     // The adventure map.
+    float mapSoftEdges;
     float mapShadow;        // darkness of the shadows of objects
     float mapLight;         // pools of light at fires, lava, towns
     float mapDusk;          // evening over the map
     float mapClouds;        // darkness of the shadows of clouds
-    float mapWater;         // glitter and foam
+    float mapWater;         // waves, depth, glitter, foam
     float mapSmoke;         // volcanoes, chimneys, the edge of the unknown
     // The town.
     float townParallax;     // how far the buildings follow the pointer

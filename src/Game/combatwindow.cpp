@@ -1,6 +1,7 @@
 #include "text.h"
 
 #include "combatwindow.h"
+#include "cleartext.h"
 
 #include "bitmap16.h"
 #include "border.h"
@@ -458,7 +459,12 @@ void TCombatWindow::DrawChatText(bool update)
     if (!m_chatWidget)
         return;
     chatMan.UpdateWidget(m_chatWidget, true, 20);
-    m_chatWidget->Draw();
+    {
+        const clear_text::TNote note(clear_text::CHAT, m_chatWidget->x, m_chatWidget->y,
+                                     m_chatWidget->width, m_chatWidget->height,
+                                     !m_chatWidget->Text.empty());
+        m_chatWidget->Draw();
+    }
     if (update) {
         gpWindowManager->UpdateScreen(
             m_chatWidget->x, m_chatWidget->y,
