@@ -1,6 +1,7 @@
 #include "shadowmask.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <algorithm>
 
@@ -115,9 +116,10 @@ void TShadowMask::Soften()
     const i32 height = m_area.Height();
     if (m_empty || m_width < 3 || height < 3)
         return;
-    m_before = m_mask;
+    static std::vector<u8> before;  // keeps its room
+    before = m_mask;
     for (i32 y = 1; y + 1 < height; ++y) {
-        const u8* const row = &m_before[static_cast<size_t>(y) * m_width];
+        const u8* const row = &before[static_cast<size_t>(y) * m_width];
         const u8* const above = row - m_width;
         const u8* const below = row + m_width;
         u8* const to = &m_mask[static_cast<size_t>(y) * m_width];
@@ -132,6 +134,22 @@ void TShadowMask::Soften()
     }
 }
 
+void TShadowMask::Paste(const TShadowMask& from, SLimitData part, i32 dx, i32 dy)
+{
+    if (from.m_empty || m_mask.empty())
+        return;
+    part.Clip(from.m_area);
+    part.Clip(SLimitData(m_area.iMinX - dx, m_area.iMinY - dy, m_area.iMaxX - dx, m_area.iMaxY - dy));
+    if (part.iMinX > part.iMaxX || part.iMinY > part.iMaxY)
+        return;
+    for (i32 y = part.iMinY; y <= part.iMaxY; ++y)
+        memcpy(Row(y + dy) + part.iMinX + dx - m_area.iMinX,
+               &from.m_mask[static_cast<size_t>(y - from.m_area.iMinY) * from.m_width]
+                   + part.iMinX - from.m_area.iMinX,
+               part.iMaxX - part.iMinX + 1);
+    m_empty = false;
+}
+
 void TShadowMask::Blend(Bitmap16Bit* bitmap, u16 color, SLimitData part) const
 {
     if (m_empty || m_mask.empty())
@@ -140,9 +158,15 @@ void TShadowMask::Blend(Bitmap16Bit* bitmap, u16 color, SLimitData part) const
     for (i32 y = part.iMinY; y <= part.iMaxY; ++y) {
         const u8* const mask = &m_mask[static_cast<size_t>(y - m_area.iMinY) * m_width];
         u16* const pixels = bitmap->GetMap(m_area.iMinX, y);
-        for (i32 x = part.iMinX - m_area.iMinX; x <= part.iMaxX - m_area.iMinX; ++x)
-            if (mask[x])
+        const i32 last = part.iMaxX - m_area.iMinX;
+        for (i32 x = part.iMinX - m_area.iMinX; x <= last; ++x) {
+            // Most of the ground has no shadow.
+            u64 eight;
+            while (x + 7 <= last && (memcpy(&eight, mask + x, 8), !eight))
+                x += 8;
+            if (x <= last && mask[x])
                 pixels[x] = atmosphere::Blend(pixels[x], color, mask[x]);
+        }
     }
 }
 

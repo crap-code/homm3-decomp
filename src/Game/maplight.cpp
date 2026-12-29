@@ -76,6 +76,96 @@ void eachObject(i32 left, i32 top, i32 right, i32 bottom, i32 z, TVisit visit)
     }
 }
 
+// Something of the map that stands on the ground, in pixels of the map.
+struct TStanding {
+    i32 index, x, y;
+    const CSprite* sprite;
+    bool still;             // its picture never changes
+    SLimitData bounds;      // of the picture and its shadow
+
+    bool operator==(const TStanding& other) const
+    {
+        return index == other.index && x == other.x && y == other.y && sprite == other.sprite
+            && still == other.still;
+    }
+};
+
+// The shadows of what stands still, kept for the next pictures: a map that
+// scrolls shows nearly the same ones again. They are kept in blocks of the map:
+//
+//     what stands there now == what stood there ---> the block as it is
+//                           \-> another object, or one newly seen or gone
+//                                               ---> the block anew
+//
+// So nothing that changes the map has to tell.
+struct TBlock {
+    i32 x, y, z;            // in blocks; z is -1 for an unused one
+    u32 used;               // the last picture that had it
+    std::vector<TStanding> standing;
+    TShadowMask mask;
+};
+const i32 BLOCK_SIZE = 4 * ADV_TILE_SIZE;
+const size_t KEPT_BLOCKS = 256;     // of 16 KB; the largest screen shows about 130
+std::vector<TBlock> g_blocks;
+float g_blocksDark;                 // the strength that they were made with
+u32 g_picture;
+
+SLimitData blockArea(i32 x, i32 y)
+{
+    return SLimitData(x * BLOCK_SIZE, y * BLOCK_SIZE, (x + 1) * BLOCK_SIZE - 1,
+                      (y + 1) * BLOCK_SIZE - 1);
+}
+
+// The block at this place, or the one that was not shown for the longest time.
+TBlock& findBlock(i32 x, i32 y, i32 z)
+{
+    TBlock* oldest = nullptr;
+    for (TBlock& block : g_blocks) {
+        if (block.x == x && block.y == y && block.z == z)
+            return block;
+        if (!oldest || block.used < oldest->used)
+            oldest = &block;
+    }
+    if (g_blocks.size() < KEPT_BLOCKS || oldest->used == g_picture) {
+        g_blocks.emplace_back();
+        oldest = &g_blocks.back();
+    }
+    oldest->z = -1;
+    return *oldest;
+}
+
+const TShadowMask& keptShadows(i32 x, i32 y, i32 z, const std::vector<TStanding>& standing)
+{
+    // What is blurred reaches a pixel farther.
+    const SLimitData inside = blockArea(x, y);
+    const SLimitData area(inside.iMinX - 1, inside.iMinY - 1, inside.iMaxX + 1, inside.iMaxY + 1);
+    static std::vector<TStanding> here;
+    here.clear();
+    for (const TStanding& at : standing)
+        if (at.bounds.Intersects(area))
+            here.push_back(at);
+    TBlock& block = findBlock(x, y, z);
+    block.used = g_picture;
+    if (block.z == z && block.standing == here)
+        return block.mask;
+    block.x = x;
+    block.y = y;
+    block.z = z;
+    block.standing = here;
+    block.mask.Begin(area);
+    for (const TStanding& at : here) {
+        const i32 ground = at.y + at.sprite->GetCroppedY(0, 0) + at.sprite->GetCroppedHeight(0, 0) - 2;
+        block.mask.Cast(*at.sprite, 0, 0, at.x, at.y, false, ground, LEAN, HEIGHT, config.mapShadow);
+    }
+    // Only what is cast: what is soft reaches a pixel farther, and a picture
+    // that moves is drawn again only in its own squares.
+    block.mask.Soften();
+    for (const TStanding& at : here)
+        if (at.still)
+            block.mask.Lay(*at.sprite, 0, 0, at.x, at.y, false, 0.5f);
+    return block.mask;
+}
+
 // A figure on the map: 3 squares wide and 2 high, standing in the middle one
 // of the lower row.
 void castFigure(TShadowMask& mask, const CSprite& sprite, i32 sequence, i32 frame, i32 x, i32 y,
@@ -92,6 +182,11 @@ void castFigure(TShadowMask& mask, const CSprite& sprite, i32 sequence, i32 fram
 bool CastsShadows()
 {
     return atmosphere::On() && config.mapShadow > 0 && !gbDrawingPuzzle && !gbAllBlack;
+}
+
+void ForgetShadows()
+{
+    g_blocks.clear();
 }
 
 // An animated object casts the shadow of its first picture: beyond its own
@@ -115,43 +210,58 @@ void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part)
     const i32 top = square(area.iMinY - mapY) - REACH_UP;
     const i32 bottom = square(area.iMaxY - mapY) + REACH_DOWN;
 
-    struct TStanding {
-        i32 index, x, y;
-        const CObject* object;
-        const CSprite* sprite;
-    };
+    // The blocks of the map in this part, and what stands in them or next to them.
+    if (g_blocksDark != config.mapShadow)
+        ForgetShadows();
+    g_blocksDark = config.mapShadow;
+    ++g_picture;
+    const i32 firstX = std::max(0, whole.iMinX - mapX) / BLOCK_SIZE;
+    const i32 firstY = std::max(0, whole.iMinY - mapY) / BLOCK_SIZE;
+    const i32 endX = std::min(MAP_WIDTH * ADV_TILE_SIZE, whole.iMaxX - mapX + 1);
+    const i32 endY = std::min(MAP_HEIGHT * ADV_TILE_SIZE, whole.iMaxY - mapY + 1);
+    const i32 squares = BLOCK_SIZE / ADV_TILE_SIZE;
+    const i32 lastX = (endX + BLOCK_SIZE - 1) / BLOCK_SIZE;
+    const i32 lastY = (endY + BLOCK_SIZE - 1) / BLOCK_SIZE;
     static std::vector<TStanding> standing;
     standing.clear();
-    eachObject(left, top, right, bottom, z,
+    eachObject(firstX * squares - 1 - REACH_LEFT, firstY * squares - 1 - REACH_UP,
+               lastX * squares + REACH_RIGHT, lastY * squares + REACH_DOWN, z,
                [&](i32 index, const CObject& object, const CObjectType& type) {
         // What has no shadow of its own lies flat.
         if (type.IsUnderlay || type.ShadowMask.none() || !objectSeen(object, type))
             return;
-        const i32 x = mapX + (object.x - type.Width + 1) * ADV_TILE_SIZE;
-        const i32 y = mapY + (object.y - type.Height + 1) * ADV_TILE_SIZE;
-        if (x - 4 * ADV_TILE_SIZE > area.iMaxX || y > area.iMaxY
-            || x + type.Width * ADV_TILE_SIZE < area.iMinX
-            || y + type.Height * ADV_TILE_SIZE < area.iMinY)
-            return;
-        const TStanding stands = { index, x, y, &object, adventure.map->Sprites[object.TypeID] };
+        const CSprite* sprite = adventure.map->Sprites[object.TypeID];
+        const i32 x = (object.x - type.Width + 1) * ADV_TILE_SIZE;
+        const i32 y = (object.y - type.Height + 1) * ADV_TILE_SIZE;
+        const i32 low = y + sprite->GetCroppedY(0, 0) + sprite->GetCroppedHeight(0, 0) - 2;
+        SLimitData bounds = TShadowMask::Bounds(*sprite, 0, 0, x, y, false, low, LEAN, HEIGHT);
+        bounds.iMinX = std::min(bounds.iMinX, x);
+        bounds.iMinY = std::min(bounds.iMinY, y);
+        bounds.iMaxX = std::max(bounds.iMaxX, x + sprite->GetWidth() - 1);
+        bounds.iMaxY = std::max(bounds.iMaxY, y + sprite->GetHeight() - 1);
+        const bool still = index != adventure.monAttackObjIndex && sprite->GetNumFrames() == 1;
+        const TStanding stands = { index, x, y, sprite, still, bounds };
         standing.push_back(stands);
     });
+    // In one order from everywhere.
+    std::sort(standing.begin(), standing.end(),
+              [](const TStanding& a, const TStanding& b) { return a.index < b.index; });
+    for (i32 y = firstY; y < lastY; ++y)
+        for (i32 x = firstX; x < lastX; ++x)
+            mask.Paste(keptShadows(x, y, z, standing), blockArea(x, y), mapX, mapY);
+    // What moves goes over them.
     for (const TStanding& at : standing) {
-        const i32 ground = at.y + at.sprite->GetCroppedY(0, 0) + at.sprite->GetCroppedHeight(0, 0) - 2;
-        mask.Cast(*at.sprite, 0, 0, at.x, at.y, false, ground, LEAN, HEIGHT, config.mapShadow);
-    }
-    // Only what stands still: what is soft reaches a pixel farther, and a
-    // picture that moves is drawn again only in its own squares.
-    mask.Soften();
-    for (const TStanding& at : standing) {
+        if (at.still)
+            continue;
         if (at.index == adventure.monAttackObjIndex)
             mask.Lay(*adventure.monAttackSprites, 0,
-                     adventure.monAttackSpriteIndex * 2 + adventure.monAttackFlip, at.x, at.y, false,
-                     0.5f);
+                     adventure.monAttackSpriteIndex * 2 + adventure.monAttackFlip, mapX + at.x,
+                     mapY + at.y, false, 0.5f);
         else
             mask.Lay(*at.sprite, 0,
-                     (at.object->frameOffset + adventure.animCtr) % at.sprite->GetNumFrames(), at.x,
-                     at.y, false, 0.5f);
+                     (adventure.map->Objects[at.index].frameOffset + adventure.animCtr)
+                         % at.sprite->GetNumFrames(),
+                     mapX + at.x, mapY + at.y, false, 0.5f);
     }
 
     for (i32 y = std::max(0, top); y <= std::min(MAP_HEIGHT - 1, bottom); ++y) {
