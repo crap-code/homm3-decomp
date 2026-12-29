@@ -104,7 +104,20 @@ public:
     void DrawCreature(i32 sx, i32 sy, i32 sw, i32 sh,
                       u16* dst, i32 dx, i32 dy, i32 dw, i32 dh,
                       i32 dpitch, TPalette16& pal, bool hflip,
-                      u16 outcolor) const;
+                      u16 outcolor, bool shadow = true) const;
+
+    // The runs of one kind of pixels in a row of the cropped picture. Gives how
+    // many there are, at most capacity.
+    enum ESpan {
+        SPAN_SOLID,
+        SPAN_SHADOW,       // the picture's own, half dark
+        SPAN_SHADOW_EDGE   // and its softer edge
+    };
+    struct TSpan {
+        i32 first;
+        i32 end;
+    };
+    i32 GetSpans(i32 y, TSpan* spans, i32 capacity, ESpan kind = SPAN_SOLID) const;
     void DrawCreatureAlpha(i32 sx, i32 sy, i32 sw, i32 sh,
                            u16* dst, i32 dx, i32 dy, i32 dw, i32 dh,
                            i32 dpitch, TPalette16& pal, bool hflip,
@@ -220,7 +233,7 @@ private:
                           u16* dst, i32 dx, i32 dy, i32 dw,
                           i32 dh, i32 dpitch, TPalette16& pal,
                           bool hflip, u16 outcolor,
-                          bool bAlpha) const;
+                          bool bAlpha, bool shadow = true) const;
     void DrawAdvObjImpl(i32 sx, i32 sy, i32 sw, i32 sh,
                         u16* dst, i32 dx, i32 dy, i32 dw, i32 dh,
                         i32 dpitch, TPalette16& pal, bool hflip,
@@ -244,10 +257,10 @@ inline void CSpriteFrame::DrawCreature(i32 sx, i32 sy, i32 sw, i32 sh,
                                        u16* dst, i32 dx, i32 dy,
                                        i32 dw, i32 dh, i32 dpitch,
                                        TPalette16& pal, bool hflip,
-                                       u16 outcolor) const
+                                       u16 outcolor, bool shadow) const
 {
     DrawCreatureImpl(sx, sy, sw, sh, dst, dx, dy, dw, dh, dpitch,
-                     pal, hflip, outcolor, false);
+                     pal, hflip, outcolor, false, shadow);
 }
 
 inline void CSpriteFrame::DrawCreatureAlpha(i32 sx, i32 sy, i32 sw, i32 sh,

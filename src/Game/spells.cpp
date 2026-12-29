@@ -8,6 +8,7 @@
 
 #include "spells.h"
 
+#include "battlelight.h"
 #include "army.h"
 #include "armygrp.h"
 #include "bitmap16.h"
@@ -2490,6 +2491,7 @@ void combatManager::Armageddon(i32 level, i32 power)
 
     if (!IsQuickCombat()) {
         LoadSpellEffect(spell_traits.m_effect);
+        battle_light::Spell(eSpellEffectFirestorm, SCREEN_WIDTH / 2, COMBAT_AREA_HEIGHT / 2);
         i32 iMaxFrames = gCurLoadedSpellIcon
             ? gCurLoadedSpellIcon->GetNumFrames() : 0;
 
@@ -2896,14 +2898,16 @@ void combatManager::AddBolt(SBolt* psBolt, i32 iSourceX, i32 iSourceY,
 
 // Draw one segment of every active bolt and present their combined
 // rectangle. New branches start moving on the next step. At most 25
-// bolts share this animation.
+// bolts share this animation. A hidden one takes its random numbers and no
+// time, and the next frame draws over it.
 void combatManager::DoBolt(i32 bHandleResets, i32 iSourceX, i32 iSourceY,
                            i32 iDestX, i32 iDestY, i32 iSplitFrequency,
                            i32 iMaxSplitLength, i32 iStartThickness,
                            i32 iEndThickness, i32 iColor,
                            i32 iAngleDistortMin, i32 iAngleDistortMax,
                            i32 iSegmentLength, i32 iDrawsPerSegment,
-                           i32 bDistortAlways, i32 iDelay, i32 bFlashLighten)
+                           i32 bDistortAlways, i32 iDelay, i32 bFlashLighten,
+                           bool hidden)
 {
     const i32 maxBolts = 25;
     SBolt* bolts;
@@ -3013,11 +3017,13 @@ void combatManager::DoBolt(i32 bHandleResets, i32 iSourceX, i32 iSourceY,
             if (iUpdBRY > COMBAT_AREA_HEIGHT - 1)
                 iUpdBRY = COMBAT_AREA_HEIGHT - 1;
 
-            GameTime::DelayTil(iDelayTil);
-            iDelayTil = GameTime::NextFrameTime(iDelayTil, iDelay);
-            gpWindowManager->UpdateScreen(updTLX, updTLY,
-                updBRX - updTLX + 1, iUpdBRY - updTLY + 1);
-            redraw_check::buffer("DoBolt", true);
+            if (!hidden) {
+                GameTime::DelayTil(iDelayTil);
+                iDelayTil = GameTime::NextFrameTime(iDelayTil, iDelay);
+                gpWindowManager->UpdateScreen(updTLX, updTLY,
+                    updBRX - updTLX + 1, iUpdBRY - updTLY + 1);
+                redraw_check::buffer("DoBolt", true);
+            }
 
             for (i = 0; i < iMaxBolt; i++)
                 if (!bolts[i].m_atDestination)
@@ -3201,15 +3207,20 @@ void combatManager::ChainLightning(i32 index, i32 level, i32 power)
                     sqrt(static_cast<double>(dx * dx + dy * dy)));
                 const i32 iSegmentLength = limit(8, distance / 10, 30);
                 i32 iDrawsPerSegment = iSegmentLength > 20 ? 3 : 2;
+                const bool drawn = battle_light::DrawsBolts();
                 DoBolt(0, iCurX, iCurY, dest_x, destY, 0, 80, 9, 2,
                        BOLT_COLOR_CHAIN_LIGHTNING, 10, 80,
-                       iSegmentLength, iDrawsPerSegment, 0, 0, 0);
+                       iSegmentLength, iDrawsPerSegment, 0, 0, 0, drawn);
+                if (drawn)
+                    battle_light::StrikeFrom(iCurX, iCurY, *target);
                 iCurX = dest_x;
                 iCurY = destY;
-                GameTime::Delay(static_cast<i32>(
-                    100.0f
-                    * combatManager::CombatSpeedMod[gConfig.iCombatSpeed]));
-                DrawFrame();
+                if (!drawn) {
+                    GameTime::Delay(static_cast<i32>(
+                        100.0f
+                        * combatManager::CombatSpeedMod[gConfig.iCombatSpeed]));
+                    DrawFrame();
+                }
             }
             if (i <= 2 && target->get_owning_side() == currControl)
                 PlayDoh[currControl] = 1;
@@ -3276,6 +3287,7 @@ void combatManager::ShowMassSpell(bool (&bEffected)[NUM_SIDES][MAX_COMBAT_ARMIES
     i32 frame;
     if (!IsQuickCombat()) {
         LoadSpellEffect(spellEffect);
+        battle_light::SpellOn(spellEffect, bEffected);
         i32 iMaxFrames = gCurLoadedSpellIcon
             ? gCurLoadedSpellIcon->GetNumFrames() : 0;
         for (side = 0; side < NUM_SIDES; side++) {

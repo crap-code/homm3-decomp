@@ -17,6 +17,7 @@
 struct TAdditions {
     i32 wideScreen;       // "Wide Screen"
     i32 softShadows;      // "Soft Shadows": and the dim screen behind windows
+    i32 atmosphere;       // "Atmosphere": light, shadows and weather (atmosphere.h)
     i32 smoothMap;        // "Smooth Map"
     i32 freeScroll;       // "Free Map Scroll": needs smoothMap
     i32 autosaveStart;    // "Autosave Turn Start"

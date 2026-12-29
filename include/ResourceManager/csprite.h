@@ -173,11 +173,11 @@ public:
     void DrawCreature(i32 seqnum, i32 framenum, i32 sx, i32 sy, i32 sw,
                       i32 sh, u16* dst, i32 dx, i32 dy, i32 dw,
                       i32 dh, i32 dpitch, bool hflip,
-                      u16 outcolor) const;
+                      u16 outcolor, bool shadow = true) const;
 
     void DrawCreature(i32 seqnum, i32 framenum, i32 sx, i32 sy, i32 sw,
                       i32 sh, Bitmap16Bit* dst, i32 dx, i32 dy,
-                      bool hflip, u16 outcolor) const;
+                      bool hflip, u16 outcolor, bool shadow = true) const;
     void DrawCreatureAlpha(i32 seqnum, i32 framenum, i32 sx, i32 sy,
                            i32 sw, i32 sh, u16* dst, i32 dx, i32 dy,
                            i32 dw, i32 dh, i32 dpitch, bool hflip,
@@ -374,10 +374,11 @@ inline void CSprite::Draw(i32 seqnum, i32 framenum, i32 sx, i32 sy, i32 sw, i32 
 
 inline void CSprite::DrawCreature(i32 seqnum, i32 framenum, i32 sx, i32 sy, i32 sw,
                                   i32 sh, Bitmap16Bit* dst, i32 dx, i32 dy,
-                                  bool hflip, u16 outcolor) const
+                                  bool hflip, u16 outcolor, bool shadow) const
 {
     DrawCreature(seqnum, framenum, sx, sy, sw, sh, dst->CanvasMap(), dst->CanvasX(dx), dy,
-                 dst->CanvasWidth(), dst->GetHeight(), dst->GetPitch(), hflip, outcolor);
+                 dst->CanvasWidth(), dst->GetHeight(), dst->GetPitch(), hflip, outcolor,
+                 shadow);
 }
 
 inline void CSprite::DrawCreatureAlpha(i32 seqnum, i32 framenum, i32 sx, i32 sy, i32 sw,

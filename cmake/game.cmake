@@ -31,6 +31,7 @@ option(HOMM3_SMOOTH_MAP "The maps scroll and heroes walk by the pixel, and come 
 option(HOMM3_FREE_MAP_SCROLL "Scrolled maps stay where they stop, also between two squares; turns HOMM3_SMOOTH_MAP on" OFF)
 option(HOMM3_DIALOG_EFFECTS "Windows throw a soft shadow, and the screen behind large ones goes dark and blurred; OFF draws them as the original" OFF)
 option(HOMM3_SMOOTH_BATTLE "Creatures and missiles move by the pixel in a battle; OFF moves them in jumps, as the original" OFF)
+option(HOMM3_ATMOSPHERE "Light, cast shadows, weather and drawn lightning over the original pictures; OFF draws them as the original" OFF)
 option(HOMM3_CONSOLE_DEFAULTS "A new player begins with battles at the middle speed and a second autosave as a turn begins" OFF)
 # These are only what a new player begins with: "More Options" in the game
 # changes all of them but the last (include/Game/additions.h).
@@ -39,6 +40,7 @@ add_compile_definitions(HOMM3_WIDE_SCREEN=$<BOOL:${HOMM3_WIDE_SCREEN}>
   HOMM3_FREE_MAP_SCROLL=$<BOOL:${HOMM3_FREE_MAP_SCROLL}>
   HOMM3_DIALOG_EFFECTS=$<BOOL:${HOMM3_DIALOG_EFFECTS}>
   HOMM3_SMOOTH_BATTLE=$<BOOL:${HOMM3_SMOOTH_BATTLE}>
+  HOMM3_ATMOSPHERE=$<BOOL:${HOMM3_ATMOSPHERE}>
   HOMM3_CONSOLE_DEFAULTS=$<BOOL:${HOMM3_CONSOLE_DEFAULTS}>)
 
 set(HOMM3_DATA "$ENV{HOMM3_DATA}" CACHE PATH

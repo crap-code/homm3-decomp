@@ -1,3 +1,4 @@
+#include "battlelight.h"
 #include "DC_precompiledheaders.h"
 
 #include <math.h>
@@ -3192,6 +3193,11 @@ void combatManager::PowEffect(TSpellEffectID spellEffect, i32 bResetLimitCreatur
         if (bShowSomePowEffect) {
             if (!LoadSpellEffect(spellEffect))
                 bShowSomePowEffect = false;
+            bool lit[NUM_SIDES][MAX_COMBAT_ARMIES] = {};
+            for (side = 0; side < NUM_SIDES; side++)
+                for (slot = 0; slot < numArmies[side]; slot++)
+                    lit[side][slot] = Armies[side][slot].bShowPowEffect;
+            battle_light::SpellOn(spellEffect, lit);
         }
 
         i32 numFrames = 0;

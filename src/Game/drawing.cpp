@@ -2,6 +2,7 @@
 
 #include "drawing.h"
 
+#include "battlelight.h"
 #include "bitmap16.h"
 #include "bitmap816.h"
 #include "combatcontrolsubwindow.h"
@@ -719,6 +720,7 @@ void combatManager::ComposeBackground()
         }
     }
 
+    battle_light::ShadeGround(SaveScreenPostGrid);
     SaveScreenPostGrid->Draw(0, 0, SCREEN_WIDTH, COMBAT_AREA_HEIGHT,
                              SaveScreenPreGrid, 0, 0, false);
     UpdateGrid(1, 0);
@@ -958,6 +960,8 @@ void combatManager::DrawScene()
                        &sCmbtHeroLimitData[COMBAT_DEFENDER], true);
     }
 
+    battle_light::DrawShadows();
+
     if (fortificationLevel > eFortificationNone)
         DrawWallAt(UPPER_TOWER_GRIDINDEX, 1);
 
@@ -1020,6 +1024,7 @@ void combatManager::DrawScene()
         DrawWallAt(LOWER_WALL_RIGHT_GRIDINDEX, -1);
     if (fortificationLevel > eFortificationNone)
         DrawWallAt(LOWER_TOWER_DRAW_GRIDINDEX, -1);
+    battle_light::DrawStrike();
 }
 
 // What the screen shows of one stack, hero, flag, archer, obstacle or
@@ -1248,13 +1253,16 @@ void combatManager::DrawFrame(bool update,
 
     if (bLimitDraw)
         LimitToExtent = 1;
+    // A caller that has restored a part of the background itself gets no new
+    // light: all else would be drawn twice.
+    const bool lit = bRefreshBackground && battle_light::TakeLight();
     // New chat, or a new background below a limited frame, reaches beyond
     // its bounds: widen them, for the caller's update as well.
     // Retail bug: the original restores the chat's box alone and draws all
     // creatures over the battlefield it left as it was. Their shadows get
     // darker with each line of chat.
     if (LimitToExtent) {
-        if (chatMan.ChatChanged() || !bBackgroundDrawn)
+        if (chatMan.ChatChanged() || !bBackgroundDrawn || lit)
             Extent = combatManager::CombatAreaLimits;
         IncludeChangedPictures();
         Extent.Clip(combatManager::CombatAreaLimits);
@@ -1547,7 +1555,7 @@ i32 combatManager::DrawArcher(const CSprite* sprite, i32 sequence, i32 frame,
 
 i32 combatManager::DrawCreature(const CSprite* sprite, i32 sequence, i32 frame,
                                 i32 x, i32 y, SLimitData* psLimitData, i32 id,
-                                bool isFlipped, i32 iColor)
+                                bool isFlipped, i32 iColor, bool shadow)
 {
     SLimitData temp_limit_data;
     if (!psLimitData)
@@ -1568,7 +1576,7 @@ i32 combatManager::DrawCreature(const CSprite* sprite, i32 sequence, i32 frame,
     Bitmap16Bit* canvas = GetCanvas(x, y);
     sprite->DrawCreature(
         sequence, frame, 0, 0, sprite->GetWidth(), sprite->GetHeight(),
-        canvas, x, y, isFlipped, iColor);
+        canvas, x, y, isFlipped, iColor, shadow);
     return 1;
 }
 
@@ -2139,6 +2147,11 @@ void combatManager::SpellEffect(i32 effect, army* target_army, i32 iDelay,
     if (!akSpellEffectTraits[effect].m_name)
         return;
 
+    if ((effect == eSpellEffectLightning_Bolt || effect == eSpellEffectChainLightning_Bolt)
+        && !bDoWince && battle_light::Strike(*target_army))
+        return;
+    battle_light::Spell(effect, *target_army);
+
     if (target_army->currFrameType == cs_wince)
         bDoWince = false;
 
@@ -2187,6 +2200,7 @@ void combatManager::SpellEffect(i32 effect, i32 hex, i32 iDelay,
         return;
 
     LoadSpellEffect(effect);
+    battle_light::Spell(effect, cell[hex].refX, cell[hex].refY - 14);
 
     i32 x;
     i32 y;
@@ -2248,6 +2262,7 @@ void combatManager::DrawReference(Bitmap16Bit* target, army* flier, i32 x, i32 y
         const i32 save_limit = LimitToExtent;
         gpWindowManager->screenBitmap = target;
         LimitToExtent = 0;
+        battle_light::DrawShadowOf(*flier, x, y);
         flier->DrawToBuffer(x, y, 0);
         gpWindowManager->screenBitmap = save_screen;
         LimitToExtent = save_limit;

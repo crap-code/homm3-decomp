@@ -1,5 +1,6 @@
 #include <math.h>
 
+#include "battlelight.h"
 #include "army.h"
 #include "cmbtmgr.h"
 #include "csprite.h"
@@ -150,6 +151,7 @@ i32 army::Fly(i32 destIndex)
 
         // The battlefield without this stack, under the whole flight.
         Bitmap16Bit backdrop(SCREEN_WIDTH, SCREEN_HEIGHT);
+        battle_light::Forget();
         gpCombatManager->ComposeScene(&backdrop);
         // Another stack of this creature may stand in it.
         draw_probe::forget();
@@ -162,6 +164,7 @@ i32 army::Fly(i32 destIndex)
             backdrop.Draw(both.iMinX, both.iMinY, both.Width(), both.Height(),
                           gpWindowManager->screenBitmap, both.iMinX, both.iMinY, false);
             gpCombatManager->Extent = heroWindowManager::NullLimits;
+            battle_light::DrawShadowOf(*this, static_cast<i32>(atX), static_cast<i32>(atY));
             gpCombatManager->SaveBiggestExtent = true;
             DrawToBuffer(static_cast<i32>(atX), static_cast<i32>(atY), 0);
             gpCombatManager->SaveBiggestExtent = false;

@@ -13,6 +13,7 @@
 #include "../Touch.h"
 #include "../Trace.h"
 #include "../Writer.h"
+#include "Overlay.h"
 #ifdef HOMM3_PIXEL_ART
 #include "PixelArt.h"
 #endif
@@ -30,6 +31,9 @@
 #include <vector>
 
 namespace platform::window {
+
+void saveShown(const std::string& path);
+
 namespace {
 
 // The game's key of a key on the keyboard.
@@ -221,6 +225,8 @@ bool g_exposed = true;
 #ifdef HOMM3_PIXEL_ART
 PixelArt* g_art = nullptr;  // draws in the texture's place, if there
 #endif
+Overlay* g_overlay = nullptr;
+SdlPainter* g_painter = nullptr;
 std::uint64_t g_changedAt = 0;
 bool g_minimized = false;
 bool g_sdlVideo = false;
@@ -374,6 +380,8 @@ void toGame(const ReplayAction& action)
             host::report("screenshot", "replay line %d: shot without HOMM3_SCREENSHOT", action.line);
         else if (!saveScreen(path))
             host::report("screenshot", "cannot write %s", path.c_str());
+        else
+            saveShown(g_shotPrefix + action.name + "-lit.bmp");
         trace::event("shot %s", action.name.c_str());
         break;
     }
@@ -831,6 +839,7 @@ bool startup(const std::string& replayPath, const std::string& recordPath,
 
 void shutdown()
 {
+    delete std::exchange(g_painter, nullptr);
     if (g_recording) {
         g_recording->writer.reset();
         if (g_recording->packed)
@@ -894,9 +903,34 @@ bool marginWaits()
 
 namespace {
 
+// The sharp picture that was given last, or a part of it.
+bool showPicture(const SDL_Rect* part)
+{
+#ifdef HOMM3_PIXEL_ART
+    if (g_art)
+        return drawPixelArt(*g_art, part);
+#endif
+    if (!part)
+        return SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
+    // Cut out of the whole, so that its pixels lie as they do there.
+    return SDL_SetRenderClipRect(g_renderer, part)
+        && SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr)
+        && SDL_SetRenderClipRect(g_renderer, nullptr);
+}
+
+void makePainter()
+{
+    delete std::exchange(g_painter, nullptr);
+    if (!g_overlay || !g_renderer)
+        return;
+    g_painter = new SdlPainter(g_renderer, width(), kHeight, showPicture);
+    g_overlay->makeTextures(*g_painter);
+}
+
 // The texture as wide as the screen, in the middle of the window.
 bool showWidth()
 {
+    delete std::exchange(g_painter, nullptr);
     if (g_texture)
         SDL_DestroyTexture(g_texture);
     SDL_SetRenderLogicalPresentation(g_renderer, width(), kHeight,
@@ -1097,26 +1131,69 @@ bool isDue(std::uint64_t now)
     return false;
 }
 
-bool draw(const std::uint16_t* pixels)
+// How long a picture with the overlay stays, in nanoseconds; 0 without one.
+std::uint64_t overlayPeriod()
+{
+    return g_overlay ? static_cast<std::uint64_t>(std::max(0, g_overlay->period())) * 1000000 : 0;
+}
+
+bool update(const std::uint16_t* pixels)
 {
 #ifdef HOMM3_PIXEL_ART
     if (g_art)
-        return updatePixelArt(*g_art, pixels) && SDL_RenderClear(g_renderer) && drawPixelArt(*g_art);
+        return updatePixelArt(*g_art, pixels);
 #endif
-    return SDL_UpdateTexture(g_texture, nullptr, pixels, screenPitch())
-        && SDL_RenderClear(g_renderer)
-        && SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
+    return SDL_UpdateTexture(g_texture, nullptr, pixels, screenPitch());
+}
+
+bool draw(const std::uint16_t* pixels)
+{
+    const bool lit = overlayPeriod() != 0;
+    static std::vector<std::uint16_t> moved;
+    if (lit && g_overlay->displaces()) {
+        moved.assign(pixels, pixels + static_cast<std::ptrdiff_t>(width()) * kHeight);
+        g_overlay->displace(moved.data(), width(), kHeight);
+        pixels = moved.data();
+    }
+    if (!update(pixels) || !SDL_RenderClear(g_renderer) || !showPicture(nullptr))
+        return false;
+    if (!lit)
+        return true;
+    if (!g_painter)
+        makePainter();
+    g_painter->begin(pixels);
+    g_overlay->paint(*g_painter);
+    g_painter->end();
+    return true;
+}
+
+// What the display would show, with the overlay, for a look at a replay.
+void saveShown(const std::string& path)
+{
+    if (!g_texture || !overlayPeriod() || !draw(picture().data()))
+        return;
+    SDL_Surface* const shown = SDL_RenderReadPixels(g_renderer, nullptr);
+    if (!shown || !SDL_SaveBMP(shown, path.c_str()))
+        host::log("cannot write %s: %s", path.c_str(), SDL_GetError());
+    SDL_DestroySurface(shown);
 }
 
 void present()
 {
-    if (!g_dirty || !g_texture || host::currentTask() != host::kMainTask)
+    if (!g_texture || host::currentTask() != host::kMainTask)
+        return;
+    // Light moves while the game draws nothing. Half a frame of a display of
+    // 60 Hz early is on time, as the next one would be too late.
+    const std::uint64_t kEarly = 8000000;
+    const std::uint64_t period = g_replay || g_minimized ? 0 : overlayPeriod();
+    const bool moves = period && SDL_GetTicksNS() - g_shownAt + kEarly >= period;
+    if (!g_dirty && !moves)
         return;
     if (!g_replay) {
         std::uint64_t now = SDL_GetTicksNS();
         if (now - g_lastPresent < kPresentInterval)
             return;
-        if (system::kWindow.showing == system::Showing::WaitsForDisplay && !isDue(now))
+        if (system::kWindow.showing == system::Showing::WaitsForDisplay && !isDue(now) && !moves)
             return;
         g_lastPresent = now;
     }
@@ -1248,6 +1325,20 @@ bool saveScreen(const std::string& path)
     return std::fclose(file) == 0;
 }
 
+}
+
+void platform::setOverlay(Overlay* overlay)
+{
+    if (window::g_overlay == overlay)
+        return;
+    window::g_overlay = overlay;
+    delete std::exchange(window::g_painter, nullptr);
+    window::g_dirty = true;
+}
+
+u32 platform::overlayClock()
+{
+    return host::clockUnread();
 }
 
 // Input.h: the state that the events above leave.

@@ -6,21 +6,22 @@
 
 #include "fixed_ints.h"
 
+struct SDL_Rect;
 struct SDL_Renderer;
 
 namespace platform::window {
 
 struct PixelArt;
 
-// Null where the renderer is not OpenGL ES 2 or the GPU refuses. Nothing else
-// may be drawn with this renderer then but SDL_RenderClear.
+// Null where the renderer is not OpenGL ES 2 or the GPU refuses. SDL may draw
+// over the picture afterwards.
 PixelArt* makePixelArt(SDL_Renderer* renderer, i32 width, i32 height);
 void destroyPixelArt(PixelArt* art);
 
 // Pixels of 5, 6 and 5 bits, without gaps between the lines.
 bool updatePixelArt(PixelArt& art, const void* pixels);
-// In the middle of the window, as large as fits.
-bool drawPixelArt(PixelArt& art);
+// In the middle of the window, as large as fits; or only that part of the picture.
+bool drawPixelArt(PixelArt& art, const ::SDL_Rect* part = nullptr);
 
 }
 
