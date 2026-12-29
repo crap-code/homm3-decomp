@@ -416,6 +416,7 @@ void TLeatherArea::Draw() const
 TOptionButton::TOptionButton(TKind kind, i32 x, i32 y, i32 width, i32 height, i32 id,
                              const char* text, i32 hotkey)
     : button(x, y, width, height, id, "ovbutn3.def", 0, 1, false, hotkey), m_kind(kind),
+      m_isChosen(false),
       m_text(text)
 {
     for (i32 i = 0; i < LOOK_COUNT; ++i)
@@ -473,8 +474,8 @@ void TOptionButton::Draw() const
 {
     if (!(status & WIDGET_DRAWN))
         return;
-    const bool isChosen = m_kind == CHOICE
-        && (status & (WIDGET_DIMMED | WIDGET_DIMMED_NODRAW)) != 0;
+    const bool isChosen = m_isChosen
+        || (m_kind != GOLD && (status & (WIDGET_DIMMED | WIDGET_DIMMED_NODRAW)) != 0);
     const i32 look = isChosen ? CHOSEN : status & WIDGET_SELECTED ? PRESSED : AT_REST;
     m_looks[look]->Draw(0, 0, width, height, gpWindowManager->screenBitmap, parentWindow->x + x,
                         parentWindow->y + y, false);

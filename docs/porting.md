@@ -677,7 +677,7 @@ or the format of a saved game.
 | --- | --- | --- |
 | Wide Screen | `Wide Screen` | `HOMM3_WIDE_SCREEN` |
 | Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
-| Atmosphere | `Atmosphere` | `HOMM3_ATMOSPHERE` |
+| Atmosphere: Off, Subtle, Normal, Vivid, Custom | `Atmosphere`, and the strengths in `atmosphere.ini` | Normal with `HOMM3_ATMOSPHERE` |
 | Opening Movies | `Show Intro`, the original's | always |
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
 | Adventure Map: Smooth Movement Free | `Free Map Scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
@@ -691,8 +691,9 @@ Original Game turns all of it off, for battles too, and the Default of each
 window brings back what a new player gets there. [additions.h](../include/Game/additions.h) holds the settings.
 `HOMM3_FIX_BUGS` stays an option of the build.
 
-More Options has no picture of its own, and Combat Options is taller than its
-picture.
+More Options and the window of its Custom button have no picture of their own
+([optionwindow.h](../include/Game/optionwindow.h)), and Combat Options is
+taller than its picture.
 [optionparts.h](../include/Game/optionparts.h) cuts the frames, the leather and
 the edges of the buttons from the installed game's System Options, and writes
 on the gold buttons with the letters of the original ones. A text with other
@@ -705,11 +706,16 @@ player's folder has its name, date and picture.
 ## Atmosphere
 
 "Atmosphere" in More Options puts light, depth and weather over the original's
-pictures. The sprites stay as sharp as they are; there is no third dimension
+pictures, and its Custom window
+([atmospherewindow.h](../include/Game/atmospherewindow.h)) sets how much. The sprites stay as sharp as they are; there is no third dimension
 and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
 and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
-and the file is read again with every new screen. `town_parallax`
-is 0 at first. The hour follows the movement that the player's heroes have used
+and the file is read again with every new screen. The presets and the groups of
+the Custom window, each Off, 1, 2 or 3, write the strengths there; where the
+file has others, Custom is lit and no level of that group. `town_parallax`,
+`shadow_height`, `shadow_lean` and `dim_screen` are in no group; the first is 0.
+
+The hour follows the movement that the player's heroes have used
 ([dayhour.h](../include/Game/dayhour.h)): morning, day, gold, sunset, and night
 once it is all gone or another player moves. The map, towns and battles share
 it, and there is no day under the ground. `day_cycle` is its strength;

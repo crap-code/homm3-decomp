@@ -59,7 +59,9 @@ target_sources(Heroes3 PRIVATE
   hintline.cpp
   lastgame.cpp
   optionparts.cpp
+  optionwindow.cpp
   moreoptionswindow.cpp
+  atmospherewindow.cpp
   sidepanel.cpp
   backdrop.cpp
   basemgr.cpp
