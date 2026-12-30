@@ -1,6 +1,8 @@
 #include "prefs.h"
 
 #include "platform.h"
+#include "atmosphere.h"
+#include "layers.h"
 #include <string.h>
 
 #include "wingraph.h"
@@ -141,6 +143,8 @@ void RobAppBlit(tagRECT* comb_rect)
         if (showsPointer)
             platform::blitSurface(lpBackBuffer, backPointerRect, SaveMouseSurface, sourceRect);
     }
+    layers::Shown(area);
+    atmosphere::ScreenShown(area);
 }
 
 // Create the display and the surfaces, before the first dialog.

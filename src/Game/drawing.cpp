@@ -4,6 +4,7 @@
 #include "drawing.h"
 
 #include "atmosphere.h"
+#include "layers.h"
 #include "battlelight.h"
 #include "bitmap16.h"
 #include "bitmap816.h"
@@ -1207,6 +1208,7 @@ void combatManager::KeepShownPictures()
 // The whole battlefield as it is now, in another bitmap.
 void combatManager::ComposeScene(Bitmap16Bit* target)
 {
+    const layers::TElsewhere elsewhere;
     Bitmap16Bit* save_screen = gpWindowManager->screenBitmap;
     const SLimitData save_extent = Extent;
     const bool save_biggest = SaveBiggestExtent;
@@ -1278,7 +1280,11 @@ void combatManager::DrawFrame(bool update,
     }
 
     DrawScene();
-    atmosphere::SceneDrawn(ATMOSPHERE_BATTLE);
+    {
+        const SLimitData drawn = LimitToExtent ? Extent : combatManager::CombatAreaLimits;
+        const RECT area = { drawn.iMinX, drawn.iMinY, drawn.iMaxX + 1, drawn.iMaxY + 1 };
+        layers::PlaceDrawn(ATMOSPHERE_BATTLE, area);
+    }
 
     mainWindow->DrawChatText(false);
     if (gConfig.iCombatViewArmy)

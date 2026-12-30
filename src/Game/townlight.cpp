@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "Platform/Overlay.h"
+#include "layers.h"
 
 #include "atmosphere.h"
 #include "bitmap16.h"
@@ -259,7 +260,7 @@ void ShiftOf(const townObject& object, i32& x, i32& y)
 
 void TownDrawn()
 {
-    atmosphere::SceneDrawn(ATMOSPHERE_TOWN);
+    layers::PlaceDrawn(ATMOSPHERE_TOWN, atmosphere::PlaceOf(ATMOSPHERE_TOWN));
     if (!atmosphere::On())
         return;
     const TTownType town = gpTownManager->currTown->GetTownType();

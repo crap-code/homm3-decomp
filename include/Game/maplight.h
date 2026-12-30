@@ -27,7 +27,8 @@ void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part);
 // The kept shadows, before the pictures of the map's objects go.
 void ForgetShadows();
 void MapDrawn();
-void ScreenShown();
+// whole: all of the map, and not a small part.
+void ScreenShown(bool whole);
 
 void Emit(TParticles& particles, float seconds);
 // Evening first, below the particles; then the light.

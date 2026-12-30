@@ -997,6 +997,8 @@ public:
                           class hero* rightHero, armyGroup* rightArmyGroup,
                           i32 x, i32 y);
     i32 GetCloudLookup(i32 srcX, i32 srcY, i32 z);
+    bool FindCloud(i32 x, i32 y, i32 z, i32& frame, bool& flipped);
+    void MarkUnknown();
     void CheckCastSpell();
     void TrimLoopingSounds(i32 iMaxSoundsAllowed);
     e_looping_sound_id GetSoundId(i32 x, i32 y, i32 z);

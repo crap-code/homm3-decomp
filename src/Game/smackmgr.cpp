@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "focus.h"
+#include "layers.h"
 #include "smackmgr.h"
 
 #include "binkmanager.h"
@@ -321,6 +322,13 @@ bool VideoPlaying()
     return false;
 }
 
+// A film draws into the buffer by itself, and may have no window.
+static void markFilm(i32 x, i32 y, i32 width, i32 height)
+{
+    const RECT area = { x, y, x + width, y + height };
+    layers::InterfaceDrawn(area);
+}
+
 // The NWC logo fills the 800x600 client area. All other movies combine
 // the changed rectangles into a single screen update.
 //
@@ -360,6 +368,7 @@ void VideoDrawRects()
             if (edge > h + y)
                 h = edge - y;
         }
+        markFilm(x, y, w, h);
         gpWindowManager->UpdateScreen(x, y, w, h);
     } else if ((BinkManager::playingBINK.bink || BinkManager::playingBINK.bink2) && !BinkManager::playingBINK.paused) {
         platform::BinkMovie bnk;
@@ -388,6 +397,7 @@ void VideoDrawRects()
                 if (edge > h + y)
                     h = edge - y;
             }
+            markFilm(BinkManager::playingBINK.x + x, BinkManager::playingBINK.y + y, w, h);
             gpWindowManager->UpdateScreen(BinkManager::playingBINK.x + x, BinkManager::playingBINK.y + y, w, h);
         } else {
             RECT dst;

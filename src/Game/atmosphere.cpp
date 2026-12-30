@@ -18,11 +18,11 @@
 #include "advmgr.h"
 #include "backdrop.h"
 #include "battlelight.h"
-#include "cleartext.h"
 #include "dayhour.h"
 #include "cmbtmgr.h"
 #include "combatcontrolsubwindow.h"
 #include "combatwindow.h"
+#include "layers.h"
 #include "lightbatch.h"
 #include "maplight.h"
 #include "palette.h"
@@ -214,15 +214,13 @@ void readFile()
     config = read;
 }
 
-const i32 MOST_COVERS = 12;
-
 // The painter may be called at any time, in the middle of the game's work. It
 // has all it needs from here, as it was when the screen was last shown.
 struct TShown {
     EAtmosphereView view;
-    bool dark;               // a large window dims what is behind it
-    i32 covers;
-    RECT cover[MOST_COVERS];
+    float tint;              // what a large window leaves of the colors behind it
+    float shine;             // and of fires, sparks, clouds
+    bool alone;              // no window stands on the place
 };
 TShown g_shown;
 bool g_fading = false;
@@ -231,25 +229,9 @@ bool g_wasBlack = false;
 // The motes in the air are of other settings.
 bool g_clearsAir = false;
 
-// Which place the game's buffer has, and which the display. NONE is any other
-// picture: a hall, a film, the loading, black.
-EAtmosphereView g_buffer = ATMOSPHERE_NONE;
-EAtmosphereView g_display = ATMOSPHERE_NONE;
-// A small window that has drawn itself, but is not in the list.
-const heroWindow* g_unlisted = NULL;
-const heroWindow* g_closing = NULL;
-// What the buffer had before a window that saved it.
-struct TSaved {
-    const heroWindow* window;
-    EAtmosphereView buffer;
-};
-std::vector<TSaved> g_saved;
-// Pictures that closed windows left on the display.
-std::vector<RECT> g_left;
-
 class TAtmosphere : public platform::Overlay {
 public:
-    TAtmosphere() : m_view(ATMOSPHERE_NONE), m_strength(0), m_light(0), m_dark(1), m_last(0) {}
+    TAtmosphere() : m_view(ATMOSPHERE_NONE), m_strength(0), m_dark(1), m_last(0) {}
 
     i32 period() override;
     void makeTextures(platform::OverlayPainter& painter) override { MakeLightTextures(painter); }
@@ -258,8 +240,7 @@ public:
     void paint(platform::OverlayPainter& painter) override;
 
 private:
-    RECT area() const;
-    void soften(platform::OverlayPainter& painter, const RECT& area) const;
+    void soften(platform::OverlayPainter& painter, const RECT& area, const layers::TCover& cover) const;
     void grade(const RECT& area);
 
     TLightBatch m_batch;
@@ -268,8 +249,6 @@ private:
     // Of what makes the picture brighter. What makes it darker is always whole,
     // so that a screen comes out of the black in the tone that it keeps.
     float m_strength;
-    // Of glows, clouds and particles, which stay out of the backdrop.
-    float m_light;
     float m_dark;
     u32 m_last;
 };
@@ -288,29 +267,13 @@ i32 TAtmosphere::period()
 
 bool TAtmosphere::displaces()
 {
-    return g_shown.view == ATMOSPHERE_BATTLE && !g_shown.covers && !g_fading
+    return g_shown.view == ATMOSPHERE_BATTLE && g_shown.alone && !g_fading
         && battle_light::Shakes(platform::overlayClock());
 }
 
 void TAtmosphere::displace(u16* pixels, i32 width, i32)
 {
     battle_light::Displace(pixels, width, platform::overlayClock());
-}
-
-// The part of the screen that is a place and not a panel.
-RECT TAtmosphere::area() const
-{
-    const i32 margin = screenMargin();
-    RECT area = { margin, 0, margin + SCREEN_WIDTH, COMBAT_AREA_HEIGHT };
-    if (m_view == ATMOSPHERE_MAP) {
-        area.left = margin + mapViewLeft();
-        area.right = margin + mapViewRight();
-        area.top = ADVENTURE_VIEW_TOP;
-        area.bottom = ADVENTURE_VIEW_BOTTOM;
-    } else if (m_view == ATMOSPHERE_TOWN) {
-        area.bottom = TOWN_VIEW_HEIGHT;
-    }
-    return area;
 }
 
 // How much of the evening and of the dark corners is left. A dim display is dark
@@ -330,7 +293,8 @@ float darkness()
 
 // Out of focus at the top and the bottom, as a small thing is close by. It
 // replaces the picture there, so it comes before every light.
-void TAtmosphere::soften(platform::OverlayPainter& painter, const RECT& area) const
+void TAtmosphere::soften(platform::OverlayPainter& painter, const RECT& area,
+                         const layers::TCover& cover) const
 {
     // In a battle only the ground is (battle_light::ShadeGround): the heroes'
     // heads and the archers in the towers reach up there.
@@ -348,6 +312,28 @@ void TAtmosphere::soften(platform::OverlayPainter& painter, const RECT& area) co
         painter.blur(above[1], middle, 0);
         painter.blur(below[0], 0, middle);
         painter.blur(below[1], middle, soft);
+        // The mean of the pixels beside a window has some of the window. Those
+        // stay sharp. Letters are too thin for it to be seen.
+        const i32 REACH = 3;
+        const i32 WIDE = 24;
+        static std::vector<RECT> beside;
+        beside.clear();
+        for (const RECT& window : cover.areas[0]) {
+            if (window.right - window.left < WIDE)
+                continue;
+            for (const RECT& band : { RECT{ area.left, area.top, area.right, above[1].bottom },
+                                      RECT{ area.left, below[0].top, area.right, area.bottom } }) {
+                const RECT part = { std::max(band.left, window.left - REACH), std::max(band.top, window.top - REACH),
+                                    std::min(band.right, window.right + REACH),
+                                    std::min(band.bottom, window.bottom + REACH) };
+                if (part.left < part.right && part.top < part.bottom)
+                    beside.push_back(part);
+            }
+        }
+        if (!beside.empty()) {
+            painter.pictureAgain(beside.data(), static_cast<i32>(beside.size()), 1);
+            painter.clip(cover.lit);
+        }
     }
 }
 
@@ -371,7 +357,7 @@ void TAtmosphere::grade(const RECT& area)
         m_batch.Use(LIGHT_PLAIN, platform::overlayMultiplies);
         m_batch.Rect(left, top, right, bottom, lightColor(gain, 0.8f), lightColor(gain, 0.8f));
         m_batch.Use(LIGHT_PLAIN, platform::overlayAdds);
-        const u32 cool = lightColor(0x200c58, 0.11f * strength * m_strength);
+        const u32 cool = lightColor(0x200c58, 0.11f * strength * m_strength * g_shown.tint);
         m_batch.Rect(left, top, right, bottom, cool, cool);
     }
     if (config.vignette > 0) {
@@ -379,6 +365,11 @@ void TAtmosphere::grade(const RECT& area)
         const u32 dark = lightColor(0xffffff, config.vignette * m_dark);
         m_batch.Rect(left, top, right, bottom, dark, dark);
     }
+}
+
+void shakeRow(i32 y, i32& dx, i32& dy)
+{
+    battle_light::RowShift(y, platform::overlayClock(), dx, dy);
 }
 
 void TAtmosphere::paint(platform::OverlayPainter& painter)
@@ -397,7 +388,7 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
         // Nothing was lit since, and the light begins now.
         passed = 0;
         m_view = g_shown.view;
-        m_strength = m_light = 0;
+        m_strength = 0;
         m_dark = darkness();
         m_particles.Clear();
     }
@@ -408,16 +399,21 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
                       : std::max<float>(0.0f, strength - passed * 10);
     };
     follow(m_strength, !g_fading);
-    follow(m_light, !g_fading && !g_shown.dark);
 
     // Slowly, as the light of the display changes by itself.
     m_dark += (darkness() - m_dark) * std::min<float>(1.0f, passed * 2);
 
     day_hour::Follow(passed, begins);
 
-    const RECT view = area();
-    painter.clip(view);
-    soften(painter, view);
+    RECT view = PlaceOf(m_view);
+    view.left += screenMargin();
+    view.right += screenMargin();
+    const layers::TCover& cover = layers::Cover(view, displaces() ? shakeRow : NULL);
+    // Nothing below a window that hides all of it.
+    if (cover.lit.left >= cover.lit.right)
+        return;
+    painter.clip(cover.lit);
+    soften(painter, view, cover);
     m_batch.Begin(painter, static_cast<float>(screenMargin()));
     if (m_view == ATMOSPHERE_MAP)
         map_light::PaintDusk(m_batch, m_dark);
@@ -427,6 +423,7 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
         battle_light::PaintDusk(m_batch, m_dark);
     grade(view);
     m_particles.Update(seconds);
+    const float light = m_strength * g_shown.shine;
     float shiftX = 0;
     float shiftY = 0;
     if (m_view == ATMOSPHERE_BATTLE) {
@@ -434,67 +431,23 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
         battle_light::Shake(now, shiftX, shiftY);
     } else if (m_view == ATMOSPHERE_MAP) {
         map_light::Emit(m_particles, seconds);
-        map_light::Paint(m_batch, m_light, now);
+        map_light::Paint(m_batch, light, now);
     } else if (m_view == ATMOSPHERE_TOWN) {
         town_light::Emit(m_particles, seconds);
-        town_light::Paint(m_batch, m_light, now);
+        town_light::Paint(m_batch, light, now);
         town_light::ParticleShift(shiftX, shiftY);
     }
-    m_particles.Draw(m_batch, shiftX, shiftY, m_light);
+    m_particles.Draw(m_batch, shiftX, shiftY, light);
     if (m_view == ATMOSPHERE_BATTLE)
-        battle_light::Paint(m_batch, m_light, now);
+        battle_light::Paint(m_batch, light, now);
     m_batch.Flush();
-    clear_text::ShowAgain(painter, displaces());
-    if (g_shown.covers)
-        painter.pictureAgain(g_shown.cover, g_shown.covers);
-}
-
-EAtmosphereView viewOf(const heroWindow* window)
-{
-    if (gpCombatManager && window == gpCombatManager->mainWindow)
-        return ATMOSPHERE_BATTLE;
-    if (gpTownManager && window == gpTownManager->townWindow)
-        return ATMOSPHERE_TOWN;
-    if (gpAdvManager && window == gpAdvManager->advWindow)
-        return ATMOSPHERE_MAP;
-    return ATMOSPHERE_NONE;
-}
-
-// The choice of a place for a spell fills the screen and draws nothing. It has
-// the margins of the map below it; BACKDROP alone does not tell, as the exchange
-// between two heroes has it too, and that one covers the map.
-bool coversAll(const heroWindow& window)
-{
-    return window.IsFullScreen() && !(window.type & heroWindow::WIDE_MAP);
-}
-
-RECT rectOf(const heroWindow& window)
-{
-    const RECT rect = { window.x, window.y, window.x + window.width, window.y + window.height };
-    return rect;
-}
-
-bool contains(const RECT& outer, const RECT& inner)
-{
-    return outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right
-        && outer.bottom >= inner.bottom;
-}
-
-void addCover(TShown& shown, i32 x, i32 y, i32 width, i32 height)
-{
-    const i32 left = std::max(0, x + screenMargin());
-    const i32 right = std::min(canvasWidth(), x + width + screenMargin());
-    const i32 top = std::max(0, y);
-    const i32 bottom = std::min(static_cast<i32>(SCREEN_HEIGHT), y + height);
-    if (shown.covers == MOST_COVERS || left >= right || top >= bottom)
-        return;
-    const RECT cover = { left, top, right, bottom };
-    shown.cover[shown.covers++] = cover;
-}
-
-void addCover(TShown& shown, const RECT& rect)
-{
-    addCover(shown, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+    // What nobody has seen yet, and the interface, over all of that.
+    if (!cover.unknown.empty())
+        painter.pictureAgain(cover.unknown.data(), static_cast<i32>(cover.unknown.size()), 1);
+    for (i32 step = 0; step < layers::STEPS; ++step)
+        if (!cover.areas[step].empty())
+            painter.pictureAgain(cover.areas[step].data(), static_cast<i32>(cover.areas[step].size()),
+                                 1 - static_cast<float>(step) / layers::STEPS);
 }
 
 }
@@ -555,58 +508,25 @@ EAtmosphereView View()
     return g_shown.view;
 }
 
-void SceneDrawn(EAtmosphereView view)
+RECT PlaceOf(EAtmosphereView view)
 {
-    g_buffer = view;
-}
-
-void WindowDrawn(const heroWindow& window, bool opened)
-{
-    // An open place is drawn by itself, and its window adds only the panels.
-    const bool isPlace = viewOf(&window) != ATMOSPHERE_NONE;
-    if (isPlace ? !opened : coversAll(window))
-        g_buffer = ATMOSPHERE_NONE;
-    else if (!opened && !window.IsFullScreen())
-        g_unlisted = &window;
-}
-
-void WindowOpens(const heroWindow& window)
-{
-    const TSaved saved = { &window, g_buffer };
-    if (window.IsFullScreen() && window.type & heroWindow::SAVEBACK)
-        g_saved.push_back(saved);
-}
-
-void WindowOpened()
-{
-    g_unlisted = NULL;
-}
-
-void WindowCloses(const heroWindow& window)
-{
-    g_closing = &window;
-    for (size_t i = g_saved.size(); i-- > 0;) {
-        if (g_saved[i].window != &window)
-            continue;
-        g_buffer = g_saved[i].buffer;
-        g_saved.erase(g_saved.begin() + static_cast<ptrdiff_t>(i));
+    RECT area = { 0, 0, SCREEN_WIDTH, COMBAT_AREA_HEIGHT };
+    if (view == ATMOSPHERE_MAP) {
+        area.left = mapViewLeft();
+        area.right = mapViewRight();
+        area.top = ADVENTURE_VIEW_TOP;
+        area.bottom = ADVENTURE_VIEW_BOTTOM;
+    } else if (view == ATMOSPHERE_TOWN) {
+        area.bottom = TOWN_VIEW_HEIGHT;
     }
-    if (!window.IsFullScreen() && !(window.type & heroWindow::SAVEBACK))
-        g_left.push_back(rectOf(window));
+    return area;
 }
 
-void WindowClosed()
+bool IsPlace(const heroWindow& window)
 {
-    g_closing = NULL;
-}
-
-void WindowDeleted(const heroWindow& window)
-{
-    if (g_unlisted == &window)
-        g_unlisted = NULL;
-    for (size_t i = g_saved.size(); i-- > 0;)
-        if (g_saved[i].window == &window)
-            g_saved.erase(g_saved.begin() + static_cast<ptrdiff_t>(i));
+    return (gpCombatManager && &window == gpCombatManager->mainWindow)
+        || (gpTownManager && &window == gpTownManager->townWindow)
+        || (gpAdvManager && &window == gpAdvManager->advWindow);
 }
 
 void ScreenShown(const RECT& area)
@@ -616,52 +536,26 @@ void ScreenShown(const RECT& area)
     // The old picture goes dark, with the light that it had.
     if (g_fading)
         return;
-    // What a closed window left is drawn over.
-    for (size_t i = g_left.size(); i-- > 0;)
-        if (contains(area, g_left[i]))
-            g_left.erase(g_left.begin() + static_cast<ptrdiff_t>(i));
-
-    TShown shown = TShown();
-    if (g_unlisted)
-        addCover(shown, rectOf(*g_unlisted));
-    for (const RECT& left : g_left)
-        addCover(shown, left);
-    EAtmosphereView open = ATMOSPHERE_NONE;
-    for (const heroWindow* w = gpWindowManager->GetTopWindow(); w; w = w->prevWindow) {
-        if (w == g_closing)
-            continue;
-        open = viewOf(w);
-        if (open != ATMOSPHERE_NONE || coversAll(*w))
-            break;
-        if (!w->IsFullScreen())
-            addCover(shown, rectOf(*w));
-    }
-    // A film fills the screen without a window.
-    if (VideoPlaying() && !shown.covers)
-        g_buffer = g_display = ATMOSPHERE_NONE;
-    // A small part of the new picture, as a text, leaves the old one there.
-    const i32 LARGE = SCREEN_WIDTH * SCREEN_HEIGHT / 2;
-    if ((area.right - area.left) * (area.bottom - area.top) >= LARGE)
-        g_display = g_buffer == open ? open : ATMOSPHERE_NONE;
-
     if (!On()) {
         platform::setOverlay(NULL);
         g_overlay.reset();
         g_shown = TShown();
         return;
     }
-    shown.view = g_display;
-    shown.dark = BackdropShown();
-    map_light::ScreenShown();
-    if (shown.view == ATMOSPHERE_BATTLE && gpCombatManager->mainWindow) {
-        // Panels with numbers lie on the battlefield.
+    TShown shown = TShown();
+    shown.view = layers::Display();
+    shown.tint = BackdropLight();
+    shown.shine = 1 - BackdropLevel();
+    const i32 LARGE = SCREEN_WIDTH * SCREEN_HEIGHT / 2;
+    map_light::ScreenShown((area.right - area.left) * (area.bottom - area.top) >= LARGE);
+    if (shown.view == ATMOSPHERE_BATTLE && gpCombatManager && gpCombatManager->mainWindow) {
+        // The panels with numbers do not shake.
         const TCombatWindow& window = *gpCombatManager->mainWindow;
+        shown.alone = gpWindowManager->GetTopWindow() == &window;
         for (const auto& panel : window.m_heroSubWindows)
-            if (panel && panel->IsShown())
-                addCover(shown, panel->X, panel->Y, panel->Width, panel->Height);
+            shown.alone = shown.alone && !(panel && panel->IsShown());
         for (const auto& panel : window.m_creatureSubWindows)
-            if (panel && panel->IsShown())
-                addCover(shown, panel->X, panel->Y, panel->Width, panel->Height);
+            shown.alone = shown.alone && !(panel && panel->IsShown());
     }
     const bool another = shown.view != ATMOSPHERE_NONE && shown.view != g_shown.view;
     g_shown = shown;
@@ -683,10 +577,9 @@ void FadedOut(bool bufferIsKept)
     g_fading = false;
     g_wasBlack = true;
     g_shown = TShown();
-    g_display = ATMOSPHERE_NONE;
-    g_left.clear();
+    layers::NothingShown();
     if (!bufferIsKept)
-        g_buffer = ATMOSPHERE_NONE;
+        layers::NoPlace();
 }
 
 void Changed()

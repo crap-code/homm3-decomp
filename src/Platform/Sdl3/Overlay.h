@@ -15,7 +15,7 @@ namespace platform::window {
 class SdlPainter : public OverlayPainter {
 public:
     // Shows the sharp picture in parts of the screen.
-    using ShowPicture = std::function<bool(const SDL_Rect* parts, i32 count)>;
+    using ShowPicture = std::function<bool(const SDL_Rect* parts, i32 count, float share)>;
 
     // Draws a part out of focus; false where this has to be done here.
     using BlurPicture = std::function<bool(const SDL_Rect& part, float atTop, float atBottom)>;
@@ -36,7 +36,7 @@ public:
                    const i32* corners, i32 cornerCount) override;
     void blur(const RECT& area, float atTop, float atBottom) override;
     const u16* picture() const override { return m_pixels; }
-    void pictureAgain(const RECT* areas, i32 count) override;
+    void pictureAgain(const RECT* areas, i32 count, float share) override;
 
 private:
     void check(bool done);

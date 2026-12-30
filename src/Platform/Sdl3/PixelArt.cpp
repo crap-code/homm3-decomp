@@ -34,6 +34,7 @@ bool drawsWith(::SDL_Renderer* renderer, const char* name)
     X(PFNGLBINDATTRIBLOCATIONPROC, glBindAttribLocation) \
     X(PFNGLBINDBUFFERPROC, glBindBuffer) \
     X(PFNGLBINDTEXTUREPROC, glBindTexture) \
+    X(PFNGLBLENDFUNCPROC, glBlendFunc) \
     X(PFNGLBUFFERDATAPROC, glBufferData) \
     X(PFNGLCOMPILESHADERPROC, glCompileShader) \
     X(PFNGLCREATEPROGRAMPROC, glCreateProgram) \
@@ -104,13 +105,14 @@ const char* const kFragment = R"(
 precision highp float;
 uniform sampler2D picture;
 uniform vec2 size;
+uniform vec2 share;
 varying highp vec2 place;
 void main()
 {
     vec2 from = place - 0.25;
     vec2 pixel = floor(from);
     vec2 blend = clamp((from - pixel) * 2.0 - 1.0, 0.0, 1.0);
-    gl_FragColor = vec4(texture2D(picture, (pixel + 0.5 + blend) / size).rgb, 1.0);
+    gl_FragColor = vec4(texture2D(picture, (pixel + 0.5 + blend) / size).rgb, share.x);
 }
 )";
 
@@ -160,6 +162,7 @@ struct PixelArt {
     GLuint partCorners = 0;
     std::vector<float> points;  // keeps its room
     GLint shown = -1;
+    GLint share = -1;
     GLuint softProgram = 0;
     GLint softShown = -1;
     GLint softRows = -1;
@@ -206,6 +209,7 @@ struct PixelArt {
         if (!link(program, kFragment) || !link(softProgram, kSoftFragment))
             return false;
         shown = gl.glGetUniformLocation(program, "shown");
+        share = gl.glGetUniformLocation(program, "share");
         gl.glUseProgram(program);
         gl.glUniform2f(gl.glGetUniformLocation(program, "size"), static_cast<float>(width),
                        static_cast<float>(height));
@@ -267,7 +271,7 @@ bool updatePixelArt(PixelArt& art, const void* pixels)
     return true;
 }
 
-bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts, i32 count, const Softness* soft)
+bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts, i32 count, const Softness* soft, float share)
 {
     i32 windowWidth;
     i32 windowHeight;
@@ -287,11 +291,18 @@ bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts, i32 count, const Softn
     const i32 bottom = (windowHeight - height) / 2;
     gl.glViewport(left, bottom, width, height);
     gl.glDisable(GL_SCISSOR_TEST);
-    gl.glDisable(GL_BLEND);
+    if (share < 1) {
+        gl.glEnable(GL_BLEND);
+        gl.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    } else {
+        gl.glDisable(GL_BLEND);
+    }
     gl.glUseProgram(soft ? art.softProgram : art.program);
     const float shownWidth = static_cast<float>(width) / scale;
     const float shownHeight = static_cast<float>(height) / scale;
     gl.glUniform2f(soft ? art.softShown : art.shown, shownWidth, shownHeight);
+    if (!soft)
+        gl.glUniform2f(art.share, share, 0);
     if (soft) {
         gl.glUniform2f(art.softRows, static_cast<float>(parts->y), static_cast<float>(parts->y + parts->h));
         gl.glUniform2f(art.softStrength, soft->atTop, soft->atBottom);

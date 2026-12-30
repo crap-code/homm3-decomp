@@ -19,6 +19,7 @@
 #include "inputmgr.h"
 #include "kb.h"
 #include "kbwin.h"
+#include "layers.h"
 #include "message.h"
 #include "mainmenu.h"
 #include "mousemgr.h"
@@ -201,9 +202,7 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     if (newWindow->IsFullScreen())
         SetBackdrop(false, false);
     const bool showNow = update && !BackdropShown();
-    atmosphere::WindowOpens(*newWindow);
     if (newWindow->Open(newPriority, showNow)) {
-        atmosphere::WindowOpened();
         Bitmap16Bit::marginsOpen = marginsWereOpen;
         if (marginsWereOpen && m_savedMargins)
             RestoreMargins();
@@ -235,8 +234,6 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     activeWindow = lastActive;
     lastActive = newWindow;
     OpenOrCloseMargins();
-    // It is in the list now.
-    atmosphere::WindowOpened();
     ShowBackdropChange(backdropBefore, *newWindow, update);
 }
 
@@ -378,6 +375,10 @@ void heroWindowManager::FrameMargins()
         leather->Draw(0, 0, screenMargin(), leather->GetHeight(), &canvas, right, y, false);
     }
     ResourceManager::Dispose(leather);
+    const RECT leftSide = { -screenMargin(), 0, 0, SCREEN_HEIGHT };
+    const RECT rightSide = { SCREEN_WIDTH, 0, SCREEN_WIDTH + screenMargin(), SCREEN_HEIGHT };
+    layers::InterfaceDrawn(leftSide);
+    layers::InterfaceDrawn(rightSide);
 
     // From the picture outwards.
     static const u8 edge[][3] = {
@@ -482,24 +483,28 @@ void heroWindowManager::FitScreen()
 }
 
 // Both margins, side by side.
-Bitmap16Bit* heroWindowManager::CopyMargins() const
+heroWindowManager::TMargins* heroWindowManager::CopyMargins() const
 {
-    Bitmap16Bit* margins = new Bitmap16Bit(2 * screenMargin(), SCREEN_HEIGHT);
+    TMargins* margins = new TMargins(2 * screenMargin());
+    const RECT sides[] = { { -screenMargin(), 0, 0, SCREEN_HEIGHT },
+                           { SCREEN_WIDTH, 0, SCREEN_WIDTH + screenMargin(), SCREEN_HEIGHT } };
+    margins->layer.Grab(sides, 2);
     Bitmap16Bit canvas(0, 0);
     referenceCanvas(canvas, *screenBitmap);
-    canvas.Draw(0, 0, screenMargin(), SCREEN_HEIGHT, margins, 0, 0, false);
+    canvas.Draw(0, 0, screenMargin(), SCREEN_HEIGHT, &margins->picture, 0, 0, false);
     canvas.Draw(screenMargin() + SCREEN_WIDTH, 0, screenMargin(), SCREEN_HEIGHT,
-                margins, screenMargin(), 0, false);
+                &margins->picture, screenMargin(), 0, false);
     return margins;
 }
 
-void heroWindowManager::DrawMargins(const Bitmap16Bit& margins)
+void heroWindowManager::DrawMargins(const TMargins& margins)
 {
     Bitmap16Bit canvas(0, 0);
     referenceCanvas(canvas, *screenBitmap);
-    margins.Draw(0, 0, screenMargin(), SCREEN_HEIGHT, &canvas, 0, 0, false);
-    margins.Draw(screenMargin(), 0, screenMargin(), SCREEN_HEIGHT,
-                 &canvas, screenMargin() + SCREEN_WIDTH, 0, false);
+    margins.picture.Draw(0, 0, screenMargin(), SCREEN_HEIGHT, &canvas, 0, 0, false);
+    margins.picture.Draw(screenMargin(), 0, screenMargin(), SCREEN_HEIGHT,
+                         &canvas, screenMargin() + SCREEN_WIDTH, 0, false);
+    margins.layer.Restore();
 }
 
 void heroWindowManager::SaveMargins()
@@ -552,7 +557,6 @@ void heroWindowManager::RemoveWindow(heroWindow* killWindow)
     if (m_savedMargins && MarginsAreOpenWithout(killWindow, mapInStack))
         RestoreMargins();
     // It is still in the list. What it stood on would come up bright.
-    atmosphere::WindowCloses(*killWindow);
     killWindow->Close(!BackdropShown());
     if (killWindow == headWindow) {
         headWindow = killWindow->nextWindow;
@@ -576,7 +580,6 @@ void heroWindowManager::RemoveWindow(heroWindow* killWindow)
     else
         lastActive = activeWindow;
     OpenOrCloseMargins();
-    atmosphere::WindowClosed();
     // One that leaves its picture in the buffer is drawn over by the next.
     ShowBackdropChange(backdropBefore, *killWindow, (killWindow->type & heroWindow::SAVEBACK) != 0);
 }
@@ -1187,7 +1190,7 @@ void heroWindowManager::FadeToBlack(i32 speed, bool expect_fadein)
     const u32 green_mask_2 = Bitmap16Bit::green_mask | (Bitmap16Bit::green_mask << 16);
     const u32 blue_mask_2 = Bitmap16Bit::blue_mask | (Bitmap16Bit::blue_mask << 16);
     // What the display shows fades, and the buffer gets its own margins back.
-    Bitmap16Bit* const nextMargins = m_shownMargins ? CopyMargins() : NULL;
+    TMargins* const nextMargins = m_shownMargins ? CopyMargins() : NULL;
     if (m_shownMargins)
         DrawMargins(*m_shownMargins);
     ForgetShownMargins();

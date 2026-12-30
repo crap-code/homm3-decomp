@@ -17,7 +17,7 @@
 #include "csprite.h"
 #include "mapcell.h"
 #include "maplight.h"
-#include "cleartext.h"
+#include "layers.h"
 #include "hero.h"
 #include "town.h"
 #include "castle.h"
@@ -3480,7 +3480,7 @@ void advManager::DrawAdventureMapGems(bool onPuzzle)
     for (i32 corner = 0; corner < 4; ++corner) {
         const i32 x = corner & 1 ? right : left;
         const i32 y = corner & 2 ? 508 : 6;
-        const clear_text::TNote note(clear_text::GEMS + corner, x, y, 46, 46, !onPuzzle);
+        const layers::TNote note(x, y, 46, 46, !onPuzzle);
         gemIcons[corner]->Draw(0, pos, 0, 0, 46, 46, gpWindowManager->screenBitmap, x, y, false, true);
     }
 }
@@ -3584,6 +3584,7 @@ void advManager::CompleteDraw(i32 start_x, i32 start_y, i32 z, bool bForceDraw, 
     const RECT squares = { -1, -1, drawwidth, drawheight };
     DrawSquares(start_x, start_y, z, squares);
     map_light::MapDrawn();
+    MarkUnknown();
     KeepMapPicture();
 
     DrawAdventureMapGems();
@@ -4569,6 +4570,81 @@ void advManager::DrawArrow(i32 srcX, i32 srcY, i32 z, i32 destX, i32 destY)
                            false, false);
 }
 
+// The picture that covers a square nobody has seen: a frame of tshre.def, or
+// CLOUD_STARS where all squares around are unseen as well. False for a seen one.
+static const i32 CLOUD_STARS = -1;
+
+bool advManager::FindCloud(i32 x, i32 y, i32 z, i32& frame, bool& flipped)
+{
+    flipped = false;
+    if (!gbAllBlack && (GetMapExtra(x, y, z) & giCurWatchPlayerBit))
+        return false;
+    i32 type = gbAllBlack ? 0 : GetCloudLookup(x, y, z);
+    if (type == 0) {
+        frame = CLOUD_STARS;
+        return true;
+    }
+    if (type >= CLOUD_DRAW_FLIPPED_OFFSET) {
+        flipped = true;
+        type -= CLOUD_DRAW_FLIPPED_OFFSET;
+    }
+    if ((type == CLOUD_DRAW_FRAME_1 || type == CLOUD_DRAW_FRAME_5) && (x & 1))
+        ++type;
+    if (type == CLOUD_DRAW_FRAME_3 && (y & 1))
+        ++type;
+    frame = type - 1;
+    return true;
+}
+
+// How much of the ground each pixel of such a picture lets through. A pixel over
+// white and over black differs by that.
+static const u8* cloudShares(const CSprite& clouds, i32 frame, bool flipped)
+{
+    const i32 SIZE = ADV_TILE_SIZE;
+    static std::vector<std::vector<u8> > known;
+    const size_t index = static_cast<size_t>(frame * 2 + flipped);
+    if (known.size() <= index)
+        known.resize(index + 1);
+    std::vector<u8>& shares = known[index];
+    if (!shares.empty())
+        return &shares[0];
+    Bitmap16Bit white(SIZE, SIZE);
+    Bitmap16Bit black(SIZE, SIZE);
+    white.FillRect(0, 0, SIZE, SIZE, static_cast<u16>(RGBto16(255, 255, 255)));
+    black.FillRect(0, 0, SIZE, SIZE, 0);
+    clouds.DrawShroudTile(frame, 0, 0, SIZE, SIZE, &white, 0, 0, flipped, false);
+    clouds.DrawShroudTile(frame, 0, 0, SIZE, SIZE, &black, 0, 0, flipped, false);
+    shares.resize(SIZE * SIZE);
+    const i32 green = Bitmap16Bit::green_mask;
+    for (i32 y = 0; y < SIZE; ++y)
+        for (i32 x = 0; x < SIZE; ++x)
+            shares[y * SIZE + x] = static_cast<u8>(max(0, (white.GetMap(x, y)[0] & green)
+                                                          - (black.GetMap(x, y)[0] & green)) * 255 / green);
+    return &shares[0];
+}
+
+// The light of the map ends where the unknown begins (layers.h).
+void advManager::MarkUnknown()
+{
+    if (gbDrawingPuzzle)
+        return;
+    const i32 left = mapViewOrigin() + scrollX;
+    const i32 top = ADVENTURE_SCREEN_Y + scrollY;
+    for (i32 row = -1; row <= ADV_TILE_ROWS; ++row) {
+        for (i32 column = -1; column <= mapViewColumns(); ++column) {
+            const i32 x = map_origin.x + column;
+            const i32 y = map_origin.y + row;
+            i32 frame;
+            bool flipped;
+            if (x < 0 || y < 0 || x >= MAP_WIDTH || y >= MAP_HEIGHT
+                || !FindCloud(x, y, map_origin.z, frame, flipped))
+                continue;
+            layers::UnknownDrawn(left + column * ADV_TILE_SIZE, top + row * ADV_TILE_SIZE, ADV_TILE_SIZE,
+                                 frame == CLOUD_STARS ? NULL : cloudShares(*cloudIcons, frame, flipped));
+        }
+    }
+}
+
 void advManager::DrawShroud(i32 srcX, i32 srcY, i32 z, i32 destX, i32 destY)
 {
     const TTileView& view = tileView();
@@ -4578,9 +4654,6 @@ void advManager::DrawShroud(i32 srcX, i32 srcY, i32 z, i32 destX, i32 destY)
 
     i32 baseX;
     i32 baseY;
-    i32 iCloudType = 0;
-    bool bCloudCover = false;
-    bool bCloudFlip = false;
 
     baseX = destX * ADV_TILE_SIZE + scrollX + view.origin;
     baseY = destY * ADV_TILE_SIZE + scrollY;
@@ -4606,49 +4679,34 @@ void advManager::DrawShroud(i32 srcX, i32 srcY, i32 z, i32 destX, i32 destY)
     if (tilew <= 0 || tileh <= 0 || !clipToStrip(baseX, baseY, tilex, tiley, tilew, tileh))
         return;
 
-    if (gbAllBlack || !(GetMapExtra(srcX, srcY, z) & giCurWatchPlayerBit)) {
-        bCloudCover = true;
-        if (gbAllBlack)
-            iCloudType = 0;
-        else
-            iCloudType = GetCloudLookup(srcX, srcY, z);
-        if (iCloudType == 0) {
-            // The adventure map and View World pick the same star tile
-            // at a given location. Multiplying 0..3 by 85 gives 00,
-            // 55, AA, FF in hex. Take bits 6 and 7 of the XOR.
-            //
-            //      x   0  1  2  3
-            //    y 0   0  1  2  3
-            //      1   1  0  3  2
-            //      2   2  3  0  1
-            //      3   3  2  1  0
-            //
-            // Past the fourth tile the table does not simply repeat:
-            // x = 7, y = 0 gives 1.
-            i32 tile_id = ((srcX * 85 ^ srcY * 85) / 64) & 3;
-            starTileset->DrawShroudTile(
-                tile_id, tilex, tiley, tilew, tileh,
-                gpWindowManager->screenBitmap, baseX,
-                baseY + ADVENTURE_SCREEN_Y, false, false);
-            return;
-        }
-        if (iCloudType >= CLOUD_DRAW_FLIPPED_OFFSET) {
-            bCloudFlip = true;
-            iCloudType -= CLOUD_DRAW_FLIPPED_OFFSET;
-        }
-        if ((iCloudType == CLOUD_DRAW_FRAME_1 || iCloudType == CLOUD_DRAW_FRAME_5)
-            && (srcX & 1))
-            ++iCloudType;
-        if (iCloudType == CLOUD_DRAW_FRAME_3 && (srcY & 1))
-            ++iCloudType;
-    } else {
-        bCloudCover = false;
-    }
-    if (bCloudCover)
-        cloudIcons->DrawShroudTile(
-            iCloudType - 1, tilex, tiley, tilew, tileh,
+    i32 frame;
+    bool flipped;
+    if (!FindCloud(srcX, srcY, z, frame, flipped))
+        return;
+    if (frame == CLOUD_STARS) {
+        // The adventure map and View World pick the same star tile
+        // at a given location. Multiplying 0..3 by 85 gives 00,
+        // 55, AA, FF in hex. Take bits 6 and 7 of the XOR.
+        //
+        //      x   0  1  2  3
+        //    y 0   0  1  2  3
+        //      1   1  0  3  2
+        //      2   2  3  0  1
+        //      3   3  2  1  0
+        //
+        // Past the fourth tile the table does not simply repeat:
+        // x = 7, y = 0 gives 1.
+        i32 tile_id = ((srcX * 85 ^ srcY * 85) / 64) & 3;
+        starTileset->DrawShroudTile(
+            tile_id, tilex, tiley, tilew, tileh,
             gpWindowManager->screenBitmap, baseX,
-            baseY + ADVENTURE_SCREEN_Y, bCloudFlip, false);
+            baseY + ADVENTURE_SCREEN_Y, false, false);
+        return;
+    }
+    cloudIcons->DrawShroudTile(
+        frame, tilex, tiley, tilew, tileh,
+        gpWindowManager->screenBitmap, baseX,
+        baseY + ADVENTURE_SCREEN_Y, flipped, false);
 }
 
 void advManager::DrawUnderlay(i32 srcX, i32 srcY, i32 z, i32 destX, i32 destY)
@@ -7713,6 +7771,7 @@ bool advManager::SlideMap()
     g_mapPicture.colors = glTimers[GLOBAL_COLOR_CYCLE_TIMER_SLOT];
     grabMapPicture(mapLeft, mapTop);
     map_light::MapDrawn();
+    MarkUnknown();
 
     DrawAdventureMapGems();
     PollSound();

@@ -1,10 +1,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "window.h"
 
 #include "additions.h"
-#include "atmosphere.h"
+#include "layers.h"
 #include "includes.h"
 
 #include "bitmap16.h"
@@ -62,7 +64,6 @@ heroWindow::heroWindow(i32 winX, i32 winY, i32 winWidth, i32 winHeight, u32 winT
 
 heroWindow::~heroWindow()
 {
-    atmosphere::WindowDeleted(*this);
     if (background)
         delete background;
 }
@@ -109,6 +110,7 @@ void heroWindow::DarkenSoftShadow() const
             continue;
         const bool besideWindow = screenY >= y && screenY < y + height;
         const i32 rowCover = ShadowCover(row, shadowHeight) * SHADOW_STRENGTH >> 8;
+        u8* const layer = layers::Row(screenY);
         for (i32 column = 0; column < shadowWidth; ++column) {
             const i32 screenX = left + column;
             // The window itself covers these.
@@ -117,6 +119,9 @@ void heroWindow::DarkenSoftShadow() const
             if (screenX < -margin || screenX >= SCREEN_WIDTH + margin)
                 continue;
             const u32 light = 256 - (ShadowCover(column, shadowWidth) * rowCover >> 8);
+            // The shadow falls on the light, too.
+            if (layer)
+                layer[screenX] = static_cast<u8>(layer[screenX] * light >> 8);
             u16* pixel = screen->GetMap(screenX, screenY);
             const u32 color = *pixel;
             *pixel = static_cast<u16>(
@@ -153,6 +158,13 @@ void heroWindow::DarkenShadow() const
                                            width - 2, DropShadowYOffset - 1);
     gpWindowManager->screenBitmap->Darken(x + DropShadowXOffset, y + height,
                                            width, DropShadowYOffset);
+    for (i32 row = y + DropShadowYOffset; row < y + height + DropShadowYOffset; ++row) {
+        u8* const layer = layers::Row(row);
+        const i32 left = row < y + height ? x + width : x + DropShadowXOffset;
+        for (i32 column = std::max(left, -screenMargin());
+             layer && column < std::min(x + width + DropShadowXOffset, SCREEN_WIDTH + screenMargin()); ++column)
+            layer[column] = static_cast<u8>(layer[column] / 2);
+    }
 }
 
 void heroWindow::UpdateWindow() const
@@ -174,12 +186,16 @@ bool heroWindow::HasBackdrop() const
 void heroWindow::GrabBackground()
 {
     background->Grab(gpWindowManager->screenBitmap, x - SpaceBefore(), y - SpaceBefore());
+    const RECT area = { x - SpaceBefore(), y - SpaceBefore(),
+                        x + width + SpaceAfter(), y + height + SpaceAfter() };
+    m_keptLayer.Grab(&area);
 }
 
 void heroWindow::DrawBackground() const
 {
     background->Draw(0, 0, background->GetWidth(), background->GetHeight(),
                      gpWindowManager->screenBitmap, x - SpaceBefore(), y - SpaceBefore(), false);
+    m_keptLayer.Restore();
 }
 
 // Save the background before darkening the shadow.
@@ -383,13 +399,27 @@ widget* heroWindow::GetWidget(i32 id)
     return NULL;
 }
 
+// The windows of the places draw panels around them. The choice of a square for
+// a spell lies on the whole map and draws nothing. All others are the interface.
+void heroWindow::MarkLayer() const
+{
+    if (atmosphere::IsPlace(*this)) {
+        // The place itself comes later.
+        if (!(status & VISIBLE))
+            layers::NoPlace();
+    } else if (!(type & WIDE_MAP)) {
+        const RECT area = { x, y, x + width, y + height };
+        layers::InterfaceDrawn(area);
+    }
+}
+
 void heroWindow::DrawWindow(bool update, i32 iLowID, i32 iHighID)
 {
     message drawMessage;
     widget* current = headWidget;
     drawMessage.id = MESSAGE_WIDGET;
     drawMessage.codeX = widget::WIDGET_DRAW;
-    atmosphere::WindowDrawn(*this, (status & VISIBLE) != 0);
+    MarkLayer();
     while (current) {
         PollSound();
         if (iLowID == heroWindow::MIN_WIDGET_ID && iHighID == heroWindow::MAX_WIDGET_ID)

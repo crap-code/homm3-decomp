@@ -729,10 +729,20 @@ cast shadows, the haze over the far rows, rims and flashes, the layers of a
 town. A partial redraw has to give the same as a complete one, so the redraw
 check covers them. Smooth ones are drawn by the graphics card over the finished
 picture ([Overlay.h](../include/Platform/Overlay.h)): the color grade, soft
-edges, the vignette, glows, bolts, clouds and particles. Open windows are then
-drawn once more on top, without any of it, and so is what is to be read or
-pointed with: chat, the numbers of the stacks, the pointer
-([cleartext.h](../include/Game/cleartext.h)).
+edges, the vignette, glows, bolts, clouds and particles.
+
+The light falls on the place alone, the map, the town or the battlefield, and
+the interface lies over it ([layers.h](../include/Game/layers.h)):
+
+    place --> its light --> dark backdrop --> windows, text, pointer
+
+The game still draws all of that into one picture. A plane beside it has a byte
+for every pixel, 255 for the place and 0 for the interface, and the shadow of a
+window is in between. The plane is kept, put back and copied to the display with
+the pixels it belongs to, so nothing asks which windows are open. Whoever draws
+over a place marks it: `heroWindow::DrawWindow` for every window, `TSubWindow`
+for the panels of a battle, `layers::TNote` around chat and the gems of the
+map's frame. What a window hides is not lit at all.
 
 | Part | What it does |
 | --- | --- |

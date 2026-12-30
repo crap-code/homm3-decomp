@@ -54,7 +54,7 @@ target_sources(Heroes3 PRIVATE
   maplight.cpp
   particles.cpp
   shadowmask.cpp
-  cleartext.cpp
+  layers.cpp
   dayhour.cpp
   hintline.cpp
   lastgame.cpp

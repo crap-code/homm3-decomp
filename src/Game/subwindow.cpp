@@ -6,6 +6,7 @@
 #include "subwindow.h"
 
 #include "bitmap16.h"
+#include "layers.h"
 #include "soundmgr.h"
 #include "widget.h"
 #include "window.h"
@@ -72,6 +73,10 @@ void TSubWindow::Draw(bool update, i32 iLowID, i32 iHighID)
     if (iHighID == heroWindow::MAX_WIDGET_ID)
         iHighID = LastWidgetID;
     ParentWindow->DrawWindow(false, iLowID, iHighID);
+    // It may stand on the battlefield.
+    const RECT area = { X + ParentWindow->x, Y + ParentWindow->y,
+                        X + ParentWindow->x + Width, Y + ParentWindow->y + Height };
+    layers::InterfaceDrawn(area);
     if (update) {
         gpWindowManager->UpdateScreen(
             X + ParentWindow->x, Y + ParentWindow->y, Width, Height);
@@ -101,6 +106,8 @@ void TSubWindow::RestoreBackground()
     i32 drawY = Y + ParentWindow->y;
     Background->Draw(0, 0, Background->GetWidth(), Background->GetHeight(),
         gpWindowManager->screenBitmap, drawX, drawY, false);
+    const RECT area = { drawX, drawY, drawX + Width, drawY + Height };
+    layers::PlaceAgain(area);
     // Refresh one extra column at the right edge.
     gpWindowManager->UpdateScreen(drawX, drawY, Width + 1, Height);
     delete Background;

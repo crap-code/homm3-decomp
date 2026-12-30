@@ -913,18 +913,24 @@ bool showPicture()
     return SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
 }
 
-bool showParts(const SDL_Rect* parts, i32 count)
+bool showParts(const SDL_Rect* parts, i32 count, float share)
 {
 #ifdef HOMM3_PIXEL_ART
     if (g_art)
-        return drawPixelArt(*g_art, parts, count);
+        return drawPixelArt(*g_art, parts, count, nullptr, share);
 #endif
     // Cut out of the whole, so that its pixels lie as they do there.
-    for (i32 i = 0; i < count; ++i)
-        if (!SDL_SetRenderClipRect(g_renderer, &parts[i])
-            || !SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr))
-            return false;
-    return SDL_SetRenderClipRect(g_renderer, nullptr);
+    const bool whole = share >= 1;
+    if (!SDL_SetTextureBlendMode(g_texture, whole ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND)
+        || !SDL_SetTextureAlphaModFloat(g_texture, whole ? 1 : share))
+        return false;
+    bool shown = true;
+    for (i32 i = 0; shown && i < count; ++i)
+        shown = SDL_SetRenderClipRect(g_renderer, &parts[i])
+            && SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
+    SDL_SetTextureBlendMode(g_texture, SDL_BLENDMODE_NONE);
+    SDL_SetTextureAlphaModFloat(g_texture, 1);
+    return SDL_SetRenderClipRect(g_renderer, nullptr) && shown;
 }
 
 // The graphics card has the picture already, so it can blur it by itself.
