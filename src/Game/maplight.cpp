@@ -569,6 +569,13 @@ struct TMapView {
     std::vector<TLitGround::TShade> shades;
     std::vector<TLitGround::TShade> rims;
     std::vector<TLitGround::TShade> suns;   // their shadows in the picture
+    // The outlines of the figures that sparks may fly past, a byte for a pixel.
+    struct TOutline {
+        i32 left, top, width, height;
+        size_t first;           // in solid
+    };
+    std::vector<TOutline> outlines;
+    std::vector<u8> solid;
 };
 TMapView g_drawn;
 TMapView g_shown;
@@ -598,6 +605,20 @@ u32 scaled(u32 rgb, float strength)
     for (i32 shift = 0; shift < 24; shift += 8)
         result |= static_cast<u32>(static_cast<float>((rgb >> shift) & 0xff) * by) << shift;
     return result;
+}
+
+bool solidAt(float x, float y)
+{
+    const i32 mapX = static_cast<i32>(floorf(x + g_shown.left));
+    const i32 mapY = static_cast<i32>(floorf(y + g_shown.top));
+    for (const TMapView::TOutline& at : g_shown.outlines) {
+        const i32 column = mapX - at.left;
+        const i32 row = mapY - at.top;
+        if (column >= 0 && row >= 0 && column < at.width && row < at.height
+            && g_shown.solid[at.first + static_cast<size_t>(row) * at.width + column])
+            return true;
+    }
+    return false;
 }
 
 float flicker(const TSpot& spot, float time)
@@ -984,6 +1005,69 @@ void noteGround(i32 z)
     g_drawn.ground.Finish();
 }
 
+void addOutline(const TFigure& figure)
+{
+    // Embers rise about three squares.
+    const float x = figure.Middle();
+    const float y = static_cast<float>(figure.Ground());
+    bool near = false;
+    for (i32 i = 0; i < g_drawn.spots && !near; ++i) {
+        const TSpot& spot = g_drawn.spot[i];
+        near = (spot.kind == SPOT_FIRE || spot.kind == SPOT_VOLCANO || spot.kind == SPOT_LAVA)
+            && fabs(x - spot.x) < spot.radius + 64 && y > spot.y - 150 && y < spot.y + 90;
+    }
+    if (!near)
+        return;
+    const CSpriteFrame& picture =
+        *const_cast<CSprite*>(figure.sprite)->GetFrame(figure.sequence, figure.frame);
+    const i32 width = picture.GetCroppedWidth();
+    const TMapView::TOutline outline = {
+        figure.flipped ? figure.x + figure.sprite->GetWidth() - picture.GetCroppedX() - width
+                       : figure.x + picture.GetCroppedX(),
+        figure.y + picture.GetCroppedY(), width, picture.GetCroppedHeight(), g_drawn.solid.size()
+    };
+    g_drawn.outlines.push_back(outline);
+    g_drawn.solid.resize(outline.first + static_cast<size_t>(width) * outline.height, 0);
+    CSpriteFrame::TSpan spans[64];
+    for (i32 row = 0; row < outline.height; ++row) {
+        u8* const to = &g_drawn.solid[outline.first + static_cast<size_t>(row) * width];
+        const i32 count = picture.GetSpans(row, spans, 64);
+        for (i32 i = 0; i < count; ++i)
+            memset(to + (figure.flipped ? width - spans[i].end : spans[i].first), 1,
+                   static_cast<size_t>(spans[i].end - spans[i].first));
+    }
+}
+
+// Sparks fly by day as well, so this does not depend on the hour.
+void noteOutlines(i32 z)
+{
+    g_drawn.outlines.clear();
+    g_drawn.solid.clear();
+    if (!g_drawn.count[SPOT_FIRE] && !g_drawn.count[SPOT_VOLCANO] && !g_drawn.count[SPOT_LAVA])
+        return;
+    const advManager& adventure = *gpAdvManager;
+    const i32 right = g_drawn.firstColumn + g_drawn.columns;
+    const i32 bottom = g_drawn.firstRow + g_drawn.rows;
+    eachObject(g_drawn.firstColumn, g_drawn.firstRow, right, bottom, z,
+               [&](i32 index, const CObject& object, const CObjectType& type) {
+        if (!isCreature(type.Type) || !objectSeen(object, type))
+            return;
+        const bool attacks = index == adventure.monAttackObjIndex;
+        const CSprite* sprite =
+            attacks ? adventure.monAttackSprites : adventure.map->Sprites[object.TypeID];
+        const TFigure figure = {
+            sprite, 0,
+            attacks ? adventure.monAttackSpriteIndex * 2 + adventure.monAttackFlip
+                    : (object.frameOffset + adventure.animCtr) % sprite->GetNumFrames(),
+            (object.x - type.Width + 1) * ADV_TILE_SIZE, (object.y - type.Height + 1) * ADV_TILE_SIZE,
+            false, false
+        };
+        addOutline(figure);
+    });
+    eachFigure(g_drawn.firstColumn, g_drawn.firstRow, right, bottom, z, -static_cast<i32>(g_drawn.left),
+               -static_cast<i32>(g_drawn.top), addOutline);
+}
+
 // How many begin now, for a number that begin in a second.
 i32 births(float each)
 {
@@ -1062,6 +1146,7 @@ void MapDrawn()
                 addSpot(makeSpot(SPOT_LAVA, middleX, middleY));
         }
     }
+    noteOutlines(z);
 }
 
 void ScreenShown(bool whole)
@@ -1145,6 +1230,16 @@ void Emit(TParticles& particles, float seconds)
                       Between(-14, 14), Between(-48, -22), Between(1.2f, 2.2f), 0xff7a28, 0.9f,
                       Between(1.0f, 2.2f));
     }
+}
+
+float Behind(float x, float y, float radius)
+{
+    if (!g_shown.any || g_shown.outlines.empty())
+        return 0;
+    if (solidAt(x, y))
+        return 1;
+    return 0.25f * static_cast<float>(solidAt(x - radius, y) + solidAt(x + radius, y)
+                                      + solidAt(x, y - radius) + solidAt(x, y + radius));
 }
 
 bool Underground()
