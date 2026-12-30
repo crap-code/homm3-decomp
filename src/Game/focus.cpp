@@ -342,14 +342,23 @@ std::vector<Building> buildingsOf(heroWindow& window)
         i32 least = 0, bestX = -1, bestY = -1;
     };
     std::vector<Seen> seen(last + 1);
+    // Every step of the focus comes here, so the window is asked once and not
+    // for each pixel: 0 is nothing, and the others count as in shapeAt.
+    const TCampaignBrief* const brief = dynamic_cast<const TCampaignBrief*>(&window);
+    const u16* const shapes = brief ? brief->zBuffer : gpTownManager->townWindow->zBuffer;
+    const i32 first = brief ? 0 : 1;
+    const i32 bottom = brief ? SCREEN_HEIGHT : TOWN_VIEW_HEIGHT;
     const auto each = [&](const auto& act) {
-        for (i32 y = 0; y < SCREEN_HEIGHT; ++y) {
+        for (i32 y = 0; y < bottom; ++y) {
+            const u16* const row = shapes + y * SCREEN_WIDTH;
             for (i32 x = 0; x < SCREEN_WIDTH; ++x) {
-                const i32 id = shapeAt(window, x, y);
-                if (id >= 0 && id <= last)
-                    act(id, x, y);
+                if (row[x] && row[x] - first <= last)
+                    act(row[x] - first, x, y);
             }
         }
+    };
+    const auto isAt = [&](i32 id, i32 x, i32 y) {
+        return x >= 0 && x < SCREEN_WIDTH && y >= 0 && y < bottom && shapes[y * SCREEN_WIDTH + x] == id + first;
     };
     each([&](i32 id, i32 x, i32 y) {
         Seen& s = seen[id];
@@ -365,10 +374,12 @@ std::vector<Building> buildingsOf(heroWindow& window)
         Seen& s = seen[id];
         const i32 wayX = x - s.x / s.count;
         const i32 wayY = y - s.y / s.count;
+        const i32 middle = wayX * wayX + wayY * wayY;
+        if (s.bestX >= 0 && middle >= s.least)
+            return;
         // Not on the edge, where the next pixel is something else.
-        const bool inside = shapeAt(window, x - 2, y) == id && shapeAt(window, x + 2, y) == id
-            && shapeAt(window, x, y - 2) == id && shapeAt(window, x, y + 2) == id;
-        const i32 way = wayX * wayX + wayY * wayY + (inside ? 0 : SCREEN_WIDTH * SCREEN_WIDTH);
+        const bool inside = isAt(id, x - 2, y) && isAt(id, x + 2, y) && isAt(id, x, y - 2) && isAt(id, x, y + 2);
+        const i32 way = middle + (inside ? 0 : SCREEN_WIDTH * SCREEN_WIDTH);
         if (s.bestX < 0 || way < s.least) {
             s.least = way;
             s.bestX = x;
@@ -797,7 +808,8 @@ const widget* focused(heroWindow& window, const Rows& rows)
     return NULL;
 }
 
-platform::FocusStep focusOn(heroWindow& window, const widget* item, bool click)
+platform::FocusStep focusOn(heroWindow& window, const widget* item, bool click,
+                            const std::vector<Building>& buildings)
 {
     platform::FocusStep step;
     step.taken = true;
@@ -808,7 +820,7 @@ platform::FocusStep focusOn(heroWindow& window, const widget* item, bool click)
     Focus& focus = focusOf(window);
     focus.item = item;
     if (isShape(window, item)) {
-        for (const Building& building : buildingsOf(window)) {
+        for (const Building& building : buildings) {
             if (building.item != item)
                 continue;
             focus.building = building.box;
@@ -1120,7 +1132,7 @@ platform::FocusStep focusFrom(i32 dx, i32 dy)
     const widget* from = focused(*window, rows);
     if (!from) {
         const widget* first = firstFocus(*window, rows, shapes, 0, 0);
-        return first ? focusOn(*window, first, false) : platform::FocusStep();
+        return first ? focusOn(*window, first, false, shapes.buildings) : platform::FocusStep();
     }
 
     // Left and right set a volume, up to its ends.
@@ -1132,14 +1144,14 @@ platform::FocusStep focusFrom(i32 dx, i32 dy)
         if (dx) {
             const i32 last = static_cast<i32>(volume.items.size()) - 1;
             const i32 next = std::clamp(volume.chosen + dx, 0, last);
-            return focusOn(*window, volume.items[next], next != volume.chosen);
+            return focusOn(*window, volume.items[next], next != volume.chosen, shapes.buildings);
         }
     }
 
     // On a slider left and right click its arrows. A list takes up and down
     // as keys, up to its ends.
     if (dx && isLevelSlider(from)) {
-        platform::FocusStep step = focusOn(*window, from, true);
+        platform::FocusStep step = focusOn(*window, from, true, shapes.buildings);
         // The arrow at that end, a square.
         step.x += dx * (from->width - from->height) / 2;
         return step;
@@ -1149,7 +1161,7 @@ platform::FocusStep focusFrom(i32 dx, i32 dy)
         if (next >= 0 && next < rows.lines) {
             const i32 last = static_cast<i32>(rows.items.size()) - 1;
             platform::FocusStep step
-                = focusOn(*window, rows.items[std::clamp(next - rows.first, 0, last)], false);
+                = focusOn(*window, rows.items[std::clamp(next - rows.first, 0, last)], false, shapes.buildings);
             step.key = true;
             return step;
         }
@@ -1165,7 +1177,7 @@ platform::FocusStep focusFrom(i32 dx, i32 dy)
             const bool first = (dx > 0) == (last > 1);
             const i32 next = choice.chosen < 0 ? (first ? 0 : last)
                                                : std::clamp(choice.chosen + dx, 0, last);
-            return focusOn(*window, choice.items[next], next != choice.chosen);
+            return focusOn(*window, choice.items[next], next != choice.chosen, shapes.buildings);
         }
     }
 
@@ -1188,7 +1200,7 @@ platform::FocusStep focusFrom(i32 dx, i32 dy)
         if (choice.chosen >= 0 && choice.has(to) && !choice.has(from))
             to = choice.items[choice.chosen];
     }
-    return focusOn(*window, to, false);
+    return focusOn(*window, to, false, shapes.buildings);
 }
 
 // The things as they are read. Of a list or a volume only the chosen one
@@ -1244,7 +1256,7 @@ platform::FocusStep focusAfter(i32 way)
     const auto at = std::find(items.begin(), items.end(), focused(*window, rows));
     const i32 next = at == items.end() ? (way > 0 ? 0 : count - 1)
                                        : (static_cast<i32>(at - items.begin()) + way + count) % count;
-    return focusOn(*window, items[next], false);
+    return focusOn(*window, items[next], false, shapes.buildings);
 }
 
 platform::FocusStep focusKept(i32 x, i32 y)
@@ -1260,12 +1272,12 @@ platform::FocusStep focusKept(i32 x, i32 y)
             focusOf(*window).item = item;
             // Another window on top of this one had the mouse.
             return holdsMouse(*window, item, x, y) ? platform::FocusStep()
-                                                   : focusOn(*window, item, false);
+                                                   : focusOn(*window, item, false, buildingsOf(*window));
         }
     }
     const Shapes shapes = { volumesOf(*window), buildingsOf(*window) };
     const widget* first = firstFocus(*window, rows, shapes, x, y);
-    return first ? focusOn(*window, first, false) : platform::FocusStep();
+    return first ? focusOn(*window, first, false, shapes.buildings) : platform::FocusStep();
 }
 
 // Not where creatures are recruited: the arrows are its slider's.
