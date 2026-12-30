@@ -8,7 +8,7 @@
 #include "button.h"
 #include "terrain.h"
 #include "adventuremapwindow.h"
-#include "cleartext.h"
+#include "layers.h"
 
 #include "advmgr.h"
 #include "border.h"
@@ -1080,7 +1080,7 @@ void TAdventureMapWindow::UpdateResourceDisplay(bool draw, bool update)
 void TAdventureMapWindow::DrawChatText(bool update)
 {
     {
-        const clear_text::TNote note(clear_text::CHAT, ChatTextWidget->x, ChatTextWidget->y,
+        const layers::TNote note(ChatTextWidget->x, ChatTextWidget->y,
                                      ChatTextWidget->width, ChatTextWidget->height,
                                      !ChatTextWidget->Text.empty());
         DrawWindow(false, CHAT_TEXT_ID, CHAT_TEXT_ID);

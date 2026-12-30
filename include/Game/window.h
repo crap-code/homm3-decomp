@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "fixed_ints.h"
+#include "layers.h"
 #include "screen.h"
 
 class widget;
@@ -99,6 +100,7 @@ private:
     const bool m_softShadow;
     i32 SpaceBefore() const { return type & DROP_SHADOW && m_softShadow ? 5 : 0; }
     i32 SpaceAfter() const { return type & DROP_SHADOW ? (m_softShadow ? 29 : 8) : 0; }
+    void MarkLayer() const;
     void DrawBackground() const;
     void GrabBackground();
     void DarkenShadow() const;
@@ -160,6 +162,7 @@ protected:
 
 private:
     Bitmap16Bit* background;
+    layers::TKept m_keptLayer;
 
 public:
     i32 m_sleepCount;

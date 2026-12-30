@@ -10,7 +10,7 @@
 
 #include "creaturetype.h"
 #include "army.h"
-#include "cleartext.h"
+#include "layers.h"
 #include "battlelight.h"
 
 #include "armygrp.h"
@@ -669,8 +669,8 @@ void army::DrawToBuffer(i32 x, i32 y, i32 bNumBoxOnly)
                 text, &box, 0, 0, NUMBOX_WIDTH, NUMBOX_HEIGHT,
                 font::WHITE, font::CENTER_JUSTIFIED);
             box.Draw(0, 0, NUMBOX_WIDTH, NUMBOX_HEIGHT, canvas, canvasX, canvasY, false);
-            clear_text::Note(clear_text::FIRST_NUMBER + group * (combatManager::MAX_COMBAT_ARMIES + 1)
-                                 + index, box, numboxX, numboxY);
+            layers::NumberDrawn(group * (combatManager::MAX_COMBAT_ARMIES + 1) + index, box,
+                                numboxX, numboxY);
         }
     }
 

@@ -27,9 +27,10 @@ struct Softness {
 };
 
 // In the middle of the window, as large as fits; or only these parts of the
-// picture, where they lie then.
+// picture, where they lie then. With a share below 1 what is there shines
+// through.
 bool drawPixelArt(PixelArt& art, const ::SDL_Rect* parts = nullptr, i32 count = 0,
-                  const Softness* soft = nullptr);
+                  const Softness* soft = nullptr, float share = 1);
 
 }
 

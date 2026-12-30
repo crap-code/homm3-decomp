@@ -3,11 +3,12 @@
 
 #include "fixed_ints.h"
 #include "basemgr.h"
+#include "bitmap16.h"
+#include "layers.h"
 #include "message.h"
 #include "screen.h"
 #include "struct.h"
 
-class Bitmap16Bit;
 class Bitmap816;
 class heroWindow;
 
@@ -139,8 +140,14 @@ private:
     void ShowBackdropChange(const heroWindow* before, const heroWindow& changed, bool update);
     bool MarginsAreOpenWithout(const heroWindow* leaving, bool& mapInStack) const;
     void OpenOrCloseMargins();
-    Bitmap16Bit* CopyMargins() const;
-    void DrawMargins(const Bitmap16Bit& margins);
+    // Both margins side by side, and their part of the layers.
+    struct TMargins {
+        explicit TMargins(i32 width) : picture(width, SCREEN_HEIGHT) {}
+        Bitmap16Bit picture;
+        layers::TKept layer;
+    };
+    TMargins* CopyMargins() const;
+    void DrawMargins(const TMargins& margins);
     void SaveMargins();
     void RestoreMargins();
     void ForgetShownMargins();
@@ -161,10 +168,10 @@ public:
 
 private:
     // The map beside a full-screen window that was opened on it.
-    Bitmap16Bit* m_savedMargins;
+    TMargins* m_savedMargins;
     // The frame beside such a window while the display still shows it and the
     // map is back in the drawing buffer. NULL when both have the same.
-    Bitmap16Bit* m_shownMargins;
+    TMargins* m_shownMargins;
 
     heroWindow* headWindow;
     heroWindow* tailWindow;

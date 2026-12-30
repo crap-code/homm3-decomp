@@ -27,6 +27,17 @@ void SetBackdrop(bool shown, bool fade);
 void FinishBackdrop();
 // Whether the display has any of it.
 bool BackdropShown();
+// How much of it the display has, 0 to 1.
+//
+//     map --> its light --> backdrop --> window
+//
+// The picture is dimmed and blurred before the light goes over it. For the
+// colors of the evening that is the same. A fire or a spark would be sharp over
+// the blurred picture, as if it hung before the backdrop: those go out as it
+// comes.
+float BackdropLevel();
+// What it leaves of the light, 1 without it.
+float BackdropLight();
 // The windows or the screen changed while it comes or goes.
 void RenewBackdropPicture();
 // The game waits for input: show the next step, if it is time.

@@ -183,6 +183,14 @@ u32 Mix(u32 from, u32 to, u32 mask, i32 level)
 
 bool BackdropShown() { return g_level != 0; }
 
+float BackdropLevel() { return static_cast<float>(g_level) / WHOLE; }
+
+float BackdropLight()
+{
+    const float whole = static_cast<float>(BACKDROP_LIGHT) / FULL_LIGHT;
+    return 1 - (1 - whole) * BackdropLevel();
+}
+
 void FinishBackdrop() { Rest(); }
 
 void SetBackdrop(bool shown, bool fade)

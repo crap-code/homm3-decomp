@@ -96,30 +96,11 @@ void SetLevel(EGroup group, i32 level);
 void SetPreset(i32 level);
 
 bool On();
-// The light belongs to a picture and not to a window. A window is in the list
-// before its picture is on the display, or after that, and a closed one may be
-// seen until something else is drawn:
-//
-//     windows     -     | map             | map, hall | map        | map
-//     buffer      load. | loading         | hall      | hall       | map
-//     display     load. | loading (fades) | hall      | hall       | map
-//     light       -     | -               | -         | -          | map
-//
-// So these tell what the game's buffer has, and ScreenShown what of it the
-// display got.
-//
-// The place itself was drawn: the map, the town, the battlefield.
-void SceneDrawn(EAtmosphereView view);
-// A window draws itself. Some do before they are opened.
-void WindowDrawn(const heroWindow& window, bool opened);
-void WindowOpens(const heroWindow& window);
-void WindowOpened();
-// It is still in the list, and may put back what it stood on.
-void WindowCloses(const heroWindow& window);
-void WindowClosed();
-void WindowDeleted(const heroWindow& window);
-// The display got this area of the buffer: notes which light belongs there,
-// and which windows it has to stay under.
+// The part of the game's screen that is the place, and not a panel beside it.
+RECT PlaceOf(EAtmosphereView view);
+// Whether it is the window of a place: the map, the town, the battlefield.
+bool IsPlace(const heroWindow& window);
+// The display got this area of the buffer (layers.h).
 void ScreenShown(const RECT& area);
 // The screen goes black. What is only a darker tone stays to the end; whatever
 // shines goes out first. After it the buffer may be black too.

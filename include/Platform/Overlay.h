@@ -50,8 +50,9 @@ public:
     virtual void blur(const RECT& area, float atTop, float atBottom) = 0;
     // The pixels of the sharp picture, line after line.
     virtual const u16* picture() const = 0;
-    // It over all that was painted, in these areas.
-    virtual void pictureAgain(const RECT* areas, i32 count) = 0;
+    // It over all that was painted, in these areas; share is 1 for nothing else
+    // to be seen there.
+    virtual void pictureAgain(const RECT* areas, i32 count, float share) = 0;
 };
 
 class Overlay {

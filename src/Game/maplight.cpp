@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "advmgr.h"
+#include "layers.h"
 #include "atmosphere.h"
 #include "csprite.h"
 #include "dayhour.h"
@@ -689,7 +690,7 @@ i32 births(float each)
 void MapDrawn()
 {
     if (!gbDrawingPuzzle)
-        atmosphere::SceneDrawn(ATMOSPHERE_MAP);
+        layers::PlaceDrawn(ATMOSPHERE_MAP, atmosphere::PlaceOf(ATMOSPHERE_MAP));
     if (!atmosphere::On() || gbDrawingPuzzle || !gpAdvManager || !gpAdvManager->map)
         return;
     const advManager& adventure = *gpAdvManager;
@@ -755,9 +756,13 @@ void MapDrawn()
     }
 }
 
-void ScreenShown()
+void ScreenShown(bool whole)
 {
     if (!g_drawn.fresh)
+        return;
+    // A text or a button is shown before the map that has moved.
+    if (!whole && g_shown.any
+        && (g_shown.z != g_drawn.z || g_shown.left != g_drawn.left || g_shown.top != g_drawn.top))
         return;
     g_drawn.fresh = false;
     if (g_shown.z != g_drawn.z || !g_shown.any || !g_drawn.any) {

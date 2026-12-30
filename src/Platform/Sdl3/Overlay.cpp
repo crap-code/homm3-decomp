@@ -155,7 +155,7 @@ void SdlPainter::blur(const RECT& area, float atTop, float atBottom)
     }
 }
 
-void SdlPainter::pictureAgain(const RECT* areas, i32 count)
+void SdlPainter::pictureAgain(const RECT* areas, i32 count, float share)
 {
     m_parts.clear();
     for (i32 i = 0; i < count; ++i) {
@@ -164,7 +164,7 @@ void SdlPainter::pictureAgain(const RECT* areas, i32 count)
             m_parts.push_back(part);
     }
     if (!m_parts.empty())
-        check(m_showPicture(m_parts.data(), static_cast<i32>(m_parts.size())));
+        check(m_showPicture(m_parts.data(), static_cast<i32>(m_parts.size()), share));
 }
 
 }
