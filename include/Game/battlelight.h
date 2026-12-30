@@ -33,7 +33,7 @@ void Shown(const RECT& part);
 // Whoever keeps a picture of the battlefield wants it without a passing light.
 void Forget();
 
-// The haze over the far ground.
+// The haze over the far ground, and its edges out of focus.
 void ShadeGround(Bitmap16Bit* ground);
 // All shadows, over the ground and below everything that stands.
 void DrawShadows();

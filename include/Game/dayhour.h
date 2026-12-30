@@ -15,6 +15,18 @@ class TLightBatch;
 // the game depends on it, and it changes no pixel of the game's own picture.
 namespace day_hour {
 
+// Beams of the sun, or of the moon, from the upper left:
+//
+//     dawn      day       gold      sunset     night
+//     gold      hardly    gold      orange     blue
+//      \ \       | |       \ \      `. `.       \ \      (no beam below the ground)
+struct TRays {
+    float red, green, blue;
+    float power;    // of 1
+    float lean;     // pixels to the right for each one down
+};
+TRays Rays();
+
 // Notes the hour of what is on the screen.
 void ScreenShown();
 // The light goes after the hour, or is there at once on another screen.

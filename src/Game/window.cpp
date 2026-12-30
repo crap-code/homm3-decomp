@@ -4,6 +4,7 @@
 #include "window.h"
 
 #include "additions.h"
+#include "atmosphere.h"
 #include "includes.h"
 
 #include "bitmap16.h"
@@ -61,6 +62,7 @@ heroWindow::heroWindow(i32 winX, i32 winY, i32 winWidth, i32 winHeight, u32 winT
 
 heroWindow::~heroWindow()
 {
+    atmosphere::WindowDeleted(*this);
     if (background)
         delete background;
 }
@@ -387,6 +389,7 @@ void heroWindow::DrawWindow(bool update, i32 iLowID, i32 iHighID)
     widget* current = headWidget;
     drawMessage.id = MESSAGE_WIDGET;
     drawMessage.codeX = widget::WIDGET_DRAW;
+    atmosphere::WindowDrawn(*this, (status & VISIBLE) != 0);
     while (current) {
         PollSound();
         if (iLowID == heroWindow::MIN_WIDGET_ID && iHighID == heroWindow::MAX_WIDGET_ID)

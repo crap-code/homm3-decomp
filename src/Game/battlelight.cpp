@@ -421,6 +421,89 @@ void findEmbers(const Bitmap16Bit* ground)
     }
 }
 
+// Beams that come from the left, as the shadows of the stacks fall to the right.
+// They light the ground in its own colors and hang in the air a little:
+//
+//     under * (1 + 0.9 * ray) + 0.55 * ray * (1 - under)
+//         = under * (1 + 0.35 * ray) + 0.55 * ray
+//
+// A net leans as they do, so that a beam runs down its columns.
+void paintRays(TLightBatch& batch, float strength, u32 now)
+{
+    const day_hour::TRays rays = day_hour::Rays();
+    const float power = strength * settings().battleRays * rays.power * 0.55f;
+    if (power <= 0.004f)
+        return;
+    struct TBeam {
+        float x, half, bright, speed, phase;
+    };
+    static const TBeam beams[] = {
+        { -330, 46, 0.70f, 0.090f, 0.0f }, { -190, 74, 1.00f, 0.070f, 2.1f },
+        { -20, 40, 0.75f, 0.110f, 4.4f },  { 120, 84, 0.95f, 0.060f, 1.2f },
+        { 330, 50, 0.80f, 0.100f, 3.3f },  { 500, 70, 0.70f, 0.080f, 5.6f }
+    };
+    const i32 COLUMNS = 110;
+    const i32 ROWS = 8;
+    const float height = static_cast<float>(AREA_HEIGHT);
+    const float first = -rays.lean * height;
+    const float step = (static_cast<float>(SCREEN_WIDTH) - first) / COLUMNS;
+    const float time = static_cast<float>(now % 14400000) / 1000;
+    static float light[ROWS + 1][COLUMNS + 1];
+    for (i32 row = 0; row <= ROWS; ++row) {
+        const float down = static_cast<float>(row) / ROWS;
+        const float wide = 1 + down * height / 600;
+        const float left = powf(1 - down, 0.6f) * power;
+        for (i32 column = 0; column <= COLUMNS; ++column)
+            light[row][column] = 0;
+        for (const TBeam& beam : beams) {
+            const float sway = sinf(time * beam.speed + beam.phase);
+            const float breath = 0.86f + 0.14f * sinf(time * beam.speed * 2.3f + beam.phase * 1.7f);
+            for (i32 column = 0; column <= COLUMNS; ++column) {
+                const float away = (first + step * static_cast<float>(column) - beam.x - 16 * sway)
+                    / (beam.half * wide);
+                if (away > -2 && away < 2)
+                    // Brighter along a line right of its middle.
+                    light[row][column] += beam.bright * breath * left
+                        * (expf(-2.6f * away * away)
+                           + 0.35f * expf(-14 * (away - 0.4f) * (away - 0.4f)));
+            }
+        }
+    }
+    const auto part = [](float share) {
+        return static_cast<u32>(255 * inRange(share) + 0.5f);
+    };
+    for (i32 pass = 0; pass < 2; ++pass) {
+        const bool multiplies = pass == 0;
+        batch.Use(LIGHT_PLAIN, multiplies ? platform::overlayMultiplies : platform::overlayAdds);
+        const u32 rgb = part(rays.red) << 16 | part(rays.green) << 8 | part(rays.blue);
+        const auto corner = [&](i32 row, i32 column) {
+            const float ray = light[row][column];
+            const float y = height * static_cast<float>(row) / ROWS;
+            // With an alpha of 0 the factor is the color and 1 more.
+            const float more = 0.35f * ray;
+            const u32 color = multiplies
+                ? part(rays.red * more) << 16 | part(rays.green * more) << 8 | part(rays.blue * more)
+                : lightColor(rgb, 0.55f * ray);
+            const platform::OverlayPoint point = {
+                static_cast<float>(first + step * static_cast<float>(column) + rays.lean * y), y, 0, 0, color
+            };
+            return point;
+        };
+        for (i32 row = 0; row < ROWS; ++row) {
+            for (i32 column = 0; column < COLUMNS; ++column) {
+                if (light[row][column] + light[row][column + 1] + light[row + 1][column]
+                        + light[row + 1][column + 1] < 0.004f)
+                    continue;
+                const platform::OverlayPoint corners[4] = {
+                    corner(row, column), corner(row, column + 1),
+                    corner(row + 1, column), corner(row + 1, column + 1)
+                };
+                batch.Quad(corners);
+            }
+        }
+    }
+}
+
 // What gives light all the time: brighter the later it is.
 void paintLamps(TLightBatch& batch, float strength, u32 now, float shakeX, float shakeY)
 {
@@ -458,11 +541,68 @@ void paintLamps(TLightBatch& batch, float strength, u32 now, float shakeX, float
     }
 }
 
+// Out of focus at the top and the bottom, as in the other places, but in the
+// picture of the ground alone: what stands on it stays sharp.
+//
+//     strength   1 |\\          /|
+//                  |  \\______/  |
+//                  top          bottom
+static void softenGround(Bitmap16Bit* ground)
+{
+    const float soft = std::min<float>(1.0f, atmosphere::config.softEdges);
+    if (soft <= 0)
+        return;
+    const i32 EDGE = COMBAT_AREA_HEIGHT / 9;
+    const i32 REACH = 2;
+    // The rows as they were, for the pixels around one that has changed.
+    static u16 before[2 * REACH + 1][SCREEN_WIDTH];
+    const auto keep = [&](i32 y) {
+        const i32 row = std::clamp<i32>(y, 0, COMBAT_AREA_HEIGHT - 1);
+        memcpy(before[(y + REACH) % (2 * REACH + 1)], ground->GetMap(0, row), sizeof(before[0]));
+    };
+    const auto soften = [&](i32 from, i32 to) {
+        for (i32 y = from - REACH; y < from + REACH; ++y)
+            keep(y);
+        for (i32 y = from; y < to; ++y) {
+            keep(y + REACH);
+            const i32 way = std::min(y, COMBAT_AREA_HEIGHT - 1 - y);
+            const float strength = soft * static_cast<float>(EDGE - way) / static_cast<float>(EDGE);
+            const i32 part = static_cast<i32>(256 * std::min<float>(1.0f, strength * 2.5f));
+            // The middle counts more where the blur begins.
+            const i32 middle = 1 + static_cast<i32>(24 * (1 - strength));
+            const i32 total = 24 + middle;
+            u16* const pixels = ground->GetMap(0, y);
+            for (i32 x = 0; x < SCREEN_WIDTH; ++x) {
+                const u16 own = before[(y + REACH) % (2 * REACH + 1)][x];
+                i32 red = (own >> 11) * (middle - 1);
+                i32 green = ((own >> 5) & 63) * (middle - 1);
+                i32 blue = (own & 31) * (middle - 1);
+                for (const auto& row : before) {
+                    for (i32 dx = -REACH; dx <= REACH; ++dx) {
+                        const u16 pixel = row[std::clamp<i32>(x + dx, 0, SCREEN_WIDTH - 1)];
+                        red += pixel >> 11;
+                        green += (pixel >> 5) & 63;
+                        blue += pixel & 31;
+                    }
+                }
+                const auto mix = [&](i32 sum, i32 sharp) {
+                    return (sum * part / total + sharp * (256 - part) + 128) >> 8;
+                };
+                pixels[x] = static_cast<u16>(mix(red, own >> 11) << 11 | mix(green, (own >> 5) & 63) << 5
+                                             | mix(blue, own & 31));
+            }
+        }
+    };
+    soften(0, EDGE);
+    soften(COMBAT_AREA_HEIGHT - EDGE, COMBAT_AREA_HEIGHT);
+}
+
 void ShadeGround(Bitmap16Bit* ground)
 {
     if (!atmosphere::On())
         return;
     findEmbers(ground);
+    softenGround(ground);
     if (settings().rowTint <= 0)
         return;
     // 5:6:5 has few steps for so faint a change: they are spread over
@@ -896,6 +1036,7 @@ void Paint(TLightBatch& batch, float strength, u32 now)
     float shakeX;
     float shakeY;
     Shake(now, shakeX, shakeY);
+    paintRays(batch, strength, now);
     paintLamps(batch, strength, now, shakeX, shakeY);
     spell_show::Paint(batch, strength, now, shakeX, shakeY);
     if (g_strike.active) {

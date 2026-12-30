@@ -21,6 +21,7 @@ namespace {
 struct THour {
     float red, green, blue;
     float night;
+    TRays rays;
 };
 
 struct TKey {
@@ -28,23 +29,26 @@ struct TKey {
     THour hour;
 };
 const TKey g_day[] = {
-    { 0.00f, { 0.95f, 0.86f, 0.89f, 0.30f } },
-    { 0.15f, { 1.00f, 0.97f, 0.93f, 0.05f } },
-    { 0.45f, { 1.00f, 1.00f, 1.00f, 0.00f } },
-    { 0.70f, { 1.00f, 0.92f, 0.78f, 0.15f } },
-    { 0.90f, { 0.92f, 0.70f, 0.66f, 0.60f } },
-    { 1.00f, { 0.58f, 0.59f, 0.84f, 1.00f } }
+    { 0.00f, { 0.95f, 0.86f, 0.89f, 0.30f, { 1.00f, 0.84f, 0.63f, 0.85f, 0.75f } } },
+    { 0.15f, { 1.00f, 0.97f, 0.93f, 0.05f, { 1.00f, 0.92f, 0.78f, 0.55f, 0.65f } } },
+    { 0.45f, { 1.00f, 1.00f, 1.00f, 0.00f, { 1.00f, 0.97f, 0.88f, 0.30f, 0.55f } } },
+    { 0.70f, { 1.00f, 0.92f, 0.78f, 0.15f, { 1.00f, 0.81f, 0.47f, 0.75f, 0.75f } } },
+    { 0.90f, { 0.92f, 0.70f, 0.66f, 0.60f, { 1.00f, 0.55f, 0.27f, 1.00f, 1.15f } } },
+    { 1.00f, { 0.58f, 0.59f, 0.84f, 1.00f, { 0.51f, 0.63f, 1.00f, 0.45f, 0.60f } } }
 };
-const THour CAVE = { 0.70f, 0.67f, 0.86f, 0.85f };
+const THour CAVE = { 0.70f, 0.67f, 0.86f, 0.85f, { 0.51f, 0.63f, 1.00f, 0, 0.60f } };
 
-THour g_goal = { 1, 1, 1, 0 };
-THour g_hour = { 1, 1, 1, 0 };
+THour g_goal = g_day[2].hour;
+THour g_hour = g_day[2].hour;
 
 THour between(const THour& from, const THour& to, float share)
 {
     const auto part = [share](float a, float b) { return static_cast<float>(a + (b - a) * share); };
     const THour hour = { part(from.red, to.red), part(from.green, to.green),
-                         part(from.blue, to.blue), part(from.night, to.night) };
+                         part(from.blue, to.blue), part(from.night, to.night),
+                         { part(from.rays.red, to.rays.red), part(from.rays.green, to.rays.green),
+                           part(from.rays.blue, to.rays.blue), part(from.rays.power, to.rays.power),
+                           part(from.rays.lean, to.rays.lean) } };
     return hour;
 }
 
@@ -125,6 +129,17 @@ bool Moves()
 float Night(float fixedEvening)
 {
     return Moves() ? g_hour.night * atmosphere::config.dayCycle : fixedEvening;
+}
+
+// Without the cycle it is always the afternoon, but not in a cave.
+TRays Rays()
+{
+    if (Moves())
+        return g_hour.rays;
+    TRays rays = g_day[3].hour.rays;
+    if (g_goal.rays.power <= 0)
+        rays.power = 0;
+    return rays;
 }
 
 void Paint(TLightBatch& batch, float left, float top, float right, float bottom, float strength)

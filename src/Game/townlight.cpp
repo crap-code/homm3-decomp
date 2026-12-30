@@ -259,6 +259,7 @@ void ShiftOf(const townObject& object, i32& x, i32& y)
 
 void TownDrawn()
 {
+    atmosphere::SceneDrawn(ATMOSPHERE_TOWN);
     if (!atmosphere::On())
         return;
     const TTownType town = gpTownManager->currTown->GetTownType();

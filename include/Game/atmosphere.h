@@ -1,6 +1,7 @@
 #ifndef HOMM3_ATMOSPHERE_H
 #define HOMM3_ATMOSPHERE_H
 
+#include "Platform/Rect.h"
 #include "fixed_ints.h"
 
 class heroWindow;
@@ -42,6 +43,7 @@ struct AtmosphereConfig {
     float strikeDim;        // how dark it gets around a struck stack
     float battleHour;       // how much of the hour reaches a battle
     float battleLight;      // torches of a besieged town, lava
+    float battleRays;       // beams of the sun or the moon, by the hour
     float hitStop;          // milliseconds that a blow stands still
     float shake;            // pixels
     // The adventure map.
@@ -94,14 +96,35 @@ void SetLevel(EGroup group, i32 level);
 void SetPreset(i32 level);
 
 bool On();
-// The display shows something new: notes what is on top, and where the light
-// has to stay under a window.
-void ScreenShown();
-// A window shows itself before it is in the list of open ones: NULL once it is.
-void Opening(const heroWindow* window);
+// The light belongs to a picture and not to a window. A window is in the list
+// before its picture is on the display, or after that, and a closed one may be
+// seen until something else is drawn:
+//
+//     windows     -     | map             | map, hall | map        | map
+//     buffer      load. | loading         | hall      | hall       | map
+//     display     load. | loading (fades) | hall      | hall       | map
+//     light       -     | -               | -         | -          | map
+//
+// So these tell what the game's buffer has, and ScreenShown what of it the
+// display got.
+//
+// The place itself was drawn: the map, the town, the battlefield.
+void SceneDrawn(EAtmosphereView view);
+// A window draws itself. Some do before they are opened.
+void WindowDrawn(const heroWindow& window, bool opened);
+void WindowOpens(const heroWindow& window);
+void WindowOpened();
+// It is still in the list, and may put back what it stood on.
+void WindowCloses(const heroWindow& window);
+void WindowClosed();
+void WindowDeleted(const heroWindow& window);
+// The display got this area of the buffer: notes which light belongs there,
+// and which windows it has to stay under.
+void ScreenShown(const RECT& area);
 // The screen goes black. What is only a darker tone stays to the end; whatever
-// shines goes out first.
-void Fading(bool fades);
+// shines goes out first. After it the buffer may be black too.
+void FadesOut();
+void FadedOut(bool bufferIsKept);
 // The option, or the file, may have changed.
 void Changed();
 // Which screen the light belongs to now.
