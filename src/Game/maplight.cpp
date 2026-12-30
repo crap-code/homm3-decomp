@@ -654,6 +654,35 @@ void paintPool(TLightBatch& batch, const TSpot& spot, float strength, bool multi
         const i32 r = row - g_shown.firstRow;
         return known(c, r) && known(c - 1, r) && known(c, r - 1) && known(c - 1, r - 1) ? 1.0f : 0.0f;
     };
+    // All pieces of a part have one color where no unknown square is near.
+    u32 colors[TLitGround::PARTS];
+    for (i32 part = 0; part < TLitGround::PARTS; ++part) {
+        const float here = strength * PART_LIGHT[multiplies ? 0 : 1][part];
+        colors[part] = multiplies ? scaled(spot.rgb, here) : lightColor(spot.rgb, here);
+    }
+    const float perX = 1 / (2 * spot.radius);
+    const float perY = 1 / (2 * flat);
+    const auto plain = [&](float fromX, float fromY, float toX, float toY, u32 color) {
+        fromX = fromX < spotLeft ? spotLeft : fromX;
+        fromY = fromY < spotTop ? spotTop : fromY;
+        toX = toX > spotLeft + 2 * spot.radius ? spotLeft + 2 * spot.radius : toX;
+        toY = toY > spotTop + 2 * flat ? spotTop + 2 * flat : toY;
+        if (fromX >= toX || fromY >= toY)
+            return;
+        const float x0 = fromX - g_shown.left;
+        const float x1 = toX - g_shown.left;
+        const float y0 = fromY - g_shown.top;
+        const float y1 = toY - g_shown.top;
+        const float u0 = (fromX - spotLeft) * perX;
+        const float u1 = (toX - spotLeft) * perX;
+        const float v0 = (fromY - spotTop) * perY;
+        const float v1 = (toY - spotTop) * perY;
+        const platform::OverlayPoint corners[4] = {
+            { x0, y0, u0, v0, color }, { x1, y0, u1, v0, color },
+            { x0, y1, u0, v1, color }, { x1, y1, u1, v1, color }
+        };
+        batch.Quad(corners);
+    };
     for (i32 row = top; row <= bottom; ++row) {
         for (i32 column = left; column <= right; ++column) {
             const float cellX = static_cast<float>(column) * size;
@@ -689,8 +718,28 @@ void paintPool(TLightBatch& batch, const TSpot& spot, float strength, bool multi
             i32 count;
             const TLitGround::TPiece* const pieces = g_shown.ground.Pieces(
                 column - g_shown.firstColumn, row - g_shown.firstRow, count);
-            if (!pieces)
-                paint(cellX, cellY, cellX + size, cellY + size, 1);
+            // At the faint rim nobody sees what stands in the light.
+            const float asideX = std::max<float>(0.0f, fabsf(static_cast<float>(cellX + size / 2 - spot.x)) - size / 2);
+            const float asideY = std::max<float>(0.0f, fabsf(static_cast<float>(cellY + size / 2 - spot.y)) - size / 2);
+            const float nearX = asideX / spot.radius;
+            const float nearY = asideY / flat;
+            const bool rim = nearX * nearX + nearY * nearY > 0.7f;
+            const bool allLit = light[0] + light[1] + light[2] + light[3] >= 4;
+            if (!pieces || rim) {
+                if (allLit)
+                    plain(cellX, cellY, cellX + size, cellY + size,
+                          colors[pieces ? TLitGround::PART_OBJECT : TLitGround::PART_GROUND]);
+                else
+                    paint(cellX, cellY, cellX + size, cellY + size, pieces ? 0.5f : 1.0f);
+                continue;
+            }
+            if (allLit) {
+                for (i32 i = 0; i < count; ++i)
+                    plain(static_cast<float>(pieces[i].left), static_cast<float>(pieces[i].top),
+                          static_cast<float>(pieces[i].right), static_cast<float>(pieces[i].bottom),
+                          colors[pieces[i].part]);
+                continue;
+            }
             for (i32 i = 0; i < count; ++i)
                 paint(static_cast<float>(pieces[i].left), static_cast<float>(pieces[i].top),
                       static_cast<float>(pieces[i].right), static_cast<float>(pieces[i].bottom),
@@ -937,7 +986,9 @@ void noteGround(i32 z)
         if (type.IsUnderlay || type.ShadowMask.none() || !objectSeen(object, type))
             return;
         const CSprite* sprite = adventure.map->Sprites[object.TypeID];
-        i32 frame = (object.frameOffset + adventure.animCtr) % sprite->GetNumFrames();
+        // The outline of a windmill or a town hardly changes: its first picture
+        // does, and what is known of its squares stays right.
+        i32 frame = isCreature(type.Type) ? (object.frameOffset + adventure.animCtr) % sprite->GetNumFrames() : 0;
         if (index == adventure.monAttackObjIndex) {
             sprite = adventure.monAttackSprites;
             frame = adventure.monAttackSpriteIndex * 2 + adventure.monAttackFlip;
@@ -977,21 +1028,38 @@ void noteGround(i32 z)
     g_drawn.rims.clear();
     g_drawn.suns.clear();
     const bool any = !last.lights.empty();
-    g_drawn.ground.Begin(g_drawn.firstColumn * ADV_TILE_SIZE, g_drawn.firstRow * ADV_TILE_SIZE,
-                         any ? g_drawn.columns : 0, any ? g_drawn.rows : 0);
+    g_drawn.ground.Begin(g_drawn.firstColumn, g_drawn.firstRow, any ? g_drawn.columns : 0,
+                         any ? g_drawn.rows : 0, z);
     for (const TSpot& spot : last.lights) {
         const float flat = spot.radius * POOL_FLAT;
         g_drawn.ground.Reach(spot.x - spot.radius, spot.y - flat, spot.x + spot.radius, spot.y + flat);
     }
-    for (const TBody& body : last.bodies)
-        g_drawn.ground.Stand(*body.figure.sprite, body.figure.sequence, body.figure.frame, body.figure.x,
-                             body.figure.y, body.figure.flipped, body.part);
+    static std::vector<TLitGround::TBody> stands;
+    struct THeroFire {
+        TFigure figure;
+        TFire fire;
+    };
+    static std::vector<THeroFire> casts;
+    stands.clear();
+    casts.clear();
     for (const TBody& body : last.bodies) {
         const TFigure& figure = body.figure;
-        TMapView::TCast cast;
+        const TLitGround::TBody at = { figure.sprite, figure.sequence, figure.frame, figure.x, figure.y,
+                                       figure.flipped, body.part };
+        stands.push_back(at);
+        THeroFire hot;
+        hot.figure = figure;
         if (!figure.isHero
-            || !nearestFire(figure.Middle(), static_cast<float>(figure.Ground()), z, cast.fire))
+            || !nearestFire(figure.Middle(), static_cast<float>(figure.Ground()), z, hot.fire))
             continue;
+        casts.push_back(hot);
+        g_drawn.ground.WillCast(at);
+    }
+    g_drawn.ground.Build(stands);
+    for (const THeroFire& hot : casts) {
+        const TFigure& figure = hot.figure;
+        TMapView::TCast cast;
+        cast.fire = hot.fire;
         g_drawn.ground.Cast(*figure.sprite, figure.sequence, figure.frame, figure.x, figure.y,
                             figure.flipped, cast.fire.awayX, cast.fire.awayY, g_drawn.shades, g_drawn.rims);
         cast.shades = g_drawn.shades.size();
@@ -1002,7 +1070,6 @@ void noteGround(i32 z)
         cast.suns = g_drawn.suns.size();
         g_drawn.casts.push_back(cast);
     }
-    g_drawn.ground.Finish();
 }
 
 void addOutline(const TFigure& figure)
