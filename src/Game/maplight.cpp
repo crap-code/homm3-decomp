@@ -688,6 +688,8 @@ i32 births(float each)
 
 void MapDrawn()
 {
+    if (!gbDrawingPuzzle)
+        atmosphere::SceneDrawn(ATMOSPHERE_MAP);
     if (!atmosphere::On() || gbDrawingPuzzle || !gpAdvManager || !gpAdvManager->map)
         return;
     const advManager& adventure = *gpAdvManager;

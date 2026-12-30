@@ -2,6 +2,7 @@
 
 #include "drawing.h"
 
+#include "atmosphere.h"
 #include "battlelight.h"
 #include "bitmap16.h"
 #include "bitmap816.h"
@@ -1277,6 +1278,7 @@ void combatManager::DrawFrame(bool update,
     }
 
     DrawScene();
+    atmosphere::SceneDrawn(ATMOSPHERE_BATTLE);
 
     mainWindow->DrawChatText(false);
     if (gConfig.iCombatViewArmy)

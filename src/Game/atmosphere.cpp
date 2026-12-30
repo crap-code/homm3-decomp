@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <vector>
 
 #include "Platform/File.h"
 #include "Platform/Overlay.h"
@@ -42,7 +43,7 @@ const char FILE_NAME[] = ".\\atmosphere.ini";
 
 const AtmosphereConfig DEFAULTS = {
     1, 0.20f, 0.8f, 1, 1, 0.8f,
-    1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 1, 0.46f, 0.8f, 1, 33, 6,
+    1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 1, 0.46f, 0.8f, 1, 0.7f, 33, 6,
     1, 0.45f, 1.3f, 0.30f, 0.10f, 1, 1,
     0, 0.35f, 1.3f, 0.08f
 };
@@ -57,7 +58,7 @@ struct TSetting {
 const TSetting g_settings[] = {
     { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on the map and in towns" },
     { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
-    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom, in battles and towns" },
+    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom, in towns and behind a battle" },
     { "particles", &AtmosphereConfig::particles, 3, "how many embers and motes, on the map and in towns" },
     { "dim_screen", &AtmosphereConfig::dimScreen, 1, "how much of the dark goes away on a dim display" },
     { "day_cycle", &AtmosphereConfig::dayCycle, 1, "the hour follows the heroes' movement; 0 for a fixed evening" },
@@ -74,6 +75,7 @@ const TSetting g_settings[] = {
     { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f, "how dark it gets around a struck stack" },
     { "battle_hour", &AtmosphereConfig::battleHour, 1, "how much of the hour reaches battles" },
     { "battle_light", &AtmosphereConfig::battleLight, 2, "torches of a besieged town, and lava" },
+    { "battle_rays", &AtmosphereConfig::battleRays, 2, "beams of the sun or the moon in battles" },
     { "hit_stop", &AtmosphereConfig::hitStop, 200, "milliseconds that a blow stands still" },
     { "shake", &AtmosphereConfig::shake, 24, "pixels" },
     { "map_soft_edges", &AtmosphereConfig::mapSoftEdges, 1, "the same on the map" },
@@ -113,6 +115,7 @@ const TGroupSetting g_groupSettings[] = {
     { GROUP_BLUR, &AtmosphereConfig::softEdges, 0.3f, 1 },
     { GROUP_BLUR, &AtmosphereConfig::mapSoftEdges, 0.3f, 1 },
     { GROUP_LIGHTS, &AtmosphereConfig::battleLight, 0.6f, 1.7f },
+    { GROUP_LIGHTS, &AtmosphereConfig::battleRays, 0.35f, 1.25f },
     { GROUP_LIGHTS, &AtmosphereConfig::mapLight, 0.8f, 1.8f },
     { GROUP_LIGHTS, &AtmosphereConfig::townLight, 0.8f, 1.8f },
     { GROUP_LIGHTS, &AtmosphereConfig::townRays, 0.04f, 0.15f },
@@ -161,25 +164,54 @@ void writeFile()
     fclose(file);
 }
 
+// A file of before the rays has the other lights only: they get the level of
+// those, and the player's choice stays what it was.
+void addRays(AtmosphereConfig& read)
+{
+    for (i32 level = LEVEL_OFF; level < LEVEL_COUNT; ++level) {
+        bool same = true;
+        float rays = 0;
+        for (const TGroupSetting& setting : g_groupSettings) {
+            if (setting.group != GROUP_LIGHTS)
+                continue;
+            if (setting.value == &AtmosphereConfig::battleRays)
+                rays = strengthAt(setting, level);
+            else if (fabs(read.*setting.value - strengthAt(setting, level)) > 0.0005)
+                same = false;
+        }
+        if (same)
+            read.battleRays = rays;
+    }
+}
+
 void readFile()
 {
-    config = DEFAULTS;
+    // Opening a file may show the last picture: the strengths change at once.
+    AtmosphereConfig read = DEFAULTS;
     FILE* const file = platform::openFile(FILE_NAME, "r");
     if (!file) {
+        config = read;
         writeFile();
         return;
     }
+    bool hasRays = false;
     char line[256];
     while (fgets(line, sizeof(line), file)) {
         char name[64];
         float value;
         if (sscanf(line, " %63[a-z_] = %f", name, &value) != 2 || !(value >= 0))
             continue;
-        for (const TSetting& setting : g_settings)
-            if (!strcmp(setting.name, name))
-                config.*setting.value = std::min(value, setting.largest);
+        for (const TSetting& setting : g_settings) {
+            if (strcmp(setting.name, name))
+                continue;
+            read.*setting.value = std::min(value, setting.largest);
+            hasRays = hasRays || setting.value == &AtmosphereConfig::battleRays;
+        }
     }
     fclose(file);
+    if (!hasRays)
+        addRays(read);
+    config = read;
 }
 
 const i32 MOST_COVERS = 12;
@@ -194,7 +226,26 @@ struct TShown {
 };
 TShown g_shown;
 bool g_fading = false;
-const heroWindow* g_opening = NULL;
+// The display was black: what shines comes up again, slowly.
+bool g_wasBlack = false;
+// The motes in the air are of other settings.
+bool g_clearsAir = false;
+
+// Which place the game's buffer has, and which the display. NONE is any other
+// picture: a hall, a film, the loading, black.
+EAtmosphereView g_buffer = ATMOSPHERE_NONE;
+EAtmosphereView g_display = ATMOSPHERE_NONE;
+// A small window that has drawn itself, but is not in the list.
+const heroWindow* g_unlisted = NULL;
+const heroWindow* g_closing = NULL;
+// What the buffer had before a window that saved it.
+struct TSaved {
+    const heroWindow* window;
+    EAtmosphereView buffer;
+};
+std::vector<TSaved> g_saved;
+// Pictures that closed windows left on the display.
+std::vector<RECT> g_left;
 
 class TAtmosphere : public platform::Overlay {
 public:
@@ -281,7 +332,10 @@ float darkness()
 // replaces the picture there, so it comes before every light.
 void TAtmosphere::soften(platform::OverlayPainter& painter, const RECT& area) const
 {
-    const float soft = m_view == ATMOSPHERE_MAP ? config.mapSoftEdges : config.softEdges;
+    // In a battle only the ground is (battle_light::ShadeGround): the heroes'
+    // heads and the archers in the towers reach up there.
+    const float soft = m_view == ATMOSPHERE_BATTLE ? 0
+        : m_view == ATMOSPHERE_MAP ? config.mapSoftEdges : config.softEdges;
     if (soft > 0) {
         // Two steps, so that it ends without a line to be seen.
         const float middle = soft * 0.5f;
@@ -330,12 +384,18 @@ void TAtmosphere::grade(const RECT& area)
 void TAtmosphere::paint(platform::OverlayPainter& painter)
 {
     const u32 now = platform::overlayClock();
-    const float passed = static_cast<float>(now - m_last) / 1000;
+    float passed = static_cast<float>(now - m_last) / 1000;
     // After a pause the particles go on where they were.
     const float seconds = std::min<float>(passed, 0.1f);
     m_last = now;
-    const bool another = m_view != g_shown.view;
-    if (another) {
+    const bool begins = m_view != g_shown.view || g_wasBlack;
+    if (g_clearsAir)
+        m_particles.Clear();
+    g_clearsAir = false;
+    if (begins) {
+        g_wasBlack = false;
+        // Nothing was lit since, and the light begins now.
+        passed = 0;
         m_view = g_shown.view;
         m_strength = m_light = 0;
         m_dark = darkness();
@@ -353,7 +413,7 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     // Slowly, as the light of the display changes by itself.
     m_dark += (darkness() - m_dark) * std::min<float>(1.0f, passed * 2);
 
-    day_hour::Follow(passed, another);
+    day_hour::Follow(passed, begins);
 
     const RECT view = area();
     painter.clip(view);
@@ -400,6 +460,24 @@ EAtmosphereView viewOf(const heroWindow* window)
     return ATMOSPHERE_NONE;
 }
 
+// The choice of a place for a spell fills the screen and draws nothing.
+bool coversAll(const heroWindow& window)
+{
+    return window.IsFullScreen() && !(window.type & heroWindow::BACKDROP);
+}
+
+RECT rectOf(const heroWindow& window)
+{
+    const RECT rect = { window.x, window.y, window.x + window.width, window.y + window.height };
+    return rect;
+}
+
+bool contains(const RECT& outer, const RECT& inner)
+{
+    return outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right
+        && outer.bottom >= inner.bottom;
+}
+
 void addCover(TShown& shown, i32 x, i32 y, i32 width, i32 height)
 {
     const i32 left = std::max(0, x + screenMargin());
@@ -410,6 +488,11 @@ void addCover(TShown& shown, i32 x, i32 y, i32 width, i32 height)
         return;
     const RECT cover = { left, top, right, bottom };
     shown.cover[shown.covers++] = cover;
+}
+
+void addCover(TShown& shown, const RECT& rect)
+{
+    addCover(shown, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
 }
 
 }
@@ -470,31 +553,105 @@ EAtmosphereView View()
     return g_shown.view;
 }
 
-void ScreenShown()
+void SceneDrawn(EAtmosphereView view)
 {
+    g_buffer = view;
+}
+
+void WindowDrawn(const heroWindow& window, bool opened)
+{
+    // An open place is drawn by itself, and its window adds only the panels.
+    const bool isPlace = viewOf(&window) != ATMOSPHERE_NONE;
+    if (isPlace ? !opened : coversAll(window))
+        g_buffer = ATMOSPHERE_NONE;
+    else if (!opened && !window.IsFullScreen())
+        g_unlisted = &window;
+}
+
+void WindowOpens(const heroWindow& window)
+{
+    const TSaved saved = { &window, g_buffer };
+    if (window.IsFullScreen() && window.type & heroWindow::SAVEBACK)
+        g_saved.push_back(saved);
+}
+
+void WindowOpened()
+{
+    g_unlisted = NULL;
+}
+
+void WindowCloses(const heroWindow& window)
+{
+    g_closing = &window;
+    for (size_t i = g_saved.size(); i-- > 0;) {
+        if (g_saved[i].window != &window)
+            continue;
+        g_buffer = g_saved[i].buffer;
+        g_saved.erase(g_saved.begin() + static_cast<ptrdiff_t>(i));
+    }
+    if (!window.IsFullScreen() && !(window.type & heroWindow::SAVEBACK))
+        g_left.push_back(rectOf(window));
+}
+
+void WindowClosed()
+{
+    g_closing = NULL;
+}
+
+void WindowDeleted(const heroWindow& window)
+{
+    if (g_unlisted == &window)
+        g_unlisted = NULL;
+    for (size_t i = g_saved.size(); i-- > 0;)
+        if (g_saved[i].window == &window)
+            g_saved.erase(g_saved.begin() + static_cast<ptrdiff_t>(i));
+}
+
+void ScreenShown(const RECT& area)
+{
+    if (!gpWindowManager)
+        return;
+    // The old picture goes dark, with the light that it had.
+    if (g_fading)
+        return;
+    // What a closed window left is drawn over.
+    for (size_t i = g_left.size(); i-- > 0;)
+        if (contains(area, g_left[i]))
+            g_left.erase(g_left.begin() + static_cast<ptrdiff_t>(i));
+
+    TShown shown = TShown();
+    if (g_unlisted)
+        addCover(shown, rectOf(*g_unlisted));
+    for (const RECT& left : g_left)
+        addCover(shown, left);
+    EAtmosphereView open = ATMOSPHERE_NONE;
+    for (const heroWindow* w = gpWindowManager->GetTopWindow(); w; w = w->prevWindow) {
+        if (w == g_closing)
+            continue;
+        open = viewOf(w);
+        if (open != ATMOSPHERE_NONE || coversAll(*w))
+            break;
+        if (!w->IsFullScreen())
+            addCover(shown, rectOf(*w));
+    }
+    // A film fills the screen without a window.
+    if (VideoPlaying() && !shown.covers)
+        g_buffer = g_display = ATMOSPHERE_NONE;
+    // A small part of the new picture, as a text, leaves the old one there.
+    const i32 LARGE = SCREEN_WIDTH * SCREEN_HEIGHT / 2;
+    if ((area.right - area.left) * (area.bottom - area.top) >= LARGE)
+        g_display = g_buffer == open ? open : ATMOSPHERE_NONE;
+
     if (!On()) {
         platform::setOverlay(NULL);
         g_overlay.reset();
         g_shown = TShown();
         return;
     }
-    if (!gpWindowManager)
-        return;
-    TShown shown = TShown();
-    if (g_opening && !g_opening->IsFullScreen())
-        addCover(shown, g_opening->x, g_opening->y, g_opening->width, g_opening->height);
-    for (const heroWindow* w = gpWindowManager->GetTopWindow(); w; w = w->prevWindow) {
-        shown.view = viewOf(w);
-        if (shown.view != ATMOSPHERE_NONE || w->IsFullScreen())
-            break;
-        addCover(shown, w->x, w->y, w->width, w->height);
-    }
-    // A film fills the screen without a window.
-    if (VideoPlaying() && !shown.covers)
-        shown.view = ATMOSPHERE_NONE;
+    shown.view = g_display;
     shown.dark = BackdropShown();
     map_light::ScreenShown();
-    if (shown.view == ATMOSPHERE_BATTLE) {
+    if (shown.view == ATMOSPHERE_BATTLE && gpCombatManager->mainWindow) {
         // Panels with numbers lie on the battlefield.
         const TCombatWindow& window = *gpCombatManager->mainWindow;
         for (const auto& panel : window.m_heroSubWindows)
@@ -504,34 +661,35 @@ void ScreenShown()
             if (panel && panel->IsShown())
                 addCover(shown, panel->X, panel->Y, panel->Width, panel->Height);
     }
-    if (shown.view != ATMOSPHERE_NONE && shown.view != g_shown.view)
-        readFile();
+    const bool another = shown.view != ATMOSPHERE_NONE && shown.view != g_shown.view;
     g_shown = shown;
+    if (another)
+        readFile();
     day_hour::ScreenShown();
     if (!g_overlay)
         g_overlay.reset(new TAtmosphere());
     platform::setOverlay(g_overlay.get());
 }
 
-void Opening(const heroWindow* window)
+void FadesOut()
 {
-    g_opening = window;
-    // While the display is black there is nothing to change.
-    if (!window && gpWindowManager && !gpWindowManager->isWaitingForFadeIn
-        && g_shown.view != ATMOSPHERE_NONE)
-        ScreenShown();
+    g_fading = true;
 }
 
-void Fading(bool fades)
+void FadedOut(bool bufferIsKept)
 {
-    g_fading = fades;
-    if (!fades)
-        g_shown.view = ATMOSPHERE_NONE;
+    g_fading = false;
+    g_wasBlack = true;
+    g_shown = TShown();
+    g_display = ATMOSPHERE_NONE;
+    g_left.clear();
+    if (!bufferIsKept)
+        g_buffer = ATMOSPHERE_NONE;
 }
 
 void Changed()
 {
-    g_shown.view = ATMOSPHERE_NONE;
+    g_clearsAir = true;
     if (gpCombatManager) {
         // The haze is in the kept background.
         gpCombatManager->bBackgroundDrawn = 0;

@@ -192,9 +192,9 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     if (newWindow->IsFullScreen())
         SetBackdrop(false, false);
     const bool showNow = update && !BackdropShown();
-    atmosphere::Opening(newWindow);
+    atmosphere::WindowOpens(*newWindow);
     if (newWindow->Open(newPriority, showNow)) {
-        atmosphere::Opening(NULL);
+        atmosphere::WindowOpened();
         Bitmap16Bit::marginsOpen = marginsWereOpen;
         if (marginsWereOpen && m_savedMargins)
             RestoreMargins();
@@ -226,8 +226,9 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     activeWindow = lastActive;
     lastActive = newWindow;
     OpenOrCloseMargins();
+    // It is in the list now.
+    atmosphere::WindowOpened();
     ShowBackdropChange(backdropBefore, *newWindow, update);
-    atmosphere::Opening(NULL);
 }
 
 const heroWindow* heroWindowManager::BackdropWindow() const
@@ -542,6 +543,7 @@ void heroWindowManager::RemoveWindow(heroWindow* killWindow)
     if (m_savedMargins && MarginsAreOpenWithout(killWindow, mapInStack))
         RestoreMargins();
     // It is still in the list. What it stood on would come up bright.
+    atmosphere::WindowCloses(*killWindow);
     killWindow->Close(!BackdropShown());
     if (killWindow == headWindow) {
         headWindow = killWindow->nextWindow;
@@ -565,6 +567,7 @@ void heroWindowManager::RemoveWindow(heroWindow* killWindow)
     else
         lastActive = activeWindow;
     OpenOrCloseMargins();
+    atmosphere::WindowClosed();
     // One that leaves its picture in the buffer is drawn over by the next.
     ShowBackdropChange(backdropBefore, *killWindow, (killWindow->type & heroWindow::SAVEBACK) != 0);
 }
@@ -842,7 +845,7 @@ void heroWindowManager::BlitToScreenWithPointer(i32 x, i32 y, i32 w, i32 h)
     tempRect.bottom = y + h;
     RobAppBlit(&tempRect);
     battle_light::Shown(tempRect);
-    atmosphere::ScreenShown();
+    atmosphere::ScreenShown(tempRect);
     redraw_check::shown();
 }
 
@@ -852,9 +855,9 @@ void heroWindowManager::FadeScreen(i32 inOut, i32 speed, bool expect_fadein)
     if (inOut == FADE_TO_BLACK) {
         if (expect_fadein)
             gpMouseManager->HidePointer();
-        atmosphere::Fading(true);
+        atmosphere::FadesOut();
         FadeToBlack(speed, expect_fadein);
-        atmosphere::Fading(false);
+        atmosphere::FadedOut(expect_fadein);
         if (expect_fadein)
             isWaitingForFadeIn = true;
     } else {
