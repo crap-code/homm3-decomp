@@ -32,7 +32,11 @@ public:
     void Update(float seconds);
     // The place they are at moved.
     void Move(float x, float y);
-    void Draw(TLightBatch& batch, float shiftX, float shiftY, float strength) const;
+    // How much of something this large is behind a figure, 0 to 1.
+    typedef float (*TBehind)(float x, float y, float radius);
+    // Embers pass behind the figures that behind knows of.
+    void Draw(TLightBatch& batch, float shiftX, float shiftY, float strength,
+              TBehind behind = NULL) const;
 
 private:
     struct TParticle {
@@ -45,7 +49,7 @@ private:
         float depth;
     };
     void DrawKind(TLightBatch& batch, bool smoke, float shiftX, float shiftY,
-                  float strength) const;
+                  float strength, TBehind behind) const;
 
     i32 m_count;
     TParticle m_particles[CAPACITY];

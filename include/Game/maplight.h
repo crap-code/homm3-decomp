@@ -31,6 +31,8 @@ void MapDrawn();
 void ScreenShown(bool whole);
 
 void Emit(TParticles& particles, float seconds);
+// How much of a spark is behind a hero, a boat or a creature, 0 to 1.
+float Behind(float x, float y, float radius);
 // Evening first, below the particles; then the light.
 // Whether the map shows what is under the ground.
 bool Underground();

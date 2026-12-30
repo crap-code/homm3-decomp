@@ -437,7 +437,8 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
         town_light::Paint(m_batch, light, now);
         town_light::ParticleShift(shiftX, shiftY);
     }
-    m_particles.Draw(m_batch, shiftX, shiftY, light);
+    m_particles.Draw(m_batch, shiftX, shiftY, light,
+                     m_view == ATMOSPHERE_MAP ? map_light::Behind : NULL);
     if (m_view == ATMOSPHERE_BATTLE)
         battle_light::Paint(m_batch, light, now);
     m_batch.Flush();

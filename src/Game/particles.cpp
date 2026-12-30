@@ -78,16 +78,17 @@ void TParticles::Move(float x, float y)
     }
 }
 
-void TParticles::Draw(TLightBatch& batch, float shiftX, float shiftY, float strength) const
+void TParticles::Draw(TLightBatch& batch, float shiftX, float shiftY, float strength,
+                      TBehind behind) const
 {
     if (strength <= 0)
         return;
-    DrawKind(batch, true, shiftX, shiftY, strength);
-    DrawKind(batch, false, shiftX, shiftY, strength);
+    DrawKind(batch, true, shiftX, shiftY, strength, behind);
+    DrawKind(batch, false, shiftX, shiftY, strength, behind);
 }
 
 void TParticles::DrawKind(TLightBatch& batch, bool smoke, float shiftX, float shiftY,
-                          float strength) const
+                          float strength, TBehind behind) const
 {
     if (smoke)
         batch.Use(LIGHT_SMOKE, platform::overlayBlends);
@@ -115,7 +116,8 @@ void TParticles::DrawKind(TLightBatch& batch, bool smoke, float shiftX, float sh
             continue;
         }
         if (p.kind == PARTICLE_EMBER)
-            shown *= 0.75f + 0.25f * sinf(p.phase + p.age * 17);
+            shown *= (0.75f + 0.25f * sinf(p.phase + p.age * 17))
+                * (behind ? 1 - behind(x, y, p.size * 1.6f) : 1);
         else if (p.kind == PARTICLE_FIREFLY)
             shown *= 0.5f + 0.5f * sinf(p.phase + p.age * 2.6f);
         else if (p.kind == PARTICLE_DUST)
