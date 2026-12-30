@@ -49,12 +49,13 @@ static i32 shownAdventureHelp()
 // The options menu applies changes as the player makes them. DoModal
 // writes the preferences when the window closes and sends any change
 // to Quick Combat to the other players.
-TSystemOptionsWindow::TSystemOptionsWindow()
+TSystemOptionsWindow::TSystemOptionsWindow(bool inMainMenu)
     : CAdvPopup(159, 56, 481, 487,
                 SAVEBACK | DROP_SHADOW),
       bPrefsChanged(false),
       m_adventureHelp(shownAdventureHelp()),
-      m_languageChanged(false)
+      m_languageChanged(false),
+      m_inMainMenu(inMainMenu)
 {
     quickCombatSave = gConfig.QuickCombat;
     Widgets.reserve(NWIDGETS);
@@ -255,7 +256,13 @@ TSystemOptionsWindow::TSystemOptionsWindow()
     GetWidget(SHOW_PATH_ID)->send_message(widget::WIDGET_SET_ICON_FRAME,
         gConfig.ShowRoute);
 
-    if (!gpGame->is_tutorial) {
+    if (m_inMainMenu) {
+        GetWidget(TMainMenu::SAVE_GAME_ID)->enable(false);
+        GetWidget(TMainMenu::RESTART_ID)->enable(false);
+        GetWidget(TMainMenu::MAIN_MENU_ID)->enable(false);
+    }
+
+    if (m_inMainMenu || !gpGame->is_tutorial) {
         GetWidget(MOVE_REMINDER_ID)->send_message(
             widget::WIDGET_SET_ICON_FRAME, gConfig.MoveReminder);
         GetWidget(QUICK_COMBAT_ID)->send_message(
@@ -445,10 +452,16 @@ i32 TSystemOptionsWindow::WindowHandler(message& msg)
                 || msg.codeY == TMainMenu::MAIN_MENU_ID
                 || msg.codeY == TMainMenu::QUIT_ID)
             {
-                NormalDialog((*GameText)[GENERAL_TEXT_UNSAVED_GAME_COMMAND_CONFIRM],
-                             NORMAL_DIALOG_YESNO);
-                if (gpWindowManager->dialogReturn == DIALOG_RETURN_ACCEPT)
+                // The main menu has nothing to lose, and asks only before it quits.
+                if (m_inMainMenu && msg.codeY == TMainMenu::LOAD_GAME_ID)
                     exitFlag = true;
+                else {
+                    NormalDialog((*GameText)[m_inMainMenu ? GENERAL_TEXT_QUIT_PROMPT
+                                                 : GENERAL_TEXT_UNSAVED_GAME_COMMAND_CONFIRM],
+                                 NORMAL_DIALOG_YESNO);
+                    if (gpWindowManager->dialogReturn == DIALOG_RETURN_ACCEPT)
+                        exitFlag = true;
+                }
             }
             else if (msg.codeY == TMainMenu::SAVE_GAME_ID
                      || msg.codeY == TMainMenu::RESTART_ID

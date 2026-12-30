@@ -352,7 +352,7 @@ Xbox gamepad; on Nintendo's the button at the right is A too.
 | LB, RB | the next hero and the next town; held, they open the chosen one. In a town or a hero's window the one before and the next one, in the spell book a page. In battle wait and defend. In View World the scale |
 | LT | the right button: hold it for the description |
 | RT | on the map, the hero goes on; elsewhere the left button at the pointer |
-| Menu | the options, on the map and in battle, and More Options in the main menu; held on the map, saves the game. The puzzle map in View World; elsewhere Return |
+| Menu | the options, on the map, in battle and in the main menu; held on the map, saves the game. The puzzle map in View World; elsewhere Return |
 | View | View World, and back |
 | left stick pressed | on the map, the hero visits the place it stands on once more; elsewhere Backspace |
 | right stick pressed | Tab, for the chat line and its codes |
@@ -667,8 +667,8 @@ widths and compares the saved games byte for byte.
 
 ## More Options
 
-The button below the check boxes of the System Options, or O in the main menu,
-opens the window with what the port adds to the game. What it adds to a battle
+The button below the check boxes of the System Options, which O opens in the
+main menu too, opens the window with what the port adds to the game. What it adds to a battle
 is in Combat Options, the battle's own window. The settings are in `registry.reg` with the
 others. They change what is shown and told, never the rules, the random draws
 or the format of a saved game.

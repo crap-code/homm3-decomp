@@ -17,7 +17,8 @@ class textWidget;
 // DoModal tells the other players when Quick Combat changes.
 class TSystemOptionsWindow : public CAdvPopup {
 public:
-    TSystemOptionsWindow();
+    // In the main menu there is no game to save, restart or leave.
+    explicit TSystemOptionsWindow(bool inMainMenu = false);
     virtual ~TSystemOptionsWindow();
     using CAdvPopup::DoModal;
     void DoModal();
@@ -46,6 +47,7 @@ private:
     // opened, or -1.
     i32 m_adventureHelp;
     bool m_languageChanged;
+    const bool m_inMainMenu;
 
 public:
     enum EOtherWidgetIDs {
