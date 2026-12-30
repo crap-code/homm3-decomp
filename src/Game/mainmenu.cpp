@@ -14,10 +14,10 @@ static i32 MainMenuHandler(message& msg);
 #include "kbwin.h"
 #include "language.h"
 #include "misc.h"
-#include "moreoptionswindow.h"
 #include "sidepanel.h"
 #include "smackmgr.h"
 #include "soundmgr.h"
+#include "systemoptionswindow.h"
 #include "terrain.h"
 #include "widget.h"
 #include "wingraph.h"
@@ -141,14 +141,18 @@ private:
 
 TContinuePanel* g_continue;
 
-void openMoreOptions()
+// The System Options, with More Options in them. True if the player chose there
+// to load a game or to quit; dialogReturn has which.
+bool openOptions()
 {
     VideoPause();
     {
-        TMoreOptionsWindow more;
-        more.DoModal();
+        TSystemOptionsWindow options(true);
+        options.DoModal();
     }
     VideoResume();
+    return gpWindowManager->dialogReturn == TMainMenu::LOAD_GAME_ID
+        || gpWindowManager->dialogReturn == TMainMenu::QUIT_ID;
 }
 
 }
@@ -281,7 +285,11 @@ static i32 MainMenuHandler(message& msg)
             break;
         }
     } else if (msg.id == MESSAGE_KEY_DOWN && msg.codeX == KEYCODE_O) {
-        openMoreOptions();
+        done = openOptions();
+        // It may have changed the language.
+        updatePlease = true;
+        if (g_continue)
+            g_continue->Redraw();
     } else if (msg.id == MESSAGE_MOUSE_MOVE) {
         i32 hoverID = MainMenu->findWidget(msg.mouseX, msg.mouseY);
         const i32& hoverRef = hoverID;

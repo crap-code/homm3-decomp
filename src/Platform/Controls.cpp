@@ -97,7 +97,7 @@ struct ScreenButton {
 };
 const ScreenButton kScreenButtons[] = {
     { Screen::Menu, { buttonSide, "G" } },   // the game that was saved last
-    { Screen::Menu, { buttonStart, "O" } },  // what the port adds
+    { Screen::Menu, { buttonStart, "O" } },  // the options
     // Escape would ask to leave the game, and a Back too many closes a window
     // and comes here. The options have that too. One that was pressed while the
     // window still closed waits for the map as Escape, which kBackButton tells.

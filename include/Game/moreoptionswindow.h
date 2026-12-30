@@ -24,7 +24,7 @@ class TOptionButton;
 //     | ORIGINAL GAME        DEFAULT    RETURN |
 //     +----------------------------------------+
 //
-// System Options opens it, and the main menu. A change shows at once, the
+// System Options opens it. A change shows at once, the
 // width of the screen too. Custom opens a window of its own (atmospherewindow.h).
 class TMoreOptionsWindow : public TOptionWindow {
 public:
