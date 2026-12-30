@@ -4645,7 +4645,14 @@ buildingPopup:
             return MESSAGE_DISPATCH_CONSUME;
         lastHover = code;
         lastQualifier = msg.qualifier;
-        SetCommandAndText(msg);
+        {
+            // The original leaves the outline to the next step of the
+            // animation, up to 150 milliseconds later.
+            const i32 outlined = g_outlinedTownObjectId;
+            SetCommandAndText(msg);
+            if (outlined != g_outlinedTownObjectId && gConfig.TownOutlines)
+                DrawTown(1, 0, false);
+        }
         return MESSAGE_DISPATCH_CONSUME;
     case MESSAGE_KEY_UP:
         switch (msg.codeX) {
