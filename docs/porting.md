@@ -741,6 +741,7 @@ map's frame. What a window hides is not lit at all.
 | --- | --- |
 | [battlelight.cpp](../src/Game/battlelight.cpp) | shadows of the stacks, lightning, the light of spells, the shake, torches of a besieged town, lava, beams of the sun and the moon |
 | [spellshow.cpp](../src/Game/spellshow.cpp) | fire, ice, meteors and other spells, trails of missiles, stones that hit a wall, painted in place of the sprites and in the same time (`spells = 0` for the sprites) |
+| [litground.cpp](../src/Game/litground.cpp) | where the light of fires falls: on the ground, hardly on what stands in it; the shadow that a fire gives a hero and the warm rim on its side. Fires and windows of the map light nothing by day; lava and magic do, weakly |
 | [maplight.cpp](../src/Game/maplight.cpp) | longer and softer shadows, pools of light, waves on the water, clouds, smoke; nothing of squares the player has not seen. The shadows are kept in blocks of the map, and made anew where other objects stand |
 | [townlight.cpp](../src/Game/townlight.cpp) | layers that follow the pointer, windows, sun beams, what is in the air |
 

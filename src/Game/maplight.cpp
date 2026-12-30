@@ -14,6 +14,7 @@
 #include "game.h"
 #include "hero.h"
 #include "lightbatch.h"
+#include "litground.h"
 #include "mapcell.h"
 #include "particles.h"
 #include "shadowmask.h"
@@ -75,6 +76,202 @@ void eachObject(i32 left, i32 top, i32 right, i32 bottom, i32 z, TVisit visit)
             }
         }
     }
+}
+
+enum ESpot {
+    SPOT_FIRE,      // a flickering pool of light
+    SPOT_LAMP,      // a steady one
+    SPOT_VOLCANO,   // light, embers and smoke
+    SPOT_VENT,      // smoke
+    SPOT_LAVA,      // a square of the ground
+    SPOT_SHORE,     // foam
+    SPOT_WATER,     // glitter
+    SPOT_EDGE,      // next to the unknown
+    SPOT_KINDS
+};
+
+struct TSpot {
+    ESpot kind;
+    float x, y;     // pixels of the map
+    float radius;
+    float alpha;
+    u32 rgb;
+    float phase;
+};
+
+const u32 RGB_LAVA = 0xff5018;
+const u32 RGB_FIELDS = 0xff6020;
+const u32 RGB_LITH = 0x9098ff;
+const u32 RGB_SPRING = 0x70c8ff;
+const u32 RGB_SHRINE = 0xa8b8ff;
+const u32 RGB_FAERIE = 0x98f0a0;
+
+// The same place always has the same phase.
+TSpot makeSpot(ESpot kind, float x, float y, float radius = 0, float alpha = 0, u32 rgb = 0)
+{
+    const TSpot spot = { kind, x, y, radius, alpha, rgb, fmodf(x * 0.731f + y * 1.177f, 6.283f) };
+    return spot;
+}
+
+// The light of an object, if it has any.
+bool lightOf(const CObject& object, const CObjectType& type, TSpot& spot)
+{
+    const float width = static_cast<float>(type.Width * ADV_TILE_SIZE);
+    const float height = static_cast<float>(type.Height * ADV_TILE_SIZE);
+    const float right = static_cast<float>((object.x + 1) * ADV_TILE_SIZE);
+    const float bottom = static_cast<float>((object.y + 1) * ADV_TILE_SIZE);
+    const float x = right - width / 2;
+    const float y = bottom - height / 2;
+    float doorX = x;
+    float doorY = bottom - 12;
+    if (type.TriggerMask.any()) {
+        i32 column;
+        i32 row;
+        object.FindTrigger(column, row);
+        doorX = static_cast<float>(column * ADV_TILE_SIZE + ADV_TILE_SIZE / 2);
+        doorY = static_cast<float>(row * ADV_TILE_SIZE + ADV_TILE_SIZE / 2);
+    }
+    switch (type.Type) {
+    case CAMPFIRE:
+        spot = makeSpot(SPOT_FIRE, doorX, doorY, 92, 0.42f, 0xff9038);
+        return true;
+    case PILLAR_OF_FIRE:
+        spot = makeSpot(SPOT_FIRE, x, bottom - 40, 120, 0.45f, 0xff7a28);
+        return true;
+    case TOWN:
+        spot = makeSpot(SPOT_FIRE, doorX, doorY - 8, 118, 0.34f, 0xffb058);
+        return true;
+    case MINE:
+    case GARRISON:
+    case GARRISON2:
+        spot = makeSpot(SPOT_LAMP, doorX, doorY - 8, 62, 0.22f, 0xffb868);
+        return true;
+    case TAVERN:
+        spot = makeSpot(SPOT_LAMP, doorX, doorY - 10, 74, 0.28f, 0xffb058);
+        return true;
+    case LIGHTHOUSE:
+        spot = makeSpot(SPOT_LAMP, x, bottom - height + 24, 110, 0.34f, 0xffe0a0);
+        return true;
+    case FIERY_FIELDS:
+        spot = makeSpot(SPOT_FIRE, x, y, width * 0.6f + 20, 0.24f, RGB_FIELDS);
+        return true;
+    case TERRAIN_LAVA_FLOW:
+    case TERRAIN_LAVA_FLOW_2:
+    case TERRAIN_LAVA_LAKE:
+    case TERRAIN_LAVA_LAKE_2:
+        spot = makeSpot(SPOT_FIRE, x, y, std::max<float>(width, height) * 0.6f + 34, 0.36f, RGB_LAVA);
+        return true;
+    case TERRAIN_VOLCANO:
+    case TERRAIN_VOLCANO_2:
+        spot = makeSpot(SPOT_VOLCANO, x, bottom - height + 26, 104, 0.40f, 0xff5820);
+        return true;
+    case TERRAIN_VOLCANIC_VENT:
+    case TERRAIN_VOLCANIC_VENT_2:
+        spot = makeSpot(SPOT_VENT, x, y, 44, 0.18f, 0xff6828);
+        return true;
+    case LITH_ONEWAY_ENTRANCE:
+    case LITH_ONEWAY_EXIT:
+    case LITH_TWOWAY:
+        spot = makeSpot(SPOT_LAMP, x, bottom - 26, 66, 0.30f, RGB_LITH);
+        return true;
+    case MAGIC_SPRING:
+    case MAGIC_WELL:
+    case FOUNTAIN_OF_YOUTH:
+    case FOUNTAIN_OF_FORTUNE:
+        spot = makeSpot(SPOT_LAMP, x, bottom - 20, 60, 0.24f, RGB_SPRING);
+        return true;
+    case SHRINE1:
+    case SHRINE2:
+    case SHRINE3:
+    case GARDEN_OF_REVELATION:
+    case MAGIC_SCHOOL:
+        spot = makeSpot(SPOT_LAMP, doorX, doorY - 10, 58, 0.22f, RGB_SHRINE);
+        return true;
+    case FAERIE_RING:
+    case WITCH_HUT:
+        spot = makeSpot(SPOT_LAMP, x, bottom - 24, 62, 0.22f, RGB_FAERIE);
+        return true;
+    case UNDERGROUND_GATE:
+    case ALTAR_OF_SACRIFICE:
+        spot = makeSpot(SPOT_FIRE, doorX, doorY - 6, 70, 0.26f, 0xff9048);
+        return true;
+    case SANCTUARY:
+    case TEMPLE:
+    case STABLES:
+    case TRADING_POST:
+    case HILL_FORT:
+    case WINDMILL:
+    case WATER_WHEEL:
+    case SEER:
+    case HUT_OF_MAGI:
+    case REFUGEE_CAMP:
+    case MERC_CAMP:
+    case CREATURE_GENERATOR_1:
+    case CREATURE_GENERATOR_4:
+        spot = makeSpot(SPOT_LAMP, doorX, doorY - 10, 54, 0.18f, 0xffc078);
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Lava and magic shine by day as well, weakly.
+const float BY_DAY = 0.35f;
+
+bool burnsByDay(const TSpot& spot)
+{
+    if (spot.kind == SPOT_VOLCANO || spot.kind == SPOT_VENT)
+        return true;
+    switch (spot.rgb) {
+    case RGB_LAVA:
+    case RGB_FIELDS:
+    case RGB_LITH:
+    case RGB_SPRING:
+    case RGB_SHRINE:
+    case RGB_FAERIE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// A pool of light is flatter than wide.
+const float POOL_FLAT = 0.72f;
+
+// The fire that throws the shadow of a figure: the nearest one, if it is near
+// enough. One alone, for many shadows are none.
+struct TFire {
+    TSpot spot;
+    float awayX, awayY;     // from it to the feet, 1 long
+    float share;            // less at the rim of its light
+};
+
+bool nearestFire(float x, float feet, i32 z, TFire& fire)
+{
+    const i32 REACH = 6;
+    const i32 column = static_cast<i32>(x) / ADV_TILE_SIZE;
+    const i32 row = static_cast<i32>(feet) / ADV_TILE_SIZE;
+    float nearest = 1;
+    eachObject(column - REACH, row - REACH, column + REACH, row + REACH, z,
+               [&](i32, const CObject& object, const CObjectType& type) {
+        TSpot spot;
+        if (!lightOf(object, type, spot) || spot.kind != SPOT_FIRE || burnsByDay(spot)
+            || !objectSeen(object, type))
+            return;
+        const float dx = x - spot.x;
+        const float dy = feet - spot.y;
+        const float flat = dy / POOL_FLAT;
+        const float far = sqrtf(dx * dx + flat * flat) / spot.radius;
+        if (far >= nearest)
+            return;
+        nearest = far;
+        const float length = sqrtf(dx * dx + dy * dy * 1.96f);
+        fire.spot = spot;
+        fire.awayX = length < 4 ? 0 : dx / length;
+        fire.awayY = length < 4 ? 1 : dy * 1.4f / length;
+        fire.share = std::min<float>(1.0f, (1 - far) * 3);
+    });
+    return nearest < 1;
 }
 
 // Something of the map that stands on the ground, in pixels of the map.
@@ -169,13 +366,76 @@ const TShadowMask& keptShadows(i32 x, i32 y, i32 z, const std::vector<TStanding>
 
 // A figure on the map: 3 squares wide and 2 high, standing in the middle one
 // of the lower row.
-void castFigure(TShadowMask& mask, const CSprite& sprite, i32 sequence, i32 frame, i32 x, i32 y,
-                bool flipped)
+struct TFigure {
+    const CSprite* sprite;
+    i32 sequence, frame;
+    i32 x, y;               // pixels of the map
+    bool flipped;
+    bool isHero;
+
+    float Middle() const { return static_cast<float>(x) + static_cast<float>(sprite->GetWidth()) / 2; }
+    i32 Ground() const
+    {
+        return y + sprite->GetCroppedY(sequence, frame) + sprite->GetCroppedHeight(sequence, frame) - 2;
+    }
+};
+
+// The heroes and boats in these squares that the player sees, and last the one
+// that walks. The screen's place of the map's first pixel is mapX, mapY.
+template <class TVisit>
+void eachFigure(i32 left, i32 top, i32 right, i32 bottom, i32 z, i32 mapX, i32 mapY, TVisit visit)
 {
-    mask.Lay(sprite, sequence, frame, x, y, flipped, 0.5f);
-    const i32 ground = y + sprite.GetCroppedY(sequence, frame)
-                     + sprite.GetCroppedHeight(sequence, frame) - 2;
-    mask.Cast(sprite, sequence, frame, x, y, flipped, ground, LEAN, HEIGHT, config.mapShadow);
+    advManager& adventure = *gpAdvManager;
+    for (i32 y = std::max(0, top); y <= std::min(MAP_HEIGHT - 1, bottom); ++y) {
+        for (i32 x = std::max(0, left); x <= std::min(MAP_WIDTH - 1, right); ++x) {
+            NewmapCell& cell = *adventure.GetCell(x, y, z);
+            if (!cell.is_trigger || cell.extraInfo == ~0U || !seen(x, y, z))
+                continue;
+            const i32 figureX = (x - 1) * ADV_TILE_SIZE;
+            const i32 figureY = (y - 1) * ADV_TILE_SIZE;
+            if (cell.type == HERO) {
+                hero& who = *gpGame->GetHero(cell.GetHeroId());
+                if (who.playerOwner < 0 || who.playerOwner >= kNumPlayers)
+                    continue;
+                const CSprite* sprite = who.flags & hero::HERO_FLAG_IN_BOAT
+                    ? adventure.boatIcons[gpGame->GetHeroBoat(who.id, true)->type]
+                    : adventure.cursorIcons[who.hero_class];
+                const i32 sequence = who.GetStandSequence();
+                const TFigure figure = { sprite, sequence,
+                                         adventure.animCtr % sprite->GetNumFrames(hs_stand_n),
+                                         figureX, figureY, who.GetHflip(), true };
+                visit(figure);
+            } else if (cell.type == BOAT) {
+                boat& ship = *gpGame->GetBoat(cell.extraInfo);
+                const CSprite* sprite = adventure.boatIcons[ship.type];
+                const TFigure figure = { sprite, ship.GetStandSequence(),
+                                         adventure.animCtr % sprite->GetNumFrames(hs_stand_n),
+                                         figureX, figureY, ship.GetHflip(), false };
+                visit(figure);
+            }
+        }
+    }
+
+    hero* const walking = gpGame->GetCurrHero();
+    if (adventure.cursorVisible && bShowIt && !bSpecialHideCursor && walking) {
+        const CSprite* sprite = walking->flags & hero::HERO_FLAG_IN_BOAT
+            ? adventure.boatIcons[gpGame->GetHeroBoat(walking->id, true)->type]
+            : adventure.cursorIcons[walking->hero_class];
+        const TFigure figure = { sprite, adventure.cursorSequence, adventure.cursorFrameCount,
+                                 advManager::cursorDestX0() * ADV_TILE_SIZE + mapViewOrigin() - mapX,
+                                 advManager::CURSOR_DEST_Y0 * ADV_TILE_SIZE + ADVENTURE_VIEW_TOP - mapY,
+                                 walking->GetHflip(), true };
+        visit(figure);
+    }
+}
+
+void castFigure(TShadowMask& mask, const TFigure& figure, i32 mapX, i32 mapY)
+{
+    const i32 x = figure.x + mapX;
+    const i32 y = figure.y + mapY;
+    mask.Lay(*figure.sprite, figure.sequence, figure.frame, x, y, figure.flipped, 0.5f);
+    mask.Cast(*figure.sprite, figure.sequence, figure.frame, x, y, figure.flipped,
+              figure.Ground() + mapY, LEAN, HEIGHT, config.mapShadow);
 }
 
 }
@@ -265,44 +525,9 @@ void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part)
                      mapX + at.x, mapY + at.y, false, 0.5f);
     }
 
-    for (i32 y = std::max(0, top); y <= std::min(MAP_HEIGHT - 1, bottom); ++y) {
-        for (i32 x = std::max(0, left); x <= std::min(MAP_WIDTH - 1, right); ++x) {
-            NewmapCell& cell = *adventure.GetCell(x, y, z);
-            if (!cell.is_trigger || cell.extraInfo == ~0U || !seen(x, y, z))
-                continue;
-            const i32 screenX = mapX + (x - 1) * ADV_TILE_SIZE;
-            const i32 screenY = mapY + (y - 1) * ADV_TILE_SIZE;
-            if (cell.type == HERO) {
-                hero& who = *gpGame->GetHero(cell.GetHeroId());
-                if (who.playerOwner < 0 || who.playerOwner >= kNumPlayers)
-                    continue;
-                const CSprite* sprite = who.flags & hero::HERO_FLAG_IN_BOAT
-                    ? adventure.boatIcons[gpGame->GetHeroBoat(who.id, true)->type]
-                    : adventure.cursorIcons[who.hero_class];
-                const i32 sequence = who.GetStandSequence();
-                castFigure(mask, *sprite, sequence,
-                           adventure.animCtr % sprite->GetNumFrames(hs_stand_n), screenX, screenY,
-                           who.GetHflip());
-            } else if (cell.type == BOAT) {
-                boat& ship = *gpGame->GetBoat(cell.extraInfo);
-                const CSprite* sprite = adventure.boatIcons[ship.type];
-                castFigure(mask, *sprite, ship.GetStandSequence(),
-                           adventure.animCtr % sprite->GetNumFrames(hs_stand_n), screenX, screenY,
-                           ship.GetHflip());
-            }
-        }
-    }
-
-    hero* const walking = gpGame->GetCurrHero();
-    if (adventure.cursorVisible && bShowIt && !bSpecialHideCursor && walking) {
-        const CSprite* sprite = walking->flags & hero::HERO_FLAG_IN_BOAT
-            ? adventure.boatIcons[gpGame->GetHeroBoat(walking->id, true)->type]
-            : adventure.cursorIcons[walking->hero_class];
-        castFigure(mask, *sprite, adventure.cursorSequence, adventure.cursorFrameCount,
-                   advManager::cursorDestX0() * ADV_TILE_SIZE + mapViewOrigin(),
-                   advManager::CURSOR_DEST_Y0 * ADV_TILE_SIZE + ADVENTURE_VIEW_TOP,
-                   walking->GetHflip());
-    }
+    eachFigure(left, top, right, bottom, z, mapX, mapY, [&](const TFigure& figure) {
+        castFigure(mask, figure, mapX, mapY);
+    });
     // The frame around the map is no ground.
     SLimitData ground(mapX, mapY, mapX + MAP_WIDTH * ADV_TILE_SIZE - 1,
                       mapY + MAP_HEIGHT * ADV_TILE_SIZE - 1);
@@ -311,27 +536,6 @@ void DrawShadows(i32 start_x, i32 start_y, i32 z, const RECT& part)
 }
 
 namespace {
-
-enum ESpot {
-    SPOT_FIRE,      // a flickering pool of light
-    SPOT_LAMP,      // a steady one
-    SPOT_VOLCANO,   // light, embers and smoke
-    SPOT_VENT,      // smoke
-    SPOT_LAVA,      // a square of the ground
-    SPOT_SHORE,     // foam
-    SPOT_WATER,     // glitter
-    SPOT_EDGE,      // next to the unknown
-    SPOT_KINDS
-};
-
-struct TSpot {
-    ESpot kind;
-    float x, y;     // pixels of the map
-    float radius;
-    float alpha;
-    u32 rgb;
-    float phase;
-};
 
 const i32 MOST_SPOTS = 640;
 const i32 MOST_COLUMNS = 72;
@@ -355,6 +559,16 @@ struct TMapView {
     i32 spots;
     i32 count[SPOT_KINDS];
     TSpot spot[MOST_SPOTS];
+    TLitGround ground;
+    // The shadows and rims of the heroes next to a fire, one after the other.
+    struct TCast {
+        TFire fire;
+        size_t shades, rims, suns;  // where they end
+    };
+    std::vector<TCast> casts;
+    std::vector<TLitGround::TShade> shades;
+    std::vector<TLitGround::TShade> rims;
+    std::vector<TLitGround::TShade> suns;   // their shadows in the picture
 };
 TMapView g_drawn;
 TMapView g_shown;
@@ -363,115 +577,12 @@ float g_movedX = 0;
 float g_movedY = 0;
 bool g_elsewhere = false;
 
-void addSpot(ESpot kind, float x, float y, float radius = 0, float alpha = 0, u32 rgb = 0)
+void addSpot(const TSpot& spot)
 {
     if (g_drawn.spots == MOST_SPOTS)
         return;
-    // The same place always has the same phase.
-    const TSpot spot = { kind, x, y, radius, alpha, rgb, fmodf(x * 0.731f + y * 1.177f, 6.283f) };
     g_drawn.spot[g_drawn.spots++] = spot;
-    ++g_drawn.count[kind];
-}
-
-void addObject(const CObject& object, const CObjectType& type)
-{
-    const float width = static_cast<float>(type.Width * ADV_TILE_SIZE);
-    const float height = static_cast<float>(type.Height * ADV_TILE_SIZE);
-    const float right = static_cast<float>((object.x + 1) * ADV_TILE_SIZE);
-    const float bottom = static_cast<float>((object.y + 1) * ADV_TILE_SIZE);
-    const float x = right - width / 2;
-    const float y = bottom - height / 2;
-    float doorX = x;
-    float doorY = bottom - 12;
-    if (type.TriggerMask.any()) {
-        i32 column;
-        i32 row;
-        object.FindTrigger(column, row);
-        doorX = static_cast<float>(column * ADV_TILE_SIZE + ADV_TILE_SIZE / 2);
-        doorY = static_cast<float>(row * ADV_TILE_SIZE + ADV_TILE_SIZE / 2);
-    }
-    switch (type.Type) {
-    case CAMPFIRE:
-        addSpot(SPOT_FIRE, doorX, doorY, 92, 0.42f, 0xff9038);
-        break;
-    case PILLAR_OF_FIRE:
-        addSpot(SPOT_FIRE, x, bottom - 40, 120, 0.45f, 0xff7a28);
-        break;
-    case TOWN:
-        addSpot(SPOT_FIRE, doorX, doorY - 8, 118, 0.34f, 0xffb058);
-        break;
-    case MINE:
-    case GARRISON:
-    case GARRISON2:
-        addSpot(SPOT_LAMP, doorX, doorY - 8, 62, 0.22f, 0xffb868);
-        break;
-    case TAVERN:
-        addSpot(SPOT_LAMP, doorX, doorY - 10, 74, 0.28f, 0xffb058);
-        break;
-    case LIGHTHOUSE:
-        addSpot(SPOT_LAMP, x, bottom - height + 24, 110, 0.34f, 0xffe0a0);
-        break;
-    case FIERY_FIELDS:
-        addSpot(SPOT_FIRE, x, y, width * 0.6f + 20, 0.24f, 0xff6020);
-        break;
-    case TERRAIN_LAVA_FLOW:
-    case TERRAIN_LAVA_FLOW_2:
-    case TERRAIN_LAVA_LAKE:
-    case TERRAIN_LAVA_LAKE_2:
-        addSpot(SPOT_FIRE, x, y, std::max<float>(width, height) * 0.6f + 34, 0.36f, 0xff5018);
-        break;
-    case TERRAIN_VOLCANO:
-    case TERRAIN_VOLCANO_2:
-        addSpot(SPOT_VOLCANO, x, bottom - height + 26, 104, 0.40f, 0xff5820);
-        break;
-    case TERRAIN_VOLCANIC_VENT:
-    case TERRAIN_VOLCANIC_VENT_2:
-        addSpot(SPOT_VENT, x, y, 44, 0.18f, 0xff6828);
-        break;
-    case LITH_ONEWAY_ENTRANCE:
-    case LITH_ONEWAY_EXIT:
-    case LITH_TWOWAY:
-        addSpot(SPOT_LAMP, x, bottom - 26, 66, 0.30f, 0x9098ff);
-        break;
-    case MAGIC_SPRING:
-    case MAGIC_WELL:
-    case FOUNTAIN_OF_YOUTH:
-    case FOUNTAIN_OF_FORTUNE:
-        addSpot(SPOT_LAMP, x, bottom - 20, 60, 0.24f, 0x70c8ff);
-        break;
-    case SHRINE1:
-    case SHRINE2:
-    case SHRINE3:
-    case GARDEN_OF_REVELATION:
-    case MAGIC_SCHOOL:
-        addSpot(SPOT_LAMP, doorX, doorY - 10, 58, 0.22f, 0xa8b8ff);
-        break;
-    case FAERIE_RING:
-    case WITCH_HUT:
-        addSpot(SPOT_LAMP, x, bottom - 24, 62, 0.22f, 0x98f0a0);
-        break;
-    case UNDERGROUND_GATE:
-    case ALTAR_OF_SACRIFICE:
-        addSpot(SPOT_FIRE, doorX, doorY - 6, 70, 0.26f, 0xff9048);
-        break;
-    case SANCTUARY:
-    case TEMPLE:
-    case STABLES:
-    case TRADING_POST:
-    case HILL_FORT:
-    case WINDMILL:
-    case WATER_WHEEL:
-    case SEER:
-    case HUT_OF_MAGI:
-    case REFUGEE_CAMP:
-    case MERC_CAMP:
-    case CREATURE_GENERATOR_1:
-    case CREATURE_GENERATOR_4:
-        addSpot(SPOT_LAMP, doorX, doorY - 10, 54, 0.18f, 0xffc078);
-        break;
-    default:
-        break;
-    }
+    ++g_drawn.count[spot.kind];
 }
 
 bool known(i32 column, i32 row)
@@ -496,13 +607,21 @@ float flicker(const TSpot& spot, float time)
     return 0.86f + 0.09f * sinf(time * 7.3f + spot.phase) + 0.05f * sinf(time * 17.9f + spot.phase * 3);
 }
 
+// How much of a pool of light falls on each TLitGround::EPart, first of its
+// colors and then of the glow in the air.
+const float PART_LIGHT[2][TLitGround::PARTS] = {
+    { 1, 0.5f, 0.28f, 0.6f },
+    { 1, 0.35f, 0.17f, 0.45f }
+};
+
 // A pool of light on the ground, square by square, so that it fades before the
 // unknown: a corner that touches a square nobody has seen stays dark. The
-// squares at the rim end where the light does.
+// squares at the rim end where the light does, and one that something stands in
+// goes in pieces.
 void paintPool(TLightBatch& batch, const TSpot& spot, float strength, bool multiplies)
 {
     const float size = static_cast<float>(ADV_TILE_SIZE);
-    const float flat = spot.radius * 0.72f;
+    const float flat = spot.radius * POOL_FLAT;
     const float spotLeft = spot.x - spot.radius;
     const float spotTop = spot.y - flat;
     const i32 left = static_cast<i32>(floorf(spotLeft / size));
@@ -522,23 +641,74 @@ void paintPool(TLightBatch& batch, const TSpot& spot, float strength, bool multi
                                      lit(column, row + 1), lit(column + 1, row + 1) };
             if (light[0] + light[1] + light[2] + light[3] <= 0)
                 continue;
-            platform::OverlayPoint corners[4];
-            for (i32 i = 0; i < 4; ++i) {
-                const float x = std::max<float>(spotLeft, std::min<float>(spot.x + spot.radius, cellX + (i & 1 ? size : 0)));
-                const float y = std::max<float>(spotTop, std::min<float>(spot.y + flat, cellY + (i & 2 ? size : 0)));
-                const float along = (x - cellX) / size;
-                const float down = (y - cellY) / size;
-                const float here = strength
-                    * ((light[0] * (1 - along) + light[1] * along) * (1 - down)
-                       + (light[2] * (1 - along) + light[3] * along) * down);
-                corners[i].x = x - g_shown.left;
-                corners[i].y = y - g_shown.top;
-                corners[i].u = (x - spotLeft) / (2 * spot.radius);
-                corners[i].v = (y - spotTop) / (2 * flat);
-                corners[i].color = multiplies ? scaled(spot.rgb, here) : lightColor(spot.rgb, here);
-            }
-            batch.Quad(corners);
+            const auto paint = [&](float fromX, float fromY, float toX, float toY, float share) {
+                fromX = std::max<float>(fromX, spotLeft);
+                fromY = std::max<float>(fromY, spotTop);
+                toX = std::min<float>(toX, spot.x + spot.radius);
+                toY = std::min<float>(toY, spot.y + flat);
+                if (fromX >= toX || fromY >= toY)
+                    return;
+                platform::OverlayPoint corners[4];
+                for (i32 i = 0; i < 4; ++i) {
+                    const float x = i & 1 ? toX : fromX;
+                    const float y = i & 2 ? toY : fromY;
+                    const float along = (x - cellX) / size;
+                    const float down = (y - cellY) / size;
+                    const float here = strength * share
+                        * ((light[0] * (1 - along) + light[1] * along) * (1 - down)
+                           + (light[2] * (1 - along) + light[3] * along) * down);
+                    corners[i].x = x - g_shown.left;
+                    corners[i].y = y - g_shown.top;
+                    corners[i].u = (x - spotLeft) / (2 * spot.radius);
+                    corners[i].v = (y - spotTop) / (2 * flat);
+                    corners[i].color = multiplies ? scaled(spot.rgb, here) : lightColor(spot.rgb, here);
+                }
+                batch.Quad(corners);
+            };
+            i32 count;
+            const TLitGround::TPiece* const pieces = g_shown.ground.Pieces(
+                column - g_shown.firstColumn, row - g_shown.firstRow, count);
+            if (!pieces)
+                paint(cellX, cellY, cellX + size, cellY + size, 1);
+            for (i32 i = 0; i < count; ++i)
+                paint(static_cast<float>(pieces[i].left), static_cast<float>(pieces[i].top),
+                      static_cast<float>(pieces[i].right), static_cast<float>(pieces[i].bottom),
+                      PART_LIGHT[multiplies ? 0 : 1][pieces[i].part]);
         }
+    }
+}
+
+// What the fires do to the heroes next to them.
+void paintCasts(TLightBatch& batch, float strength, float time)
+{
+    const auto rect = [&batch](const TLitGround::TShade& at, u32 color) {
+        const float left = static_cast<float>(at.left) - g_shown.left;
+        const float top = static_cast<float>(at.y) - g_shown.top;
+        batch.Rect(left, top, left + static_cast<float>(at.right - at.left), top + 1, color, color);
+    };
+    batch.Use(LIGHT_PLAIN, platform::overlayMultiplies);
+    size_t i = 0;
+    // The shadow of the sun gives way. It is in the picture, so the ground gets
+    // back a part of what it took.
+    for (const TMapView::TCast& cast : g_shown.casts) {
+        for (; i < cast.suns; ++i) {
+            const float took = std::min<float>(0.7f, static_cast<float>(g_shown.suns[i].level) / 255);
+            const float left = 1 - 0.65f * strength * cast.fire.share;
+            rect(g_shown.suns[i], scaled(0xffffff, (1 - took * left) / (1 - took) - 1));
+        }
+    }
+    i = 0;
+    for (const TMapView::TCast& cast : g_shown.casts) {
+        const float dark = 0.7f * strength * cast.fire.share * (0.5f + 0.5f * flicker(cast.fire.spot, time));
+        for (; i < cast.shades; ++i)
+            rect(g_shown.shades[i], lightColor(0, dark * g_shown.shades[i].level / 255));
+    }
+    batch.Use(LIGHT_PLAIN, platform::overlayAdds);
+    i = 0;
+    for (const TMapView::TCast& cast : g_shown.casts) {
+        const float light = 0.24f * strength * cast.fire.share * flicker(cast.fire.spot, time);
+        for (; i < cast.rims; ++i)
+            rect(g_shown.rims[i], lightColor(cast.fire.spot.rgb, light * g_shown.rims[i].level / 255));
     }
 }
 
@@ -678,6 +848,142 @@ void noteWater(i32 z)
     }
 }
 
+bool isCreature(i32 type)
+{
+    return type == MONSTER || (type >= RANDOM_MONSTER && type <= RANDOM_MONSTER_4)
+        || (type >= RANDOM_MONSTER_5 && type <= RANDOM_MONSTER_7);
+}
+
+struct TBody {
+    i32 row;
+    TFigure figure;
+    TLitGround::EPart part;
+
+    bool operator==(const TBody& other) const
+    {
+        const TFigure& a = figure;
+        const TFigure& b = other.figure;
+        return row == other.row && part == other.part && a.sprite == b.sprite
+            && a.sequence == b.sequence && a.frame == b.frame && a.x == b.x && a.y == b.y
+            && a.flipped == b.flipped && a.isHero == b.isHero;
+    }
+};
+
+// What the last ground was made from. A map that scrolls shows the same one for
+// some steps, until another row of squares comes in or a picture moves on.
+struct TGroundFrom {
+    i32 column, row, z;
+    std::vector<TSpot> lights;
+    std::vector<TBody> bodies;
+};
+
+// What stands in the light of the fires.
+void noteGround(i32 z)
+{
+    static TGroundFrom from;
+    static TGroundFrom last;
+    from.column = g_drawn.firstColumn;
+    from.row = g_drawn.firstRow;
+    from.z = z;
+    from.lights.clear();
+    from.bodies.clear();
+    const bool lamps = day_hour::Lamps(config.mapDusk) > 0 || day_hour::Lamps(config.mapDusk, true) > 0;
+    for (i32 i = 0; i < g_drawn.spots && config.mapLight > 0; ++i)
+        if (g_drawn.spot[i].kind <= SPOT_VENT && (lamps || burnsByDay(g_drawn.spot[i])))
+            from.lights.push_back(g_drawn.spot[i]);
+    const auto reached = [](const TFigure& figure) {
+        const float left = static_cast<float>(figure.x);
+        const float top = static_cast<float>(figure.y);
+        const float right = left + static_cast<float>(figure.sprite->GetWidth());
+        const float bottom = top + static_cast<float>(figure.sprite->GetHeight());
+        // Whole squares of a pool count.
+        const float more = static_cast<float>(ADV_TILE_SIZE);
+        for (const TSpot& spot : from.lights) {
+            const float wide = spot.radius + more;
+            const float flat = spot.radius * POOL_FLAT + more;
+            if (left < spot.x + wide && right > spot.x - wide && top < spot.y + flat
+                && bottom > spot.y - flat)
+                return true;
+        }
+        return false;
+    };
+    const advManager& adventure = *gpAdvManager;
+    const i32 right = g_drawn.firstColumn + g_drawn.columns;
+    const i32 bottom = g_drawn.firstRow + g_drawn.rows;
+    if (!from.lights.empty())
+        eachObject(g_drawn.firstColumn, g_drawn.firstRow, right + REACH_RIGHT, bottom + REACH_DOWN, z,
+               [&](i32 index, const CObject& object, const CObjectType& type) {
+        if (type.IsUnderlay || type.ShadowMask.none() || !objectSeen(object, type))
+            return;
+        const CSprite* sprite = adventure.map->Sprites[object.TypeID];
+        i32 frame = (object.frameOffset + adventure.animCtr) % sprite->GetNumFrames();
+        if (index == adventure.monAttackObjIndex) {
+            sprite = adventure.monAttackSprites;
+            frame = adventure.monAttackSpriteIndex * 2 + adventure.monAttackFlip;
+        }
+        TSpot spot;
+        const TBody body = {
+            object.y,
+            { sprite, 0, frame, (object.x - type.Width + 1) * ADV_TILE_SIZE,
+              (object.y - type.Height + 1) * ADV_TILE_SIZE, false, false },
+            lightOf(object, type, spot) ? TLitGround::PART_SOURCE
+                : isCreature(type.Type) ? TLitGround::PART_FIGURE : TLitGround::PART_OBJECT
+        };
+        if (reached(body.figure))
+            from.bodies.push_back(body);
+    });
+    const i32 mapX = -static_cast<i32>(g_drawn.left);
+    const i32 mapY = -static_cast<i32>(g_drawn.top);
+    if (!from.lights.empty())
+        eachFigure(g_drawn.firstColumn, g_drawn.firstRow, right, bottom, z, mapX, mapY,
+               [&](const TFigure& figure) {
+        const TBody body = { figure.y / ADV_TILE_SIZE + 1, figure, TLitGround::PART_FIGURE };
+        if (reached(figure))
+            from.bodies.push_back(body);
+    });
+    std::stable_sort(from.bodies.begin(), from.bodies.end(),
+                     [](const TBody& a, const TBody& b) { return a.row < b.row; });
+    if (from.column == last.column && from.row == last.row && z == last.z && from.bodies == last.bodies
+        && std::equal(from.lights.begin(), from.lights.end(), last.lights.begin(), last.lights.end(),
+                      [](const TSpot& a, const TSpot& b) {
+                          return a.x == b.x && a.y == b.y && a.radius == b.radius && a.rgb == b.rgb;
+                      }))
+        return;
+    std::swap(from, last);
+
+    g_drawn.casts.clear();
+    g_drawn.shades.clear();
+    g_drawn.rims.clear();
+    g_drawn.suns.clear();
+    const bool any = !last.lights.empty();
+    g_drawn.ground.Begin(g_drawn.firstColumn * ADV_TILE_SIZE, g_drawn.firstRow * ADV_TILE_SIZE,
+                         any ? g_drawn.columns : 0, any ? g_drawn.rows : 0);
+    for (const TSpot& spot : last.lights) {
+        const float flat = spot.radius * POOL_FLAT;
+        g_drawn.ground.Reach(spot.x - spot.radius, spot.y - flat, spot.x + spot.radius, spot.y + flat);
+    }
+    for (const TBody& body : last.bodies)
+        g_drawn.ground.Stand(*body.figure.sprite, body.figure.sequence, body.figure.frame, body.figure.x,
+                             body.figure.y, body.figure.flipped, body.part);
+    for (const TBody& body : last.bodies) {
+        const TFigure& figure = body.figure;
+        TMapView::TCast cast;
+        if (!figure.isHero
+            || !nearestFire(figure.Middle(), static_cast<float>(figure.Ground()), z, cast.fire))
+            continue;
+        g_drawn.ground.Cast(*figure.sprite, figure.sequence, figure.frame, figure.x, figure.y,
+                            figure.flipped, cast.fire.awayX, cast.fire.awayY, g_drawn.shades, g_drawn.rims);
+        cast.shades = g_drawn.shades.size();
+        cast.rims = g_drawn.rims.size();
+        if (config.mapShadow > 0)
+            g_drawn.ground.Sun(*figure.sprite, figure.sequence, figure.frame, figure.x, figure.y,
+                               figure.flipped, LEAN, HEIGHT, config.mapShadow, g_drawn.suns);
+        cast.suns = g_drawn.suns.size();
+        g_drawn.casts.push_back(cast);
+    }
+    g_drawn.ground.Finish();
+}
+
 // How many begin now, for a number that begin in a second.
 i32 births(float each)
 {
@@ -717,9 +1023,11 @@ void MapDrawn()
     eachObject(g_drawn.firstColumn - 1, g_drawn.firstRow - 1, g_drawn.firstColumn + g_drawn.columns,
                g_drawn.firstRow + g_drawn.rows, z,
                [](i32, const CObject& object, const CObjectType& type) {
-        if (objectSeen(object, type))
-            addObject(object, type);
+        TSpot spot;
+        if (objectSeen(object, type) && lightOf(object, type, spot))
+            addSpot(spot);
     });
+    noteGround(z);
 
     noteWater(z);
     for (i32 row = 1; row + 1 < g_drawn.rows; ++row) {
@@ -745,13 +1053,13 @@ void MapDrawn()
                 }
             }
             if (edge)
-                addSpot(SPOT_EDGE, middleX, middleY);
+                addSpot(makeSpot(SPOT_EDGE, middleX, middleY));
             else if (shore)
-                addSpot(SPOT_SHORE, middleX, middleY);
+                addSpot(makeSpot(SPOT_SHORE, middleX, middleY));
             else if (water)
-                addSpot(SPOT_WATER, middleX, middleY);
+                addSpot(makeSpot(SPOT_WATER, middleX, middleY));
             else if (gpAdvManager->GetCell(x, y, z)->GroundSet == eTerrainLava)
-                addSpot(SPOT_LAVA, middleX, middleY);
+                addSpot(makeSpot(SPOT_LAVA, middleX, middleY));
         }
     }
 }
@@ -791,7 +1099,7 @@ void Emit(TParticles& particles, float seconds)
     const auto rate = [often](ESpot kind, float each, float most) {
         return births(std::min<float>(most, each * static_cast<float>(g_shown.count[kind])) * often);
     };
-    for (i32 i = rate(SPOT_FIRE, 1.6f, 20); i > 0; --i) {
+    for (i32 i = rate(SPOT_FIRE, 0.4f + 1.2f * day_hour::Lamps(config.mapDusk), 20); i > 0; --i) {
         const TSpot& at = *pick(SPOT_FIRE);
         particles.Add(PARTICLE_EMBER, at.x - g_shown.left + Between(-0.2f, 0.2f) * at.radius,
                       at.y - g_shown.top + Between(-10, 4), Between(-5, 5), Between(-34, -16),
@@ -877,7 +1185,10 @@ void Paint(TLightBatch& batch, float strength, u32 now)
     if (config.mapWater > 0)
         paintWater(batch, strength * std::min<float>(1.5f, config.mapWater), time);
     batch.Use(LIGHT_GLOW, platform::overlayAdds);
-    const float light = strength * config.mapLight * (1 + 0.6f * day_hour::Night(config.mapDusk));
+    // By day a fire burns, but lights nothing.
+    const float lamps = day_hour::Lamps(config.mapDusk);
+    const float light = strength * config.mapLight * 1.6f;
+    const float dayLight = std::max(lamps, BY_DAY);
     for (i32 i = 0; i < g_shown.spots; ++i) {
         const TSpot& spot = g_shown.spot[i];
         const float x = spot.x - g_shown.left;
@@ -886,7 +1197,7 @@ void Paint(TLightBatch& batch, float strength, u32 now)
         case SPOT_LAVA:
             if (light > 0)
                 batch.Glow(x, y, 50, 40, lightColor(0xff4810,
-                           light * (0.075f + 0.035f * sinf(time * 0.9f + spot.phase))));
+                           light * dayLight * (0.075f + 0.035f * sinf(time * 0.9f + spot.phase))));
             break;
         case SPOT_SHORE:
             // The foam comes and goes along the shore like a wave.
@@ -914,11 +1225,16 @@ void Paint(TLightBatch& batch, float strength, u32 now)
                   multiplies ? platform::overlayMultiplies : platform::overlayAdds);
         for (i32 i = 0; i < g_shown.spots; ++i) {
             const TSpot& spot = g_shown.spot[i];
-            if (spot.kind <= SPOT_VENT)
-                paintPool(batch, spot, spot.alpha * light * flicker(spot, time) * (multiplies ? 1.25f : 0.36f),
+            if (spot.kind > SPOT_VENT)
+                continue;
+            const float here = light * (burnsByDay(spot) ? dayLight : lamps);
+            if (here > 0)
+                paintPool(batch, spot, spot.alpha * here * flicker(spot, time) * (multiplies ? 1.25f : 0.36f),
                           multiplies);
         }
     }
+    if (lamps > 0)
+        paintCasts(batch, std::min<float>(1.0f, strength * lamps * std::min<float>(1.0f, config.mapLight)), time);
 }
 
 }

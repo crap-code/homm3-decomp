@@ -131,6 +131,14 @@ float Night(float fixedEvening)
     return Moves() ? g_hour.night * atmosphere::config.dayCycle : fixedEvening;
 }
 
+float Lamps(float fixedEvening, bool ahead)
+{
+    const float night = Moves() ? (ahead ? g_goal : g_hour).night
+                      : g_goal.night == CAVE.night ? 1.0f : 2 * fixedEvening;
+    const float share = std::clamp<float>((night - 0.1f) / 0.7f, 0.0f, 1.0f);
+    return share * share * (3 - 2 * share);
+}
+
 // Without the cycle it is always the afternoon, but not in a cave.
 TRays Rays()
 {

@@ -37,6 +37,12 @@ public:
     // Darkens this part of the area in a bitmap, toward this color.
     void Blend(Bitmap16Bit* bitmap, u16 color, SLimitData part) const;
 
+    // How dark a pixel of the area is.
+    u8 At(i32 x, i32 y) const
+    {
+        return m_mask[static_cast<size_t>(y - m_area.iMinY) * m_width + x - m_area.iMinX];
+    }
+
     // What Cast covers.
     static SLimitData Bounds(const CSprite& sprite, i32 sequence, i32 frame, i32 x, i32 y,
                              bool flipped, i32 ground, float lean, float height);
