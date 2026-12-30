@@ -51,6 +51,7 @@ target_sources(Heroes3 PRIVATE
     spellshow.cpp
   lightbatch.cpp
   lightning.cpp
+  litground.cpp
   maplight.cpp
   particles.cpp
   shadowmask.cpp

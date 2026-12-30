@@ -34,6 +34,10 @@ void Follow(float seconds, bool atOnce);
 // How much of the night there is, 0 to 1. With day_cycle at 0 it is the fixed
 // evening of that screen.
 float Night(float fixedEvening);
+// How much of the light of fires and windows on the map there is: none by day,
+// all of it at night and below the ground. With day_cycle at 0 it goes after the
+// fixed evening. ahead: of the hour that the light goes toward.
+float Lamps(float fixedEvening, bool ahead = false);
 // Whether the hour colors this screen, in place of its fixed evening.
 bool Moves();
 // Colors a place on the screen.
