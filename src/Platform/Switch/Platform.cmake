@@ -18,7 +18,7 @@ set(HOMM3_PLATFORM_CXX -DHOMM3_PIXEL_ART)
 set(HOMM3_PLATFORM_GAME_CXX "")
 # System.cpp has these.
 set(HOMM3_PLATFORM_GAME_LINK
-  "LINKER:--wrap=main" "LINKER:--wrap=atexit" "LINKER:--wrap=exit" "LINKER:--wrap=rename"
+  "LINKER:--wrap=main" "LINKER:--wrap=atexit" "LINKER:--wrap=exit" "LINKER:--wrap=_Exit" "LINKER:--wrap=rename"
   "LINKER:--wrap=SDL_ShowSimpleMessageBox")
 
 add_compile_options("SHELL:-include \"${CMAKE_CURRENT_LIST_DIR}/NewlibNames.h\"")
