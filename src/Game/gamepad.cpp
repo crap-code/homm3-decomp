@@ -606,11 +606,11 @@ void Rumble(ERumble moment)
         float strength;
         i32 milliseconds;
     } s_moments[] = {
-        { 0.5f, 120 },
-        { 0.6f, 350 },
+        { 0.7f, 150 },
+        { 0.7f, 350 },
         { 1.0f, 700 }
     };
-    const float LIGHT = 0.4f;
+    const float LIGHT = 0.5f;
     if (!platform::shake || gAdditions.rumble == RUMBLE_OFF
         || platform::gamepad != platform::Gamepad::Leads)
         return;

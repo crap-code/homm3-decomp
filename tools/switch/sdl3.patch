@@ -8,7 +8,123 @@ What devkitPro's Switch branch of SDL 3.4 still needs, against c329016c0.
   one was used, so docking and undocking kept it.
 - Thread: the sound's thread asks for SDL_THREAD_PRIORITY_TIME_CRITICAL and
   got the lowest priority, on the core of the game.
+- Rumble: the first controller's motors were never set up, nor those of the
+  handheld mode or of a second Joy-Con, and the strength was sent as the
+  frequency.
 
+diff --git a/src/joystick/switch/SDL_sysjoystick.c b/src/joystick/switch/SDL_sysjoystick.c
+--- a/src/joystick/switch/SDL_sysjoystick.c
++++ b/src/joystick/switch/SDL_sysjoystick.c
+@@ -32,8 +32,10 @@
+ {
+     PadState pad;
+     HidAnalogStickState sticks_old[2];
+-    HidVibrationDeviceHandle vibrationDeviceHandles;
+-    HidVibrationValue vibrationValues;
++    HidVibrationDeviceHandle vibrationDeviceHandles[2];
++    s32 vibrationDeviceCount;
++    HidNpadIdType vibrationId;
++    HidNpadStyleTag vibrationStyle;
+     HidNpadButton *pad_mapping;
+     u32 pad_type;
+     u32 pad_type_prev;
+@@ -114,9 +116,6 @@
+             } else {
+                 state[i].pad_mapping = (HidNpadButton *)&pad_mapping_default;
+             }
+-            // update vibration stuff ?
+-            hidInitializeVibrationDevices(&state[i].vibrationDeviceHandles, 1,
+-                                          HidNpadIdType_No1 + i, state[i].pad_style);
+             // reset sdl joysticks states
+             SDL_SendJoystickAxis(timestamp, joy, 0, 0);
+             SDL_SendJoystickAxis(timestamp, joy, 1, 0);
+@@ -170,8 +169,6 @@
+         } else {
+             state[i].pad_mapping = (HidNpadButton *)&pad_mapping_default;
+         }
+-        hidInitializeVibrationDevices(&state[i].vibrationDeviceHandles, 1,
+-                                      HidNpadIdType_No1 + i, state[i].pad_style);
+     }
+ 
+     for (int i = 0; i < JOYSTICK_COUNT; ++i) {
+@@ -245,18 +242,69 @@
+     return true;
+ }
+ 
++static void SWITCH_SendVibration(int index, float low, float high)
++{
++    HidVibrationValue values[2];
++
++    if (state[index].vibrationDeviceCount == 0) {
++        return;
++    }
++    for (int i = 0; i < 2; i++) {
++        values[i].amp_low = low;
++        values[i].freq_low = 160.0f;
++        values[i].amp_high = high;
++        values[i].freq_high = 320.0f;
++    }
++    hidSendVibrationValues(state[index].vibrationDeviceHandles, values, state[index].vibrationDeviceCount);
++}
++
++/* The motors belong to the controller and to how it is held, and both change
++ * while the program runs. The first pad is also the one of the handheld mode,
++ * which has a number of its own. */
++static void SWITCH_FindVibrationDevices(int index)
++{
++    HidNpadIdType id = (HidNpadIdType)(HidNpadIdType_No1 + index);
++    u32 styles = hidGetNpadStyleSet(id);
++    HidNpadStyleTag style = (HidNpadStyleTag)0;
++    s32 count = 2;
++
++    if (index == 0 && !(styles & HidNpadStyleSet_NpadStandard)) {
++        id = HidNpadIdType_Handheld;
++        styles = hidGetNpadStyleSet(id);
++    }
++    if (styles & HidNpadStyleTag_NpadFullKey) {
++        style = HidNpadStyleTag_NpadFullKey;
++    } else if (styles & HidNpadStyleTag_NpadHandheld) {
++        style = HidNpadStyleTag_NpadHandheld;
++    } else if (styles & HidNpadStyleTag_NpadJoyDual) {
++        style = HidNpadStyleTag_NpadJoyDual;
++    } else if (styles & HidNpadStyleTag_NpadJoyLeft) {
++        style = HidNpadStyleTag_NpadJoyLeft;
++        count = 1;
++    } else if (styles & HidNpadStyleTag_NpadJoyRight) {
++        style = HidNpadStyleTag_NpadJoyRight;
++        count = 1;
++    }
++
++    if (state[index].vibrationDeviceCount && state[index].vibrationId == id && state[index].vibrationStyle == style) {
++        return;
++    }
++    SWITCH_SendVibration(index, 0.0f, 0.0f);
++    state[index].vibrationDeviceCount = 0;
++    if (!style || R_FAILED(hidInitializeVibrationDevices(state[index].vibrationDeviceHandles, count, id, style))) {
++        return;
++    }
++    state[index].vibrationDeviceCount = count;
++    state[index].vibrationId = id;
++    state[index].vibrationStyle = style;
++}
++
+ static bool SWITCH_JoystickRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
+ {
+     int index = joystick->instance_id - 1;
+ 
+-    state[index].vibrationValues.amp_low =
+-        state[index].vibrationValues.amp_high = low_frequency_rumble == 0 ? 0.0f : 320.0f;
+-    state[index].vibrationValues.freq_low =
+-        low_frequency_rumble == 0 ? 160.0f : (float)low_frequency_rumble / 204;
+-    state[index].vibrationValues.freq_high =
+-        high_frequency_rumble == 0 ? 320.0f : (float)high_frequency_rumble / 204;
+-
+-    hidSendVibrationValues(&state[index].vibrationDeviceHandles, &state[index].vibrationValues, 1);
++    SWITCH_FindVibrationDevices(index);
++    SWITCH_SendVibration(index, (float)low_frequency_rumble / 65535.0f, (float)high_frequency_rumble / 65535.0f);
+ 
+     return true;
+ }
 diff --git a/src/thread/pthread/SDL_systhread.c b/src/thread/pthread/SDL_systhread.c
 index 1df1d55..c7e873a 100644
 --- a/src/thread/pthread/SDL_systhread.c
