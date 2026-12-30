@@ -68,6 +68,11 @@ TFlight g_flight = { false, FLIGHT_ARROW, 0xffffff, 0, 0, {} };
 // What is left after the sprite would have ended, as a share of its length.
 const float AFTER = 0.55f;
 const float TRAIL = 260;
+// A missile goes 1 to 3 pixels in a millisecond, by the speed of the battle:
+// by its age alone the trail would reach back to the shooter.
+const float TRAIL_LENGTH = 80;         // pixels
+const float LONG_TRAIL_LENGTH = 120;   // of magic, ice and stones
+const float TRAIL_ENDS = 120;          // milliseconds, once it has arrived
 
 EShow showOf(i32 effect)
 {
@@ -636,14 +641,28 @@ void flight(const TCanvas& on, u32 now, float shakeX, float shakeY)
     float x[MOST_FLOWN];
     float y[MOST_FLOWN];
     i32 count = 0;
-    for (i32 i = g_flight.count - 1; i >= 0 && now - g_flight.at[i].time < TRAIL; --i, ++count) {
+    float left = g_flight.kind == FLIGHT_ARROW ? TRAIL_LENGTH : LONG_TRAIL_LENGTH;
+    for (i32 i = g_flight.count - 1; i >= 0 && left > 0 && now - g_flight.at[i].time < TRAIL; --i) {
         x[count] = g_flight.at[i].x + shakeX;
         y[count] = g_flight.at[i].y + shakeY;
+        if (count) {
+            // The last piece ends where the length does.
+            const float dx = x[count] - x[count - 1];
+            const float dy = y[count] - y[count - 1];
+            const float way = sqrtf(dx * dx + dy * dy);
+            if (way > left) {
+                x[count] = x[count - 1] + dx * left / way;
+                y[count] = y[count - 1] + dy * left / way;
+            }
+            left -= way;
+        }
+        ++count;
     }
     if (!count)
         return;
     const TFlown& head = g_flight.at[g_flight.count - 1];
-    const float fade = clamp01(1 - static_cast<float>(now - head.time) / TRAIL);
+    const float fade = clamp01(1 - static_cast<float>(now - head.time)
+                                   / (g_flight.active ? TRAIL : TRAIL_ENDS));
     const float beat = static_cast<float>(now % 100000) / 1000;
     const auto line = [&](float width, u32 rgb, float alpha) {
         on.batch.Use(LIGHT_LINE, platform::overlayAdds);
