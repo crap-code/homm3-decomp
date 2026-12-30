@@ -460,10 +460,12 @@ EAtmosphereView viewOf(const heroWindow* window)
     return ATMOSPHERE_NONE;
 }
 
-// The choice of a place for a spell fills the screen and draws nothing.
+// The choice of a place for a spell fills the screen and draws nothing. It has
+// the margins of the map below it; BACKDROP alone does not tell, as the exchange
+// between two heroes has it too, and that one covers the map.
 bool coversAll(const heroWindow& window)
 {
-    return window.IsFullScreen() && !(window.type & heroWindow::BACKDROP);
+    return window.IsFullScreen() && !(window.type & heroWindow::WIDE_MAP);
 }
 
 RECT rectOf(const heroWindow& window)
