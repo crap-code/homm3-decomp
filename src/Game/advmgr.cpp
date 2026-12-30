@@ -4631,6 +4631,19 @@ static const u8* cloudShares(const CSprite& clouds, i32 frame, bool flipped)
         for (i32 x = 0; x < SIZE; ++x)
             shares[y * SIZE + x] = static_cast<u8>(max(0, (white.GetMap(x, y)[0] & green)
                                                           - (black.GetMap(x, y)[0] & green)) * 255 / green);
+    // The cover is torn into single pixels, and light that goes around each of
+    // them takes long. On its black pixels nobody sees light, so a block takes
+    // that of its lightest one.
+    const i32 BLOCK = 8;
+    for (i32 y = 0; y < SIZE; y += BLOCK) {
+        for (i32 x = 0; x < SIZE; x += BLOCK) {
+            u8 most = 0;
+            for (i32 i = 0; i < BLOCK * BLOCK; ++i)
+                most = max(most, shares[(y + i / BLOCK) * SIZE + x + i % BLOCK]);
+            for (i32 i = 0; i < BLOCK; ++i)
+                memset(&shares[(y + i) * SIZE + x], most, BLOCK);
+        }
+    }
     return &shares[0];
 }
 

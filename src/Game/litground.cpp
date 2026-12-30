@@ -1,6 +1,7 @@
 #include "litground.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <algorithm>
@@ -42,56 +43,159 @@ i32 leftOf(const CSprite& sprite, const CSpriteFrame& picture, i32 x, bool flipp
 
 }
 
-void TLitGround::Begin(i32 left, i32 top, i32 columns, i32 rows)
+void TLitGround::Begin(i32 firstColumn, i32 firstRow, i32 columns, i32 rows, i32 z)
 {
-    m_left = left;
-    m_top = top;
+    m_left = firstColumn * SIZE;
+    m_top = firstRow * SIZE;
     m_columns = std::max(0, columns);
     m_rows = std::max(0, rows);
+    m_z = z;
     const size_t squares = static_cast<size_t>(m_columns) * m_rows;
-    m_parts.assign(squares * SIZE * SIZE, PART_GROUND);
-    m_reached.assign(squares, 0);
+    m_parts.resize(squares * SIZE * SIZE);
+    m_needs.assign(squares, 0);
+    m_drawn.assign(squares, 0);
+    m_keys.assign(squares, 1);
     m_first.clear();
     m_pieces.clear();
 }
 
-void TLitGround::Reach(float left, float top, float right, float bottom)
+void TLitGround::Need(i32 left, i32 top, i32 right, i32 bottom, u8 what)
 {
-    const i32 lastRow = std::min(m_rows - 1, squareOf(bottom, m_top));
-    const i32 lastColumn = std::min(m_columns - 1, squareOf(right, m_left));
-    for (i32 row = std::max(0, squareOf(top, m_top)); row <= lastRow; ++row)
-        for (i32 column = std::max(0, squareOf(left, m_left)); column <= lastColumn; ++column)
-            m_reached[row * m_columns + column] = 1;
+    const i32 lastRow = std::min(m_rows - 1, squareOf(static_cast<float>(bottom), m_top));
+    const i32 lastColumn = std::min(m_columns - 1, squareOf(static_cast<float>(right), m_left));
+    for (i32 row = std::max(0, squareOf(static_cast<float>(top), m_top)); row <= lastRow; ++row)
+        for (i32 column = std::max(0, squareOf(static_cast<float>(left), m_left)); column <= lastColumn; ++column)
+            m_needs[row * m_columns + column] |= what;
 }
 
-void TLitGround::Stand(const CSprite& sprite, i32 sequence, i32 frame, i32 x, i32 y, bool flipped,
-                       EPart part)
+void TLitGround::Reach(float left, float top, float right, float bottom)
 {
-    const CSpriteFrame& picture = *const_cast<CSprite&>(sprite).GetFrame(sequence, frame);
-    const i32 left = leftOf(sprite, picture, x, flipped);
-    const i32 right = left + picture.GetCroppedWidth();
-    const i32 top = y + picture.GetCroppedY();
-    const i32 bottom = top + picture.GetCroppedHeight();
-    const i32 firstColumn = std::max(0, squareOf(static_cast<float>(left), m_left));
-    const i32 lastColumn = std::min(m_columns - 1, squareOf(static_cast<float>(right - 1), m_left));
-    const i32 firstRow = std::max(0, squareOf(static_cast<float>(top), m_top));
-    const i32 lastRow = std::min(m_rows - 1, squareOf(static_cast<float>(bottom - 1), m_top));
-    bool reached = false;
-    for (i32 row = firstRow; row <= lastRow && !reached; ++row)
-        for (i32 column = firstColumn; column <= lastColumn && !reached; ++column)
-            reached = m_reached[row * m_columns + column] != 0;
-    if (!reached)
+    Need(static_cast<i32>(floorf(left)), static_cast<i32>(floorf(top)), static_cast<i32>(floorf(right)),
+         static_cast<i32>(floorf(bottom)), NEEDS_PIECES);
+}
+
+void TLitGround::WillCast(const TBody& body)
+{
+    // Its shadow falls to any side.
+    const i32 aside = static_cast<i32>(static_cast<float>(body.sprite->GetHeight()) * SHADOW_REACH) + 4;
+    Need(body.x - aside, body.y - 4, body.x + body.sprite->GetWidth() + aside,
+         body.y + body.sprite->GetHeight() + body.sprite->GetHeight() / 2, NEEDS_PIXELS);
+}
+
+void TLitGround::Build(const std::vector<TBody>& bodies)
+{
+    if (m_needs.empty()) {
+        m_first.assign(1, 0);
         return;
+    }
+    struct TPlace {
+        i32 firstColumn, lastColumn, firstRow, lastRow;
+    };
+    static std::vector<TPlace> places;
+    places.clear();
+    for (const TBody& body : bodies) {
+        const CSpriteFrame& picture = *const_cast<CSprite*>(body.sprite)->GetFrame(body.sequence, body.frame);
+        const i32 left = leftOf(*body.sprite, picture, body.x, body.flipped);
+        const i32 top = body.y + picture.GetCroppedY();
+        const TPlace place = {
+            std::max(0, squareOf(static_cast<float>(left), m_left)),
+            std::min(m_columns - 1, squareOf(static_cast<float>(left + picture.GetCroppedWidth() - 1), m_left)),
+            std::max(0, squareOf(static_cast<float>(top), m_top)),
+            std::min(m_rows - 1, squareOf(static_cast<float>(top + picture.GetCroppedHeight() - 1), m_top))
+        };
+        places.push_back(place);
+        u64 key = 1469598103934665603ULL;
+        const u64 parts[] = { static_cast<u64>(reinterpret_cast<uintptr_t>(&picture)),
+                              static_cast<u64>(static_cast<u32>(body.x)), static_cast<u64>(static_cast<u32>(body.y)),
+                              static_cast<u64>(body.part * 2 + body.flipped) };
+        for (u64 part : parts)
+            key = (key ^ part) * 1099511628211ULL;
+        for (i32 row = place.firstRow; row <= place.lastRow; ++row)
+            for (i32 column = place.firstColumn; column <= place.lastColumn; ++column) {
+                u64& all = m_keys[row * m_columns + column];
+                all = (all ^ key) * 1099511628211ULL;
+            }
+    }
+    for (i32 row = 0; row < m_rows; ++row) {
+        for (i32 column = 0; column < m_columns; ++column) {
+            const i32 at = row * m_columns + column;
+            if (!m_needs[at])
+                continue;
+            bool draws = (m_needs[at] & NEEDS_PIXELS) != 0;
+            if (m_needs[at] & NEEDS_PIECES) {
+                const TSquare& kept = Kept(column, row);
+                draws |= kept.z != m_z || kept.key != m_keys[at] || kept.column != m_left / SIZE + column
+                    || kept.row != m_top / SIZE + row;
+            }
+            if (!draws)
+                continue;
+            m_drawn[at] = 1;
+            for (i32 y = 0; y < SIZE; ++y)
+                memset(&m_parts[static_cast<size_t>(row * SIZE + y) * m_columns * SIZE + column * SIZE],
+                       PART_GROUND, SIZE);
+        }
+    }
+    for (size_t i = 0; i < bodies.size(); ++i) {
+        for (i32 row = places[i].firstRow; row <= places[i].lastRow; ++row) {
+            const u8* const drawn = &m_drawn[static_cast<size_t>(row) * m_columns];
+            for (i32 column = places[i].firstColumn; column <= places[i].lastColumn; ++column) {
+                if (!drawn[column])
+                    continue;
+                Stand(bodies[i], row);
+                break;
+            }
+        }
+    }
+    for (i32 row = 0; row < m_rows; ++row) {
+        for (i32 column = 0; column < m_columns; ++column) {
+            const i32 at = row * m_columns + column;
+            m_first.push_back(static_cast<i32>(m_pieces.size()));
+            if (!(m_needs[at] & NEEDS_PIECES))
+                continue;
+            TSquare& square = Kept(column, row);
+            if (m_drawn[at]) {
+                square.column = m_left / SIZE + column;
+                square.row = m_top / SIZE + row;
+                square.z = m_z;
+                square.key = m_keys[at];
+                Cut(square, column, row);
+            }
+            m_pieces.insert(m_pieces.end(), square.pieces.begin(), square.pieces.end());
+        }
+    }
+    m_first.push_back(static_cast<i32>(m_pieces.size()));
+}
+
+// One place for all squares of the map that lie so far apart.
+TLitGround::TSquare& TLitGround::Kept(i32 column, i32 row)
+{
+    const i32 ACROSS = 128;
+    const i32 DOWN = 64;
+    static std::vector<TSquare> kept(ACROSS * DOWN);
+    return kept[static_cast<size_t>(((m_top / SIZE + row) & (DOWN - 1)) * ACROSS
+                                    + ((m_left / SIZE + column) & (ACROSS - 1)))];
+}
+
+// In a row of squares. Whole lines, also beyond the squares that are drawn: At
+// is asked only there.
+void TLitGround::Stand(const TBody& body, i32 row)
+{
+    const CSpriteFrame& picture = *const_cast<CSprite*>(body.sprite)->GetFrame(body.sequence, body.frame);
+    const i32 left = leftOf(*body.sprite, picture, body.x, body.flipped);
+    const i32 top = body.y + picture.GetCroppedY();
+    const i32 bottom = top + picture.GetCroppedHeight();
     const i32 width = m_columns * SIZE;
     CSpriteFrame::TSpan spans[64];
-    for (i32 line = std::max(top, m_top); line < std::min(bottom, m_top + m_rows * SIZE); ++line) {
+    const i32 first = std::max(top, m_top + row * SIZE);
+    const i32 end = std::min(bottom, m_top + (row + 1) * SIZE);
+    for (i32 line = first; line < end; ++line) {
         u8* const to = &m_parts[static_cast<size_t>(line - m_top) * width];
-        const i32 count = solidSpans(picture, line - top, left, flipped, spans);
+        const i32 count = solidSpans(picture, line - top, left, body.flipped, spans);
         for (i32 i = 0; i < count; ++i) {
-            const i32 first = std::max(0, spans[i].first - m_left);
-            const i32 end = std::min(width, spans[i].end - m_left);
-            if (first < end)
-                memset(to + first, part, static_cast<size_t>(end - first));
+            const i32 from = std::max(0, spans[i].first - m_left);
+            const i32 until = std::min(width, spans[i].end - m_left);
+            if (from < until)
+                memset(to + from, body.part, static_cast<size_t>(until - from));
         }
     }
 }
@@ -195,53 +299,48 @@ void TLitGround::Cast(const CSprite& sprite, i32 sequence, i32 frame, i32 x, i32
     }
 }
 
-void TLitGround::Finish()
+// Next to a figure exactly. The leaves of a tree in blocks of 4 pixels, as
+// there are so many of them.
+void TLitGround::Cut(TSquare& square, i32 column, i32 row) const
 {
-    const i32 width = m_columns * SIZE;
-    m_first.clear();
     static std::vector<TPiece> open;    // pieces that may go on in the next line
     static std::vector<TPiece> line;
-    for (i32 row = 0; row < m_rows; ++row) {
-        for (i32 column = 0; column < m_columns; ++column) {
-            m_first.push_back(static_cast<i32>(m_pieces.size()));
-            if (!m_reached[row * m_columns + column])
-                continue;
-            open.clear();
-            for (i32 y = 0; y < SIZE; ++y) {
-                const u8* const parts = &m_parts[static_cast<size_t>(row * SIZE + y) * width + column * SIZE];
-                const i32 left = m_left + column * SIZE;
-                const i32 top = m_top + row * SIZE + y;
-                line.clear();
-                for (i32 x = 0; x < SIZE;) {
-                    i32 end = x + 1;
-                    while (end < SIZE && parts[end] == parts[x])
-                        ++end;
-                    TPiece piece = { left + x, top, left + end, top + 1, parts[x] };
-                    for (TPiece& above : open) {
-                        if (above.left == piece.left && above.right == piece.right
-                            && above.part == piece.part) {
-                            piece.top = above.top;
-                            above.part = PARTS;     // goes on
-                            break;
-                        }
-                    }
-                    line.push_back(piece);
-                    x = end;
+    const size_t width = static_cast<size_t>(m_columns) * SIZE;
+    const u8* const from = &m_parts[static_cast<size_t>(row) * SIZE * width + column * SIZE];
+    const i32 left = m_left + column * SIZE;
+    const i32 top = m_top + row * SIZE;
+    bool figure = false;
+    for (i32 y = 0; y < SIZE && !figure; ++y)
+        figure = memchr(from + y * width, PART_FIGURE, SIZE) != NULL;
+    const i32 block = figure ? 1 : 4;
+    square.pieces.clear();
+    open.clear();
+    for (i32 y = 0; y < SIZE; y += block) {
+        const u8* const parts = from + y * width;
+        line.clear();
+        for (i32 x = 0; x < SIZE;) {
+            i32 end = x + block;
+            while (end < SIZE && parts[end] == parts[x])
+                end += block;
+            TPiece piece = { left + x, top + y, left + end, top + y + block, parts[x] };
+            for (TPiece& above : open) {
+                if (above.left == piece.left && above.right == piece.right && above.part == piece.part) {
+                    piece.top = above.top;
+                    above.part = PARTS;     // goes on
+                    break;
                 }
-                for (const TPiece& above : open)
-                    if (above.part != PARTS)
-                        m_pieces.push_back(above);
-                open.swap(line);
             }
-            m_pieces.insert(m_pieces.end(), open.begin(), open.end());
-            if (static_cast<i32>(m_pieces.size()) == m_first.back() + 1
-                && m_pieces.back().part == PART_GROUND)
-                m_pieces.pop_back();
+            line.push_back(piece);
+            x = end;
         }
+        for (const TPiece& above : open)
+            if (above.part != PARTS)
+                square.pieces.push_back(above);
+        open.swap(line);
     }
-    m_first.push_back(static_cast<i32>(m_pieces.size()));
-    // Only the pieces are of use from here on.
-    m_parts.clear();
+    square.pieces.insert(square.pieces.end(), open.begin(), open.end());
+    if (square.pieces.size() == 1 && square.pieces[0].part == PART_GROUND)
+        square.pieces.clear();
 }
 
 const TLitGround::TPiece* TLitGround::Pieces(i32 column, i32 row, i32& count) const
