@@ -215,7 +215,7 @@ void callers(void**, i32) {}
 
 }
 
-// The linker sends every call of these five functions here (Platform.cmake),
+// The linker sends every call of these six functions here (Platform.cmake),
 // and __real_ is the library's own.
 extern "C" {
 
@@ -268,6 +268,16 @@ int __wrap_atexit(void (*function)())
         platform::host::shutdown();
     }
     __real_exit(status);
+}
+
+// The console takes the program's memory away when it ends, and not its threads:
+// SDL's, which plays the sound, would go on in nothing and crash. The end of a
+// replay comes here without a shutdown.
+[[noreturn]] void __real__Exit(int status);
+[[noreturn]] void __wrap__Exit(int status)
+{
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    __real__Exit(status);
 }
 
 // The console renames no file over another.
