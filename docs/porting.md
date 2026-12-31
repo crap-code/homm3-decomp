@@ -294,8 +294,9 @@ in progress and otherwise quits.
 
 Every window can be used with the keyboard. Tab gives it a focus, and so does an
 arrow that the window has no use for. The original's arrow keys stay until then:
-in lists, text fields and the spell book, on sliders, up and down for the next
-town, left and right for a hero's backpack.
+in text fields and the spell book, on sliders, up and down in lists, left and
+right for a hero's backpack. Only in a town they are gone: there Page Up and Page
+Down show the town before and the next one, as they do with heroes.
 
 | Key | Does |
 | --- | --- |
@@ -315,8 +316,8 @@ The focus goes along into each window that opens. Other keys stay the
 game's, and so does everything on the adventure map and in View World. The
 mouse ends it as soon as it moves or clicks. A text field
 keeps the keys that type, and Tab where that goes to the next field or opens
-the chat. While the focus leads, an arrow is no shortcut: in a town it does not
-show the next town.
+the chat. While the focus leads, an arrow is no shortcut: in the spell book it
+does not turn the page.
 
 On the battlefield Tab opens the chat, Space defends, and up and down scroll the
 text, as ever. Left and right had no use there. They begin to move the pointer

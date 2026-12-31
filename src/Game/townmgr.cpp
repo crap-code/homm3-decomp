@@ -4672,7 +4672,9 @@ buildingPopup:
         return MESSAGE_DISPATCH_CONSUME;
     case MESSAGE_KEY_UP:
         switch (msg.codeX) {
-        case KEYCODE_UP:
+        // The original had up and down here, which lead from building to building
+        // now (focus.cpp). These two show another hero in a hero's window, too.
+        case KEYCODE_PAGE_UP:
             if (g_activeTownSlot > 0) {
                 townWindow->DoTownKnob(true);
                 g_activeTownSlot--;
@@ -4681,7 +4683,7 @@ buildingPopup:
                 ChangeTown(true);
             }
             break;
-        case KEYCODE_DOWN:
+        case KEYCODE_PAGE_DOWN:
             if (g_activeTownSlot
                 < gpGame->GetLocalPlayer()->numTowns - 1) {
                 townWindow->DoTownKnob(false);

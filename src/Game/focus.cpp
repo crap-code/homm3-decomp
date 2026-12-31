@@ -1298,14 +1298,13 @@ bool offersChoice()
                       || (dynamic_cast<TTavernWindow*>(window) && costlyChoice(*window).items.size() > 1));
 }
 
-// The original's arrow keys stay: those of lists, sliders, text fields and the
-// spell book, up and down for the next town, left and right for the backpack.
+// The original's arrow keys stay: those of sliders, text fields and the spell
+// book, up and down in lists, left and right for the backpack.
 bool isArrowFree(i32 dx, i32 dy)
 {
     heroWindow* window = focusWindow();
-    if (!window || typedField(*window) || dynamic_cast<TSingleSelectionWindow*>(window)
-        || dynamic_cast<TSpellbookWindow*>(window) || dynamic_cast<TMultiPlayerWindow*>(window)
-        || (isTown(*window) && dy))
+    if (!window || typedField(*window) || (dynamic_cast<TSingleSelectionWindow*>(window) && dy)
+        || dynamic_cast<TSpellbookWindow*>(window) || dynamic_cast<TMultiPlayerWindow*>(window))
         return false;
     const i32 key = dx < 0 ? KEYCODE_LEFT : dx > 0 ? KEYCODE_RIGHT : dy < 0 ? KEYCODE_UP : KEYCODE_DOWN;
     for (const widget* at = window->headWidget; at; at = at->nextWidget) {
