@@ -30,7 +30,6 @@ enum EShow {
     SHOW_FROST,
     SHOW_MAGIC,
     SHOW_ICE,
-    SHOW_IMPLOSION,
     SHOW_RIPPLE,
     SHOW_HOLY,
     SHOW_CHARM,      // spellcharms.h
@@ -91,7 +90,6 @@ EShow showOf(i32 effect)
     case eSpellEffectFrostRing: return SHOW_FROST;
     case eSpellEffectMagicBolt_Burst: return SHOW_MAGIC;
     case eSpellEffectIceRay_Burst: return SHOW_ICE;
-    case eSpellEffectDecay: return SHOW_IMPLOSION;
     case eSpellEffectDeathRipple: return SHOW_RIPPLE;
     case eSpellEffectSacredBreath: return SHOW_HOLY;
     default: return spell_charms::Knows(effect) ? SHOW_CHARM : SHOW_NONE;
@@ -494,54 +492,6 @@ void ice(const TCanvas& on, const TShow& show, float t)
 }
 
 // Everything falls into one point, which bursts.
-void implosion(const TCanvas& on, const TShow& show, float t)
-{
-    const float TURN = 0.46f;
-    const float x = show.x;
-    const float y = show.y;
-    if (t < TURN) {
-        const float in = t / TURN;
-        on.batch.Use(LIGHT_GLOW, platform::overlayBlends);
-        on.Glow(x, y, 120 - 70 * in, 110 - 64 * in, 0x180204, 0.85f * in);
-        on.batch.Use(LIGHT_RING, platform::overlayAdds);
-        for (i32 i = 0; i < 3; ++i) {
-            const float own = fmodf(in * 1.7f + static_cast<float>(i) / 3, 1.0f);
-            on.batch.Glow(x, y, 120 * (1 - own) + 8, 104 * (1 - own) + 8,
-                          lightColor(0xff4838, 0.75f * own * clamp01(in * 3) * on.strength));
-        }
-        on.Glows();
-        for (i32 i = 0; i < 30; ++i) {
-            TChance chance(show.seed, i);
-            const float angle = chance(0, 6.283f) + in * 1.3f;
-            const float own = fmodf(in * chance(1.1f, 1.9f) + chance(), 1.0f);
-            const float far = 125 * (1 - own * own);
-            on.Streak(x + cosf(angle) * far, y + sinf(angle) * far * 0.85f, cosf(angle + 0.35f),
-                      sinf(angle + 0.35f), 6 + 20 * own, 2.2f, 0xffa088, own * clamp01(in * 3));
-        }
-        // A clot of blood gathers, as the original's falls on the stack.
-        on.batch.Use(LIGHT_SMOKE, platform::overlayBlends);
-        for (i32 i = 0; i < 26; ++i) {
-            TChance chance(show.seed + 5, i);
-            const float angle = chance(0, 6.283f) - in * 2.4f;
-            const float far = chance(4, 20) + chance(46, 76) * (1 - easeOut(in));
-            on.batch.Turned(x + cosf(angle) * far, y + sinf(angle) * far * 0.85f, chance(9, 17), chance(9, 17),
-                            angle * 2, lightColor(mix(0x5a0606, 0xd82a18, chance()), clamp01(in * 3) * on.strength));
-        }
-        on.Glows();
-        on.Glow(x, y, 16 + 14 * in, 16 + 14 * in, 0xffffff, in * in);
-        return;
-    }
-    const float out = (t - TURN) / (1 - TURN);
-    on.Pool(x, y + show.height * 0.4f, 220, 120, 0xff5040, 1 - out);
-    wave(on, x, y + show.height * 0.35f, 190, out * 1.6f, 0xff7058, 1);
-    on.batch.Use(LIGHT_RING, platform::overlayAdds);
-    on.batch.Glow(x, y, 130 * easeOut(out), 120 * easeOut(out), lightColor(0xffb8a0, clamp01(1 - out * 1.8f) * on.strength));
-    smoke(on, show.seed, x, y, 50, out, 8, 0x3a1010, 0.5f, 0.7f);
-    sparks(on, show.seed, x, y, 210, out * 1.1f, 34, 0xffa080, 2);
-    on.Glow(x, y, 120, 110, 0xff3828, 0.8f * (1 - out) * (1 - out));
-    on.Glow(x, y, 62, 62, 0xffffff, clamp01(1 - out * 5));
-}
-
 // Spirits leave the living, upward.
 void ripple(const TCanvas& on, const TShow& show, float t)
 {
@@ -628,7 +578,6 @@ void paint(const TCanvas& on, const TShow& show, float t)
     case SHOW_FROST: frost(on, show, t); break;
     case SHOW_MAGIC: magic(on, show, t); break;
     case SHOW_ICE: ice(on, show, t); break;
-    case SHOW_IMPLOSION: implosion(on, show, t); break;
     case SHOW_RIPPLE: ripple(on, show, t); break;
     case SHOW_HOLY: holy(on, show, t); break;
     case SHOW_WALL:
