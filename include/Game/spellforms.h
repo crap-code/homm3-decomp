@@ -54,12 +54,14 @@ TForm lathe(const std::vector<V3>& radiusHeight, i32 around, u32 rgb, float meta
 TForm tube(const std::vector<V3>& way, float thick, float thin, i32 around, u32 rgb, float metal);
 TForm ball(i32 around, i32 down, u32 rgb, float metal);
 
-const TForm& shieldForm(i32 kind);   // 0 blue, 1 air, 2 fire, 3 left half, 4 right half
+const TForm& shieldForm(i32 kind);   // 0 blue, 1 air, 2 fire; the slayer's: 3 left half, 4 right half, 5 whole
 const TForm& buckler();
 const TForm& sword();
 const TForm& horseshoe(bool gold);
 const TForm& eagleBody();
 const TForm& eagleWing();
+const TForm& eagleHand();           // it bends against the wing at this place
+const V3 EAGLE_WRIST = { 0.34f, 0.03f, 0 };
 const TForm& chalice();
 const TForm& skull();
 const TForm& jaw();
