@@ -313,7 +313,7 @@ platform::Event hEndMouseThreadEvent = NULL;
 
 u32 PLATFORM_CALL ProcessMouse(void* nothing)
 {
-    while (!platform::waitForEvent(hEndMouseThreadEvent, 41)) {
+    while (!platform::waitForEvent(hEndMouseThreadEvent, mouseManager::POINTER_PERIOD)) {
         if (bInShutDown)
             break;
 

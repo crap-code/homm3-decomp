@@ -18,8 +18,6 @@ void CarryOutScroll();
 // A stick or fingers scroll the map, and the pointer at its edge does not.
 bool ScrollsByStick();
 
-// How often the pointer is looked at and drawn, in milliseconds.
-i32 PointerPeriod();
 // A button that closes its window and has only Return for a key. While there is
 // a gamepad it gets Escape too, for the button that goes back.
 void LetEscapeClose(button* close);
