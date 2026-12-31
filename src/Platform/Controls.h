@@ -142,9 +142,9 @@ private:
 };
 
 void start();
-// To be called often: reads the gamepads and gives what changed. mouse is true
-// when the player used the mouse since the last call.
-void poll(bool mouse, const Give& give);
+// To be called often: reads the gamepads and gives what changed. others is true
+// when the player used the mouse, a finger or the keyboard since the last call.
+void poll(bool others, const Give& give);
 
 // The system had a window of its own over the game, whose buttons are not for
 // the game.

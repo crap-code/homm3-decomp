@@ -582,20 +582,20 @@ const std::uint64_t kEventInterval = 1000000;  // nanoseconds
 const std::uint64_t kGamepadInterval = 4000000;
 bool g_hasGamepads = false;
 
-// After the mouse, which takes the lead from a gamepad. While moves wait for a
+// After the mouse and the keyboard, which take the lead from a gamepad. While moves wait for a
 // recording the game's pointer is not where the last one put it.
-void gamepadInput(bool mouse)
+void gamepadInput(bool others)
 {
     static std::uint64_t s_next = 0;
-    static bool s_mouse = false;
-    s_mouse = s_mouse || mouse;
+    static bool s_others = false;
+    s_others = s_others || others;
     const std::uint64_t now = SDL_GetTicksNS();
     if (!g_hasGamepads || g_replay || host::currentTask() != host::kMainTask || now < s_next
         || (g_recording && !g_recording->pending.empty()))
         return;
     s_next = now + kGamepadInterval;
-    controls::poll(s_mouse, hostInput);
-    s_mouse = false;
+    controls::poll(s_others, hostInput);
+    s_others = false;
 }
 
 // A trackpad's fingers are none on the screen, and a pen is a mouse to SDL.
@@ -638,7 +638,7 @@ void fingerEvent(SDL_Event event)
 
 void hostEvents()
 {
-    bool mouse = false;
+    bool others = false;
     static bool closing = false;
     static std::uint64_t last = 0;
     if (!g_replay) {
@@ -694,6 +694,7 @@ void hostEvents()
             // AltGr, the Windows key, media keys: the game has none of them.
             if (!lookUp(scancode))
                 break;
+            others = true;
             ReplayAction action = hostAction(event.key.down ? ReplayAction::Kind::KeyDown
                                                             : ReplayAction::Kind::KeyUp);
             action.name = SDL_GetScancodeName(scancode);
@@ -705,7 +706,7 @@ void hostEvents()
         case SDL_EVENT_MOUSE_MOTION:
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {
-            mouse = true;
+            others = true;
             // Render coordinates are the 800x600 screen's; outside the
             // letterboxed picture they hold to its edge. The pointer is at
             // the centre of its window pixel, which shows the game's pixel
@@ -739,7 +740,7 @@ void hostEvents()
         case SDL_EVENT_FINGER_CANCELED:
             // As a mouse, they take the lead from a gamepad.
             if (!g_replay && isOnScreen(event.tfinger.touchID)) {
-                mouse = true;
+                others = true;
                 g_fingers.push_back(event);
             }
             break;
@@ -753,7 +754,7 @@ void hostEvents()
             fingerEvent(finger);
         touch::poll(SDL_GetTicksNS(), hostInput);
     }
-    gamepadInput(mouse);
+    gamepadInput(others);
 }
 
 // Reads a script, compressed or not. A recording cut short by a crash

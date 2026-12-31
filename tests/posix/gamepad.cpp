@@ -359,6 +359,26 @@ void checkMap()
     platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Other; };
     platform::focusOffered = []() PLATFORM_CALL { return true; };
     check(pad.press(SDL_GAMEPAD_BUTTON_DPAD_DOWN) == "focus-start", "the cross gives a window a focus");
+    platform::arrowsLead = []() { return true; };
+    check(pad.press(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) == "Right", "and makes a choice at once, as an arrow key");
+    platform::arrowsLead = nullptr;
+
+    // The window closes while the cross is held.
+    for (const platform::Screen after : { platform::Screen::Map, platform::Screen::WorldView }) {
+        static platform::Screen s_screen;
+        s_screen = platform::Screen::Other;
+        platform::screenShown = []() PLATFORM_CALL { return s_screen; };
+        platform::focusOffered = []() PLATFORM_CALL { return s_screen == platform::Screen::Other; };
+        given();
+        pad.button(SDL_GAMEPAD_BUTTON_DPAD_LEFT, true);
+        pass(100);
+        s_screen = after;
+        pass(700);
+        pad.button(SDL_GAMEPAD_BUTTON_DPAD_LEFT, false);
+        pass(20);
+        const std::string held = given();
+        check(held == "focus-start", "a cross that is held on gives the map no keys, not " + held);
+    }
     platform::focusOffered = nullptr;
     platform::screenShown = nullptr;
 }

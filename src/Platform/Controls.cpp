@@ -624,6 +624,13 @@ const float kRepeatInterval = 1.0f / 30.0f;
 // Slower from thing to thing.
 const float kStepInterval = 0.2f;
 
+// The screen has another use for the button, or none.
+bool isOwned(const Repeating& button)
+{
+    const bool cross = button.dx || button.dy;
+    return screenKey(button.key.button) || (cross && screen() == Screen::WorldView);
+}
+
 // What the cross does, once for each press and repetition.
 enum class Went { Nowhere, Key, Step };
 
@@ -637,7 +644,9 @@ Went goOn(const Repeating& button, const Give& give)
             pointAt(aim, give);
         return aim.taken ? Went::Step : Went::Nowhere;
     }
-    if (cross && !focusLeads && focusOffered && focusOffered()) {
+    // Where the window offers a choice the arrow key begins and chooses at once,
+    // as on a keyboard: a focus on what is chosen already is not to be seen.
+    if (cross && !focusLeads && focusOffered && focusOffered() && !(arrowsLead && arrowsLead())) {
         ReplayAction action;
         action.kind = Kind::FocusStart;
         give(action);
@@ -655,7 +664,9 @@ void repeatingKeys(float seconds, const Give& give)
     // Those that gave a key, whose release the game is to see.
     static u32 s_keys = 0;
 
-    if (s_held && !(g_pad.now.buttons & s_held->key.button))
+    // One that is still held when its window closes is not meant for the map,
+    // where the arrow key would move the hero.
+    if (s_held && (!(g_pad.now.buttons & s_held->key.button) || isOwned(*s_held)))
         s_held = nullptr;
     if (s_held && (s_untilRepeat -= seconds) <= 0) {
         // One a poll at most: a busy game does not catch up.
@@ -666,8 +677,7 @@ void repeatingKeys(float seconds, const Give& give)
     }
     for (const Repeating& button : kRepeatingButtons) {
         const u32 bit = button.key.button;
-        const bool cross = button.dx || button.dy;
-        if ((g_pad.down() & bit) && !screenKey(bit) && !(cross && screen() == Screen::WorldView)) {
+        if ((g_pad.down() & bit) && !isOwned(button)) {
             if (goOn(button, give) == Went::Key)
                 s_keys |= bit;
             s_held = &button;
@@ -961,7 +971,7 @@ void comeBackFromKeyboard()
     g_wasAway = true;
 }
 
-void poll(bool mouse, const Give& give)
+void poll(bool others, const Give& give)
 {
     const Devices before = g_pad.now;
     g_pad.before = before.buttons;
@@ -983,7 +993,7 @@ void poll(bool mouse, const Give& give)
         tell(Gamepad::None, "none", give);
     else if (isUsed(before))
         tell(Gamepad::Leads, "leads", give);
-    else if (mouse || before.gamepads == 0)
+    else if (others || before.gamepads == 0)
         tell(Gamepad::Rests, "rests", give);
 
     static Touchpad s_touchpad;

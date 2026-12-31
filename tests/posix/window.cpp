@@ -294,6 +294,17 @@ void checkFocus(const std::string& folder)
     expect(moveMouse(420, 300), "m ", "the mouse leads again");
     platform::arrowsLead = nullptr;
 
+    platform::arrowIsFree = [](i32 dx, i32) { return dx != 0; };
+    expect(press(SDL_SCANCODE_DOWN), "K80 k80 ", "an arrow that the window uses is its own");
+    g_place = 0;
+    expect(press(SDL_SCANCODE_RIGHT), "m ", "one that it does not use gives it the focus");
+    check(platform::focusLeads && mouseAt(100, 50), "at its first thing");
+    SDL_Delay(110);
+    expect(press(SDL_SCANCODE_RIGHT), "m ", "and the next one moves on");
+    check(mouseAt(300, 50), "to the right");
+    expect(moveMouse(410, 300), "m ", "the mouse leads once more");
+    platform::arrowIsFree = nullptr;
+
     // The battlefield, with places but no focus. Of its own keys it loses only
     // the arrows and Return, and those not before left or right.
     g_open = false;

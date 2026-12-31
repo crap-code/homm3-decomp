@@ -297,8 +297,10 @@ in progress and otherwise quits.
 
 ### Windows without a mouse
 
-Every window can be used with the keyboard. Until Tab is pressed nothing
-differs from the original, except for the arrows in a choice.
+Every window can be used with the keyboard. Tab gives it a focus, and so does an
+arrow that the window has no use for. The original's arrow keys stay until then:
+in lists, text fields and the spell book, on sliders, up and down for the next
+town, left and right for a hero's backpack.
 
 | Key | Does |
 | --- | --- |
@@ -306,10 +308,11 @@ differs from the original, except for the arrows in a choice.
 | arrows | go to the next thing in that direction, choose a row of a list, set a slider or a volume |
 | Return, Space | press the focused thing; on a row that is chosen already they answer as OK does |
 
-Where a window offers a choice, such as a new skill, the arrows need no Tab.
-Tab stops at each of them without choosing, and Return chooses. The light
-looks unlike the thin frame that the game draws around what is chosen, since
-both can be in a window at once, on one thing or on two. The lines of the
+Where a window offers a choice, such as a new skill, the first arrow chooses at
+once, and elsewhere it only shows the focus. Of a choice Tab stops only at the
+option that is chosen, so the focus and the choice are never on two of them. The
+light looks unlike the thin frame that the game draws around what is chosen,
+since both can be in a window at once. The lines of the
 menus, the campaigns and the buildings light up by themselves.
 Pictures that only have a hint take no focus, nor does an empty place of an
 army unless something is chosen that can go there.
@@ -344,7 +347,7 @@ Xbox gamepad; on Nintendo's the button at the right is A too.
 | --- | --- |
 | left stick | moves the pointer, which slows down at things to click |
 | right stick | scrolls the map, a list or a text, at the Map Scroll Speed of the options; in the spell book turns the pages and, up and down, changes the school; on an enemy in battle, chooses the side to attack from |
-| cross | moves the focus of a window, goes from hex to hex in battle, moves View World. On the map up is the kingdom overview, left the quest log, right the adventure options, and down lets the hero sleep or wakes it |
+| cross | moves the focus of a window, or makes its choice as the arrow keys do, goes from hex to hex in battle, moves View World. On the map up is the kingdom overview, left the quest log, right the adventure options, and down lets the hero sleep or wakes it |
 | A | clicks, or presses what has the focus |
 | B | goes back: closes or cancels a window |
 | X | the spell book; in the main menu, goes on with the last game |

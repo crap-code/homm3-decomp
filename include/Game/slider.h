@@ -45,6 +45,8 @@ public:
     virtual void UpdateResolution(i32 num);
     // Moves on by so many states, as the knob does, and tells the window.
     void ScrollBy(i32 states);
+    // The arrow and page keys move it.
+    bool TakesKeys() const { return hotKeys; }
 
 protected:
     CSprite* sliderSprite;
