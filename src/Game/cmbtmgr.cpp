@@ -2917,7 +2917,9 @@ void combatManager::ShootAnimatedMissile(i32 startX, i32 startY, i32 destX,
 
     Bitmap16Bit saved(width, height);
     SLimitData update_area = heroWindowManager::NullLimits;
-    DrawFrame(false);
+    // The flight shows its own part alone: a spell's light that has changed
+    // since the last frame has to be seen everywhere first.
+    DrawFrame(battle_light::TakeLight());
     const i32 ARROW_DELAY = static_cast<i32>(
         33.0f * combatManager::CombatSpeedMod[gConfig.iCombatSpeed]);
 
@@ -3022,7 +3024,9 @@ void combatManager::ShootMissile(i32 startX, i32 startY, i32 destX, i32 destY,
     const spell_show::EFlight flight = spell_show::FLIGHT_ARROW;
     Bitmap16Bit saved(width, height);
     SLimitData update_area = heroWindowManager::NullLimits;
-    DrawFrame(false);
+    // The flight shows its own part alone: a spell's light that has changed
+    // since the last frame has to be seen everywhere first.
+    DrawFrame(battle_light::TakeLight());
     const i32 ARROW_DELAY = static_cast<i32>(
         33.0f * combatManager::CombatSpeedMod[gConfig.iCombatSpeed]);
 

@@ -44,6 +44,7 @@ public:
     void Turned(float x, float y, float halfWidth, float halfHeight, float angle, u32 color);
     void Rect(float left, float top, float right, float bottom, u32 atTop, u32 atBottom);
     void Quad(const platform::OverlayPoint (&corners)[4]);
+    void Side(const platform::OverlayPoint (&corners)[3]);
     // A line of points with the texture across it. taper is the width at its end.
     void Strip(const float* x, const float* y, i32 count, float halfWidth, float taper, u32 color);
 

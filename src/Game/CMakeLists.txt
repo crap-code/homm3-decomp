@@ -48,7 +48,9 @@ target_sources(Heroes3 PRIVATE
   additions.cpp
   atmosphere.cpp
   battlelight.cpp
-    spellshow.cpp
+  spellcharms.cpp
+  spellforms.cpp
+  spellshow.cpp
   lightbatch.cpp
   lightning.cpp
   litground.cpp

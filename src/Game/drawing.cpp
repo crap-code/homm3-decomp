@@ -1028,6 +1028,8 @@ void combatManager::DrawScene()
     if (fortificationLevel > eFortificationNone)
         DrawWallAt(LOWER_TOWER_DRAW_GRIDINDEX, -1);
     battle_light::DrawStrike();
+    if (!s_composingScene && !ComputeExtentOnly)
+        battle_light::KeepPlaces();
 }
 
 // What the screen shows of one stack, hero, flag, archer, obstacle or

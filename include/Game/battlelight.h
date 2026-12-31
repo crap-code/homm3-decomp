@@ -3,6 +3,8 @@
 
 #include "Platform/PlatformTypes.h"
 
+#include <vector>
+
 #include "fixed_ints.h"
 #include "struct.h"
 
@@ -39,6 +41,8 @@ void ShadeGround(Bitmap16Bit* ground);
 void DrawShadows();
 void DrawShadowOf(army& stack, i32 x, i32 y);
 void IncludeShadow(const army& stack, i32 x, i32 y, SLimitData& extent);
+// All is drawn now: remembers where the stacks and what spells have left are.
+void KeepPlaces();
 // The dark, the ring and the struck stack once more, over all others.
 void DrawStrike();
 
@@ -71,6 +75,11 @@ void Spell(i32 effect, i32 x, i32 y);
 void Spell(i32 effect, const army& target);
 // The same at a stack that a shot has set on fire, with a sprite of so many frames.
 void Burst(i32 effect, const army& target, i32 frames);
+// A spell that the original shows without a sprite (spell_charms), for as long
+// as a sprite of so many frames would take. The hex is where a stack that looks
+// this way will stand.
+void Charm(i32 effect, const army& target, i32 frames);
+void Charm(i32 effect, i32 hex, bool doubleWide, i32 facing, i32 frames);
 // On several stacks: the light stands between them.
 void SpellOn(i32 effect, const bool (&stacks)[2][20]);
 
@@ -86,6 +95,10 @@ void Displace(u16* pixels, i32 width, u32 now);
 void RowShift(i32 y, u32 now, i32& dx, i32& dy);
 // The hour, over the battlefield.
 void PaintDusk(TLightBatch& batch, float strength);
+// What of the spells is behind the stacks. Gives where the picture has to be put
+// back over it.
+bool HasBehind(u32 now);
+void PaintBehind(TLightBatch& batch, float strength, u32 now, std::vector<RECT>& stacks);
 void Emit(TParticles& particles, float seconds, u32 now);
 void Paint(TLightBatch& batch, float strength, u32 now);
 
