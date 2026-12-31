@@ -6,7 +6,6 @@
 #include <SDL3/SDL.h>
 #include <switch.h>
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <sys/stat.h>
@@ -24,60 +23,10 @@ void showError(const char* title, const char* text)
     errorApplicationShow(&config);
 }
 
-// The map scrolls while the pointer is within 16 pixels of the picture's
-// edge, so a lifted finger leaves it just inside of them.
-void leaveEdge(SDL_Window* window)
-{
-    SDL_Renderer* renderer = SDL_GetRenderer(window);
-    float x = 0;
-    float y = 0;
-    if (!renderer || SDL_GetMouseState(&x, &y)
-        || !SDL_RenderCoordinatesFromWindow(renderer, x, y, &x, &y))
-        return;
-    const float insideX = std::clamp(x, 18.0f, 782.0f);
-    const float insideY = std::clamp(y, 18.0f, 582.0f);
-    if ((insideX != x || insideY != y)
-        && SDL_RenderCoordinatesToWindow(renderer, insideX, insideY, &x, &y))
-        SDL_WarpMouseInWindow(window, x, y);
-}
-
-bool inPicture(SDL_WindowID id, float x, float y)
-{
-    SDL_Renderer* renderer = SDL_GetRenderer(SDL_GetWindowFromID(id));
-    return renderer && SDL_RenderCoordinatesFromWindow(renderer, x, y, &x, &y)
-        && x >= 0 && x < 800 && y >= 0 && y < 600;
-}
-
-// SDL makes mouse events of the first finger: a move to where it lands, the
-// button, and moves until it lifts. One that lands on the black bars beside
-// the picture does nothing until then; one that slides onto them goes on.
-bool landedOutside(const SDL_Event& event)
-{
-    static bool outside = false;
-    if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.state == 0)
-        outside = !inPicture(event.motion.windowID, event.motion.x, event.motion.y);
-    else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
-        outside = !inPicture(event.button.windowID, event.button.x, event.button.y);
-    return outside;
-}
-
-// Sees every event before it is queued. The button's comes before the
-// finger's own.
+// Sees every event before it is queued.
 bool SDLCALL filterEvent(void*, SDL_Event* event)
 {
     static bool quit = false;
-    static bool ignored = false;
-    const bool touch = (event->type == SDL_EVENT_MOUSE_MOTION
-                        && event->motion.which == SDL_TOUCH_MOUSEID)
-        || ((event->type == SDL_EVENT_MOUSE_BUTTON_DOWN
-             || event->type == SDL_EVENT_MOUSE_BUTTON_UP)
-            && event->button.which == SDL_TOUCH_MOUSEID);
-    if (touch) {
-        ignored = landedOutside(*event);
-        return !ignored;
-    }
-    if (event->type == SDL_EVENT_FINGER_UP && !ignored)
-        leaveEdge(SDL_GetWindowFromID(event->tfinger.windowID));
     if (event->type != SDL_EVENT_QUIT)
         return true;
     // SDL repeats it at every poll once the console wants the program to end.
@@ -91,7 +40,7 @@ namespace platform::system {
 // SDL makes the window as large as the display: 1280 x 720 in the hand and
 // 1920 x 1080 in the dock. Its driver has no window without OpenGL.
 const WindowKind kWindow = { SDL_WINDOW_FULLSCREEN | SDL_WINDOW_OPENGL, SDL_SCALEMODE_PIXELART,
-                             FullScreen::ByPlayer };
+                             FullScreen::ByPlayer, ScreenShape::Window };
 
 void sleepUntil(std::chrono::steady_clock::time_point moment)
 {
@@ -115,8 +64,6 @@ void setSdlHints()
     // at 800 x 600, and the driver does not enlarge its surface to the full screen.
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
     SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
-    // Off on the console unless asked for.
-    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
     SDL_SetEventFilter(filterEvent, nullptr);
 }
 
