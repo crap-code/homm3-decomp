@@ -705,7 +705,12 @@ and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
 and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
 and the file is read again with every new screen. The presets and the groups of
 the Custom window, each Off, 1, 2 or 3, write the strengths there; where the
-file has others, Custom is lit and no level of that group. `town_parallax`,
+file has others, Custom is lit and no level of that group. The check boxes there
+are `on_map`, `in_towns` and `in_battles`: a place at 0 looks as the original's,
+and Custom is lit then too. The spells of a battle do not follow `in_battles`:
+their pictures (`spells`, `lightning`), their light (`spell_light`, `strike_dim`)
+and their impact (`shake`, `hit_stop`) are groups of their own, and the pictures
+have no levels. `town_parallax`,
 `shadow_height`, `shadow_lean` and `dim_screen` are in no group; the first is 0.
 
 The hour follows the movement that the player's heroes have used

@@ -22,6 +22,10 @@ struct SLimitData;
 // off. "atmosphere.ini" in the player's folder has them by name. The game
 // writes it if there is none, and reads it again with every new screen.
 struct AtmosphereConfig {
+    // Where there is any of it, 1 or 0. The spells of a battle do not ask.
+    float onMap;
+    float inTowns;
+    float inBattles;
     // Every screen.
     float grade;            // cool shadows, warm lights
     float vignette;         // how much darker the corners are
@@ -70,6 +74,7 @@ enum EAtmosphereView {
 
 namespace atmosphere {
 
+// What the player chose, without the strengths of a place that has none.
 extern AtmosphereConfig config;
 
 // The strengths in groups, each off or at one of three levels: what the player
@@ -81,19 +86,26 @@ enum EGroup {
     GROUP_BLUR,
     GROUP_LIGHTS,
     GROUP_WEATHER,
-    GROUP_SPELLS,
+    GROUP_SPELL_PICTURES,   // the original's or painted ones: any level but off
+    GROUP_SPELL_LIGHT,
+    GROUP_SPELL_IMPACT,
     GROUP_COUNT
 };
 enum { LEVEL_OTHER = -1, LEVEL_OFF, LEVEL_SUBTLE, LEVEL_NORMAL, LEVEL_VIVID, LEVEL_COUNT };
 
 // Reads the file, which the player may have changed.
 void ReadSettings();
-// LEVEL_OTHER if the strengths are those of no level.
+// LEVEL_OTHER if the strengths are those of no level. A preset needs all places.
 i32 Level(EGroup group);
 i32 Preset();
 // They write the file, and the light changes at once.
 void SetLevel(EGroup group, i32 level);
+// The places stay as they are.
 void SetPreset(i32 level);
+bool In(EAtmosphereView place);
+void SetIn(EAtmosphereView place, bool on);
+// The normal preset, in all places.
+void SetDefault();
 
 bool On();
 // The part of the game's screen that is the place, and not a panel beside it.

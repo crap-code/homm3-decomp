@@ -2,20 +2,16 @@
 
 #include "atmosphere.h"
 #include "atmospherewindow.h"
-#include "font.h"
-#include "iconwdgt.h"
 #include "kb.h"
 #include "language.h"
 #include "misc.h"
 #include "optionparts.h"
 #include "prefs.h"
-#include "textwdgt.h"
 #include "winmgr.h"
 
 namespace {
 
 const i32 WINDOW_HEIGHT = 461;
-const i32 CHECK_LEFT = 4;
 const i32 UPPER_SECTION = 55;
 const i32 FIRST_CHECK = 84;
 const i32 ATMOSPHERE_SECTION = 147;
@@ -126,13 +122,8 @@ TMoreOptionsWindow::TMoreOptionsWindow() : TOptionWindow(WINDOW_HEIGHT), m_custo
 
     for (i32 i = 0; i < CHECK_COUNT; ++i) {
         const TCheck& check = g_checks[i];
-        const i32 left = (check.right ? RIGHT : LEFT) + CHECK_LEFT;
-        const i32 top = FIRST_CHECK + check.row * CHECK_STEP;
-        Widgets.push_back(new iconWidget(left, top, 32, 24, CHECK_FIRST_ID + i,
-                                         "sysopchk.def"));
-        Widgets.push_back(new textWidget(left + 36, top, COLUMN_WIDTH - CHECK_LEFT - 36, 24,
-                                         language::Tr(check.text), "medfont.fnt", font::PRIMARY,
-                                         NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
+        addCheck(check.right ? RIGHT : LEFT, FIRST_CHECK + check.row * CHECK_STEP,
+                 CHECK_FIRST_ID + i, language::Tr(check.text));
     }
 
     addButtons(ORIGINAL_ID, language::Tr("options.original"), KEYCODE_O);
@@ -143,7 +134,7 @@ void TMoreOptionsWindow::showAll()
 {
     for (i32 i = 0; i < CHECK_COUNT; ++i) {
         const i32 value = g_checks[i].value ? gAdditions.*g_checks[i].value : giShowIntro != 0;
-        GetWidget(CHECK_FIRST_ID + i)->send_message(widget::WIDGET_SET_ICON_FRAME, value);
+        showCheck(CHECK_FIRST_ID + i, value != 0);
     }
     // Custom opens its window also while it is chosen.
     showRow(ATMOSPHERE_FIRST_ID, ATMOSPHERE_CUSTOM, atmosphereChoice());
@@ -195,7 +186,7 @@ bool TMoreOptionsWindow::choose(i32 id)
         wanted = id == ORIGINAL_ID ? OriginalAdditions()
                                    : WithBattleOf(DefaultAdditions(), gAdditions);
         if (id == DEFAULT_ID)
-            atmosphere::SetPreset(atmosphere::LEVEL_NORMAL);
+            atmosphere::SetDefault();
         gConfig.AutoSave = 1;
         giShowIntro = 1;
         WriteShowIntro();

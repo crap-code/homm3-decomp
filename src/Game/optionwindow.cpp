@@ -5,6 +5,7 @@
 #include "button.h"
 #include "font.h"
 #include "game.h"
+#include "iconwdgt.h"
 #include "kb.h"
 #include "language.h"
 #include "message.h"
@@ -95,27 +96,43 @@ void TOptionWindow::addSection(i32 x, i32 y, i32 width, const char* heading)
 }
 
 void TOptionWindow::addGroup(i32 x, i32 y, const char* heading, i32 firstID,
-                             const char* const* texts, i32 count)
+                             const char* const* texts, i32 count, const i32* widths)
 {
     static const char* const speeds[] = { "sysopb9.def", "sysob10.def", "sysob11.def" };
     const i32 HEIGHT = TOptionButton::CHOICE_HEIGHT;
     const i32 GAP = 2;
     const i32 ROOM = 3 * TOptionButton::CHOICE_WIDTH + 2 * GAP;
-    const i32 width = (ROOM - (count - 1) * GAP) / count;
+    const i32 equal = (ROOM - (count - 1) * GAP) / count;
     // The scroll speed's frame, which has three places.
     Widgets.push_back(new TPicturePiece(x, y, COLUMN_WIDTH, 58, PICTURE, 24, 187));
     Widgets.push_back(new textWidget(x + 2, y + 1, 193, 20, heading, "medfont.fnt", font::HEADING,
                                      NO_WIDGET_ID,
                                      font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
+    i32 left = x + 4;
     for (i32 i = 0; i < count; ++i) {
-        const i32 left = x + 4 + i * (width + GAP);
+        const i32 width = widths ? widths[i] : equal;
         if (texts)
             Widgets.push_back(new TOptionButton(
                 count == 3 ? TOptionButton::CHOICE : TOptionButton::LEATHER, left, y + 23, width,
                 HEIGHT, firstID + i, texts[i]));
         else
             Widgets.push_back(new button(left, y + 23, width, HEIGHT, firstID + i, speeds[i]));
+        left += width + GAP;
     }
+}
+
+void TOptionWindow::addCheck(i32 x, i32 y, i32 id, const char* text)
+{
+    const i32 INDENT = 4;
+    const i32 TEXT = INDENT + 36;
+    Widgets.push_back(new iconWidget(x + INDENT, y, 32, 24, id, "sysopchk.def"));
+    Widgets.push_back(new textWidget(x + TEXT, y, COLUMN_WIDTH - TEXT, 24, text, "medfont.fnt",
+                                     font::PRIMARY, NO_WIDGET_ID, font::VERT_CENTER_JUSTIFIED));
+}
+
+void TOptionWindow::showCheck(i32 id, bool on)
+{
+    GetWidget(id)->send_message(widget::WIDGET_SET_ICON_FRAME, on);
 }
 
 void TOptionWindow::addButtons(i32 firstID, const char* firstText, i32 firstKey)

@@ -45,9 +45,13 @@ protected:
     // A dark box with a heading in it.
     void addSection(i32 x, i32 y, i32 width, const char* heading);
     // A heading over choices in a row, whose ids follow each other. Without
-    // texts they are the arrows of the scroll speed.
+    // texts they are the arrows of the scroll speed. Texts of unlike length may
+    // have widths of their own, 190 with the gaps of 2.
     void addGroup(i32 x, i32 y, const char* heading, i32 firstID, const char* const* texts,
-                  i32 count = 3);
+                  i32 count = 3, const i32* widths = NULL);
+    // A check box with its text; showCheck ticks it.
+    void addCheck(i32 x, i32 y, i32 id, const char* text);
+    void showCheck(i32 id, bool on);
     // Default and Return. The first button's place is at the left of the line.
     void addButtons(i32 firstID, const char* firstText, i32 firstKey);
     // Puts all widgets into the window, at the end of a constructor.

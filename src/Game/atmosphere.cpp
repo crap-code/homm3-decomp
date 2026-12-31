@@ -42,6 +42,7 @@ namespace {
 const char FILE_NAME[] = ".\\atmosphere.ini";
 
 const AtmosphereConfig DEFAULTS = {
+    1, 1, 1,
     1, 0.20f, 0.8f, 1, 1, 0.8f,
     1.3f, 1.5f, 0.55f, 0.32f, 0.62f, 0.35f, 0.14f, 1, 1, 1, 0.46f, 0.8f, 1, 0.7f, 33, 6,
     1, 0.45f, 1.3f, 0.30f, 0.10f, 1, 1,
@@ -56,6 +57,9 @@ struct TSetting {
 };
 
 const TSetting g_settings[] = {
+    { "on_map", &AtmosphereConfig::onMap, 1, "0 leaves the map as the original's" },
+    { "in_towns", &AtmosphereConfig::inTowns, 1, "the same for towns" },
+    { "in_battles", &AtmosphereConfig::inBattles, 1, "and for battles, but not for their spells" },
     { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on the map and in towns" },
     { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
     { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom, in towns and behind a battle" },
@@ -124,13 +128,32 @@ const TGroupSetting g_groupSettings[] = {
     { GROUP_WEATHER, &AtmosphereConfig::mapClouds, 0.06f, 0.18f },
     { GROUP_WEATHER, &AtmosphereConfig::mapWater, 0.6f, 1.6f },
     { GROUP_WEATHER, &AtmosphereConfig::mapSmoke, 0.6f, 1.6f },
-    { GROUP_SPELLS, &AtmosphereConfig::spellLight, 0.7f, 1 },
-    { GROUP_SPELLS, &AtmosphereConfig::lightning, 1, 1 },
-    { GROUP_SPELLS, &AtmosphereConfig::spells, 1, 1 },
-    { GROUP_SPELLS, &AtmosphereConfig::strikeDim, 0.25f, 0.60f },
-    { GROUP_SPELLS, &AtmosphereConfig::hitStop, 0, 50 },
-    { GROUP_SPELLS, &AtmosphereConfig::shake, 2, 9 }
+    { GROUP_SPELL_PICTURES, &AtmosphereConfig::lightning, 1, 1 },
+    { GROUP_SPELL_PICTURES, &AtmosphereConfig::spells, 1, 1 },
+    { GROUP_SPELL_LIGHT, &AtmosphereConfig::spellLight, 0.7f, 1 },
+    { GROUP_SPELL_LIGHT, &AtmosphereConfig::strikeDim, 0.25f, 0.60f },
+    { GROUP_SPELL_IMPACT, &AtmosphereConfig::hitStop, 0, 50 },
+    { GROUP_SPELL_IMPACT, &AtmosphereConfig::shake, 2, 9 }
 };
+
+// All that the player chose, as the file has it.
+AtmosphereConfig g_chosen = DEFAULTS;
+
+// The map and towns are not lit at all then (ScreenShown), and only what is
+// drawn into their pictures has to go. In a battle the spells go on.
+void choose(const AtmosphereConfig& chosen)
+{
+    g_chosen = chosen;
+    AtmosphereConfig used = chosen;
+    if (used.onMap <= 0)
+        used.mapShadow = 0;
+    if (used.inTowns <= 0)
+        used.townParallax = 0;
+    if (used.inBattles <= 0)
+        used.battleGrade = used.battleShadow = used.contactShadow = used.rowTint = used.battleHour
+            = used.battleLight = used.battleRays = 0;
+    config = used;
+}
 
 float strengthAt(const TGroupSetting& setting, i32 level)
 {
@@ -142,11 +165,27 @@ float strengthAt(const TGroupSetting& setting, i32 level)
     }
 }
 
-void setLevel(EGroup group, i32 level)
+void setLevel(AtmosphereConfig& chosen, EGroup group, i32 level)
 {
     for (const TGroupSetting& setting : g_groupSettings)
         if (setting.group == group)
-            config.*setting.value = strengthAt(setting, level);
+            chosen.*setting.value = strengthAt(setting, level);
+}
+
+bool isAt(EGroup group, i32 level)
+{
+    // The file has the digits that a player would write.
+    for (const TGroupSetting& setting : g_groupSettings)
+        if (setting.group == group
+            && fabs(g_chosen.*setting.value - strengthAt(setting, level)) > 0.0005)
+            return false;
+    return true;
+}
+
+float AtmosphereConfig::*switchOf(EAtmosphereView place)
+{
+    return place == ATMOSPHERE_MAP ? &AtmosphereConfig::onMap
+        : place == ATMOSPHERE_TOWN ? &AtmosphereConfig::inTowns : &AtmosphereConfig::inBattles;
 }
 
 void writeFile()
@@ -159,7 +198,7 @@ void writeFile()
                   "; file to begin anew.\n");
     for (const TSetting& setting : g_settings)
         fprintf(file, "%-16s = %-6g ; %s, up to %g\n", setting.name,
-                static_cast<double>(config.*setting.value), setting.note,
+                static_cast<double>(g_chosen.*setting.value), setting.note,
                 static_cast<double>(setting.largest));
     fclose(file);
 }
@@ -190,7 +229,7 @@ void readFile()
     AtmosphereConfig read = DEFAULTS;
     FILE* const file = platform::openFile(FILE_NAME, "r");
     if (!file) {
-        config = read;
+        choose(read);
         writeFile();
         return;
     }
@@ -211,13 +250,14 @@ void readFile()
     fclose(file);
     if (!hasRays)
         addRays(read);
-    config = read;
+    choose(read);
 }
 
 // The painter may be called at any time, in the middle of the game's work. It
 // has all it needs from here, as it was when the screen was last shown.
 struct TShown {
-    EAtmosphereView view;
+    EAtmosphereView place;   // on the display
+    EAtmosphereView view;    // the same, or none where the player wants no light
     float tint;              // what a large window leaves of the colors behind it
     float shine;             // and of fires, sparks, clouds
     bool alone;              // no window stands on the place
@@ -360,7 +400,7 @@ void TAtmosphere::grade(const RECT& area)
         const u32 cool = lightColor(0x200c58, 0.11f * strength * m_strength * g_shown.tint);
         m_batch.Rect(left, top, right, bottom, cool, cool);
     }
-    if (config.vignette > 0) {
+    if (config.vignette > 0 && In(m_view)) {
         m_batch.Use(LIGHT_VIGNETTE, platform::overlayBlends);
         const u32 dark = lightColor(0xffffff, config.vignette * m_dark);
         m_batch.Rect(left, top, right, bottom, dark, dark);
@@ -476,41 +516,65 @@ void ReadSettings()
 
 i32 Level(EGroup group)
 {
-    for (i32 level = LEVEL_OFF; level < LEVEL_COUNT; ++level) {
-        bool same = true;
-        // The file has the digits that a player would write.
-        for (const TGroupSetting& setting : g_groupSettings)
-            if (setting.group == group
-                && fabs(config.*setting.value - strengthAt(setting, level)) > 0.0005)
-                same = false;
-        if (same)
+    for (i32 level = LEVEL_OFF; level < LEVEL_COUNT; ++level)
+        if (isAt(group, level))
             return level;
-    }
     return LEVEL_OTHER;
 }
 
 i32 Preset()
 {
-    const i32 level = Level(GROUP_HOUR);
-    for (i32 group = 0; group < GROUP_COUNT; ++group)
-        if (Level(static_cast<EGroup>(group)) != level)
-            return LEVEL_OTHER;
-    return level;
+    if (!In(ATMOSPHERE_MAP) || !In(ATMOSPHERE_TOWN) || !In(ATMOSPHERE_BATTLE))
+        return LEVEL_OTHER;
+    for (i32 level = LEVEL_OFF; level < LEVEL_COUNT; ++level) {
+        bool all = true;
+        for (i32 group = 0; group < GROUP_COUNT; ++group)
+            all = all && isAt(static_cast<EGroup>(group), level);
+        if (all)
+            return level;
+    }
+    return LEVEL_OTHER;
 }
 
 void SetLevel(EGroup group, i32 level)
 {
-    setLevel(group, level);
+    AtmosphereConfig chosen = g_chosen;
+    setLevel(chosen, group, level);
+    choose(chosen);
     writeFile();
     Changed();
 }
 
 void SetPreset(i32 level)
 {
+    AtmosphereConfig chosen = g_chosen;
     for (i32 group = 0; group < GROUP_COUNT; ++group)
-        setLevel(static_cast<EGroup>(group), level);
+        setLevel(chosen, static_cast<EGroup>(group), level);
+    choose(chosen);
     writeFile();
     Changed();
+}
+
+bool In(EAtmosphereView place)
+{
+    return g_chosen.*switchOf(place) > 0;
+}
+
+void SetIn(EAtmosphereView place, bool on)
+{
+    AtmosphereConfig chosen = g_chosen;
+    chosen.*switchOf(place) = on ? 1.0f : 0.0f;
+    choose(chosen);
+    writeFile();
+    Changed();
+}
+
+void SetDefault()
+{
+    AtmosphereConfig chosen = g_chosen;
+    chosen.onMap = chosen.inTowns = chosen.inBattles = 1;
+    choose(chosen);
+    SetPreset(LEVEL_NORMAL);
 }
 
 bool On()
@@ -558,12 +622,12 @@ void ScreenShown(const RECT& area)
         return;
     }
     TShown shown = TShown();
-    shown.view = layers::Display();
+    shown.place = layers::Display();
     shown.tint = BackdropLight();
     shown.shine = 1 - BackdropLevel();
     const i32 LARGE = SCREEN_WIDTH * SCREEN_HEIGHT / 2;
     map_light::ScreenShown((area.right - area.left) * (area.bottom - area.top) >= LARGE);
-    if (shown.view == ATMOSPHERE_BATTLE && gpCombatManager && gpCombatManager->mainWindow) {
+    if (shown.place == ATMOSPHERE_BATTLE && gpCombatManager && gpCombatManager->mainWindow) {
         // The panels with numbers do not shake.
         const TCombatWindow& window = *gpCombatManager->mainWindow;
         shown.alone = gpWindowManager->GetTopWindow() == &window;
@@ -572,10 +636,12 @@ void ScreenShown(const RECT& area)
         for (const auto& panel : window.m_creatureSubWindows)
             shown.alone = shown.alone && !(panel && panel->IsShown());
     }
-    const bool another = shown.view != ATMOSPHERE_NONE && shown.view != g_shown.view;
-    g_shown = shown;
+    const bool another = shown.place != ATMOSPHERE_NONE && shown.place != g_shown.place;
     if (another)
         readFile();
+    // A battle without it still has its spells.
+    shown.view = shown.place == ATMOSPHERE_BATTLE || In(shown.place) ? shown.place : ATMOSPHERE_NONE;
+    g_shown = shown;
     day_hour::ScreenShown();
     if (!g_overlay)
         g_overlay.reset(new TAtmosphere());
