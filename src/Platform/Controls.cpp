@@ -125,8 +125,8 @@ const ScreenButton kScreenButtons[] = {
     { Screen::WorldView, { buttonSelect, "Escape", kBackButton } },
     { Screen::WorldView, { buttonStart, "P" } },  // the puzzle map
     { Screen::WorldView, { buttonTop, "U" } },    // underground and back
-    { Screen::Town, { buttonL, "Up", kForWindow } },    // the previous town
-    { Screen::Town, { buttonR, "Down", kForWindow } },  // the next town
+    { Screen::Town, { buttonL, "PageUp" } },      // the previous town
+    { Screen::Town, { buttonR, "PageDown" } },    // the next town
     { Screen::Hero, { buttonL, "PageUp" } },      // the hero before
     { Screen::Hero, { buttonR, "PageDown" } },    // the next hero
     { Screen::Saves, { buttonTop, "Delete", kDeleteFile } },  // the game asks first
