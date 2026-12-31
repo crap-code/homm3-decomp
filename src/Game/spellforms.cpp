@@ -320,18 +320,21 @@ const TForm& mace()   // the skull on top, the shaft down
     }
     return m;
 }
-const TForm& hourglass()
+const TForm& hourglass()   // red wood, square at both ends
 {
     static TForm m;
     if (m.sides.empty()) {
         for (i32 s = -1; s <= 1; s += 2) {
-            m.Add(lathe({ { 0, s * 1.0f, 0 }, { 0.62f, s * 1.0f, 0 }, { 0.66f, s * 0.93f, 0 }, { 0.62f, s * 0.85f, 0 }, { 0, s * 0.85f, 0 } }, 20, 0xb4541c, 0.5f), TPose());
+            TForm board = lathe({ { 0, 0.09f, 0 }, { 0.80f, 0.09f, 0 }, { 0.90f, 0.05f, 0 }, { 0.90f, -0.05f, 0 }, { 0.80f, -0.09f, 0 }, { 0, -0.09f, 0 } }, 4, 0xa82408, 0.12f);
+            board.Flat();
+            m.Add(board, TPose().Y(PI / 4).To({ 0, s * 0.92f, 0 }));
         }
         for (i32 i = 0; i < 4; ++i) {
             vector<V3> post; const float a = PI / 4 + i * PI / 2;
-            for (i32 k = 0; k <= 10; ++k) post.push_back({ 0.53f * cosf(a), -0.86f + 1.72f * k / 10, 0.53f * sinf(a) });
-            m.Add(tube(post, 0.06f, 0.06f, 6, 0xc86424, 0.5f), TPose());
-            for (i32 step = -1; step <= 1; ++step) m.Add(blob({ 0.085f, 0.06f, 0.085f }, 0xe89040, 0.6f, 8, 5), TPose().To({ 0.53f * cosf(a), 0.45f * step, 0.53f * sinf(a) }));
+            const V3 foot = { 0.70f * cosf(a), 0, 0.70f * sinf(a) };
+            for (i32 k = 0; k <= 10; ++k) post.push_back(foot + V3{ 0, -0.86f + 1.72f * k / 10, 0 });
+            m.Add(tube(post, 0.075f, 0.075f, 6, 0xc83008, 0.2f), TPose());
+            for (i32 step = -1; step <= 1; ++step) m.Add(blob({ 0.11f, 0.07f, 0.11f }, 0xdc4c18, 0.35f, 8, 5), TPose().To(foot + V3{ 0, 0.45f * step, 0 }));
         }
         m.Join();
     }
@@ -423,12 +426,41 @@ const TForm& link()
     }
     return m;
 }
-const TForm& minePlate()
+const TForm& minePlate()   // a heap of red studs, blades that cross and a gold cross
 {
     static TForm m;
     if (m.sides.empty()) {
-        m = lathe({ { 0, 0.3f, 0 }, { 0.2f, 0.3f, 0 }, { 0.3f, 0.18f, 0 }, { 0.75f, 0.14f, 0 }, { 1, 0, 0 }, { 0.9f, -0.12f, 0 } }, 24, 0x4a4650, 1);
-        for (i32 i = 0; i < 8; ++i) m.Add(blob({ 0.09f, 0.09f, 0.09f }, 0xd03018, 1, 8, 5), TPose().To({ 0.62f * cosf(i * PI / 4), 0.17f, 0.62f * sinf(i * PI / 4) }));
+        m = lathe({ { 0, 0.30f, 0 }, { 0.35f, 0.27f, 0 }, { 0.75f, 0.14f, 0 }, { 1, 0, 0 }, { 0.9f, -0.10f, 0 } }, 20, 0x3c0a08, 0.2f);
+        for (i32 i = 0; i < 34; ++i) {
+            const float far = sqrtf((i + 0.5f) / 34), a = i * 2.399f;
+            const float size = 0.10f + 0.035f * sinf(i * 5.1f);
+            m.Add(blob({ size, size, size }, i % 3 == 0 ? 0xc83020u : i % 3 == 1 ? 0x8c1610u : 0x5c0c0au, 0.55f, 7, 5),
+                  TPose().To({ 0.96f * far * cosf(a), 0.30f - 0.30f * far * far, 0.96f * far * sinf(a) }));
+        }
+        for (i32 i = 0; i < 6; ++i) {
+            const TForm blade = lathe({ { 0, 1, 0 }, { 0.055f, 0.55f, 0 }, { 0.09f, 0, 0 } }, 5, 0x9c9ca8, 1);
+            const float a = PI / 6 + i * PI / 3;
+            m.Add(blade, TPose().Size(0.80f).Z(-0.62f).Y(-a).To({ 0.30f * cosf(a), 0.18f, 0.30f * sinf(a) }));
+        }
+        m.Add(blob({ 0.085f, 0.36f, 0.085f }, 0xffc838, 0.8f, 8, 6), TPose().To({ 0, 0.62f, 0.1f }));
+        m.Add(blob({ 0.28f, 0.085f, 0.085f }, 0xffc838, 0.8f, 8, 6), TPose().To({ 0, 0.70f, 0.1f }));
+        m.Join();
+    }
+    return m;
+}
+const TForm& clot()   // a drop of something thick and hot
+{
+    static TForm m;
+    if (m.sides.empty()) {
+        m = sheet(12, 8, true, [](float u, float v) {
+            const float a = u * 2 * PI, b = v * PI; const V3 d = { cosf(a) * sinf(b), cosf(b), sinf(a) * sinf(b) };
+            return TSpot{ d * (0.92f + 0.13f * sinf(d.x * 3 + 1) * cosf(d.y * 4) + 0.09f * sinf(d.z * 5)), { 0, 0, 0 } };
+        }, [](float, float) { return 0u; }, 0.5f);
+        // Dark, with hot veins.
+        m.Paint([](V3 at, V3) {
+            const float vein = sinf(at.x * 7 + 2 * sinf(at.y * 5)) * sinf(at.z * 6 + at.y * 4);
+            return vein > 0.55f ? blendRgb(0x8c1406, 0xff6a18, (vein - 0.55f) * 1.8f) : blendRgb(0x8c1406, 0x2c0403, 0.5f - 0.6f * vein);
+        });
         m.Join();
     }
     return m;

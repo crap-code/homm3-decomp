@@ -971,18 +971,21 @@ void eagle(const TStage& on, bool glad)
         starfall(on, 30, on.H * 0.98f, 0, on.R * 1.25f, 0xffee80, shown * part(on.t, 0.15f, 0.35f), 14, 1.1f);
         return;
     }
-    // Black feathers fall, and a grey veil comes down with them.
-    for (i32 i = 0; i < 28; ++i) {
+    // Black feathers rain from the wings, so many that they hide the stack, and
+    // a grey veil comes down with them.
+    const float front = part(on.t, 0.20f, 0.50f);
+    on.batch.Use(LIGHT_GLOW, platform::overlayBlends);
+    for (i32 i = 0; i < 170; ++i) {
         TChance chance(on.seed, i);
-        const float age = whole(on.t * chance(0.7f, 1.2f) + chance());
-        const float a = shown * night * sinf(std::min<float>(1.0f, age * 1.15f) * PI);
-        const V3 p = around(chance(0, 2 * PI) + sinf(age * 7) * 0.4f, on.R * chance(0.3f, 1.25f), lerp(on.H, 0, age));
-        const float turn = sinf(on.t * 7 + chance(0, 6)) * 0.6f;
-        on.Blot(p, 3, 14, 0x08080c, 0.9f * a);
-        if (on.Here(p.z)) {
-            on.batch.Use(LIGHT_GLOW, platform::overlayBlends);
-            on.batch.Turned(on.X(p), on.Y(p), 3.4f, 13, turn, lightColor(0x101018, a * on.strength));
-        }
+        const float age = whole(on.t * chance(1.0f, 1.7f) + chance());
+        const float a = shown * night * std::min<float>(1.0f, sinf(age * PI) * 2.2f) * (age < front * 1.1f ? 1 : 0);
+        const V3 p = around(chance(0, 2 * PI) + sinf(age * 6) * 0.25f, on.R * sqrtf(chance(0.05f, 1.35f)), lerp(on.H * 1.05f, -2, age));
+        if (a <= 0 || !on.Here(p.z))
+            continue;
+        const float turn = sinf(on.t * 6 + chance(0, 6)) * 0.32f;
+        const float length = chance(10, 19);
+        on.batch.Turned(on.X(p), on.Y(p), 4.6f, length, turn, lightColor(i % 6 == 0 ? 0x383848 : 0x050508, a * on.strength));
+        on.batch.Turned(on.X(p), on.Y(p), 3.0f, length * 0.85f, turn, lightColor(i % 6 == 0 ? 0x4c4c60 : 0x08080c, a * on.strength));
     }
     for (i32 i = 0; i < 12; ++i) {
         TChance chance(on.seed + 1, i);
@@ -1533,18 +1536,34 @@ void bind(const TStage& on, bool whole_)
         }
         return;
     }
-    for (i32 k = 0; k < 9; ++k) {   // roots that curl at the feet
+    static const u32 barks[] = { 0xb87c4c, 0x8c5830, 0xa46a44, 0x6c4224 };
+    const auto grows = [&](float s) { return s < grown ? shown : 0; };
+    for (i32 k = 0; k < 5; ++k) {   // thick ones lie around the feet
+        TChance chance(on.seed + 40, k);
+        const float start = chance(0, 6.28f);
+        const float sign = k % 2 ? -1.0f : 1.0f;
+        const float far = on.R * chance(0.85f, 1.25f);
+        const float up = chance(2, 13);
+        on.Cord([&](float s) {
+            const float a = start + sign * s * 5.4f;
+            return around(a, far * (1 + 0.12f * sinf(a * 5 + static_cast<float>(k))), up + 6 * sinf(a * 4 + static_cast<float>(k) * 2));
+        }, 44, 5.4f, barks[k % 4], grows, [](float s) { return 1.15f - 0.6f * s; }, 0.35f);
+    }
+    for (i32 k = 0; k < 18; ++k) {   // the others rise, and curl up at their ends
         TChance chance(on.seed, k);
-        const float a = static_cast<float>(k) * 2 * PI / 9 + chance(-0.2f, 0.2f);
-        const float tall = on.H * chance(0.32f, 0.58f);
-        const float coil = chance(4, 7);
-        const V3 foot = around(a, on.R * 1.15f, 0);
-        const auto way = [&](float s) {
-            const float b = s * 13 + static_cast<float>(k);
-            const float in = 1 - 0.45f * s;
-            return V3{ foot.x * in + cosf(b) * coil * s * 1.6f, tall * s, foot.z * in + sinf(b) * coil * s * 1.2f };
-        };
-        on.Cord(way, 30, 3.8f, k % 2 ? bark : 0x7c5630, [&](float s) { return s < grown ? shown : 0; }, [](float s) { return 1.25f - 0.9f * s; }, 0.4f);
+        const float a = static_cast<float>(k) * 2.399f;
+        const float tall = on.H * chance(0.10f, 0.50f);
+        const float curl = chance(4, 11.5f);
+        const float thick = chance(2.4f, 5.2f);
+        const float sign = k % 2 ? -1.0f : 1.0f;
+        const V3 foot = around(a, on.R * chance(0.6f, 1.45f), 0);
+        const V3 lean = { foot.x * chance(-0.6f, 0.3f), 0, -foot.z * 0.22f };
+        on.Cord([&](float s) {
+            const float rise = std::min<float>(1.0f, s / 0.45f);
+            const float turn = part(s, 0.45f, 1) * 5.2f;
+            const float r = curl * (1 - 0.5f * part(s, 0.45f, 1));
+            return foot + lean * rise + V3{ sign * (curl - cosf(turn) * r) + 3 * sinf(rise * 5 + a), tall * rise + sinf(turn) * r, 0 };
+        }, 28, thick, barks[k % 4], grows, [](float s) { return 1.25f - 0.75f * s; }, 0.35f);
     }
 }
 
@@ -1564,11 +1583,12 @@ void age(const TStage& on)
     for (i32 i = 0; i < 2; ++i) {
         const V3 p = pose.Place({ 0, i ? 0.52f : -0.55f, 0 });
         const float full = i ? 1 - on.t : on.t;
-        on.Blot(p, size * 0.42f, size * 0.42f, 0xf8c868, shown * (0.35f + 0.65f * full));
-        on.Dot(p, size * 0.46f, 0xffd070, 0.5f * shown);
+        on.Blot(p, size * 0.60f, size * 0.60f, 0xf4ece0, 0.8f * shown);
+        on.Blot(p - V3{ 0, size * 0.10f, 0 }, size * 0.38f, size * 0.38f, 0xf0a850, shown * (0.25f + 0.75f * full));
+        on.Dot(p, size * 0.46f, 0xffd070, 0.25f * shown);
     }
     on.Solid(hourglass(), posed(), look);
-    look.alpha = 0.28f * shown;
+    look.alpha = 0.42f * shown;
     on.Solid(glassBulbs(), posed(), look);
     for (i32 i = 0; i < 26; ++i) {   // years run out
         TChance chance(on.seed, i);
@@ -1576,6 +1596,66 @@ void age(const TStage& on)
         const float a = chance(0, 2 * PI) + own * 5;
         on.Dot(around(a, on.R * (0.6f + 0.9f * own), lerp(on.H, 0, own)), chance(2, 4), 0xffd890, shown * sinf(own * PI));
     }
+}
+
+// Hot clots drop on the stack out of the air until they bury it. Then they fall
+// into themselves, and what is left bursts.
+void implosion(const TStage& on)
+{
+    const float BURST = 0.80f;
+    const float in = ease(part(on.t, 0.60f, BURST));
+    const V3 middle = { 0, bodyMiddle(on), 2 };
+    on.Pool(0xff4020, 0.8f * life(on.t, 0, 0.3f, BURST, 1.2f));
+    if (on.t < BURST + 0.03f) {
+        struct TClot { V3 at; float size; float alpha; i32 kind; };
+        static std::vector<TClot> clots;
+        clots.clear();
+        const i32 COUNT = 66;
+        for (i32 i = 0; i < COUNT; ++i) {
+            TChance chance(on.seed, i);
+            // The lowest come first, and the others pile up on them.
+            const float level = (static_cast<float>(i) + chance()) / static_cast<float>(COUNT);
+            const float start = level * 0.34f;
+            const float age = part(on.t, start, start + 0.26f);
+            if (on.t < start)
+                continue;
+            const float a = static_cast<float>(i) * 2.399f;
+            const float far = on.R * 1.38f * sqrtf(chance(0.08f, 1)) * (1.05f - 0.35f * level);
+            V3 at = around(a, far * lerp(0.75f, 1, age), lerp(on.H * 1.05f + chance(35, 60), on.H * (0.06f + 0.90f * level), age * age));
+            at = at + V3{ 1.5f * sinf(on.t * 14 + a), 1.5f * cosf(on.t * 12 + a), 0 };
+            at = at + (middle - at) * (0.86f * in);
+            const float size = (i % 4 == 0 ? chance(14, 19) : chance(6, 13)) * std::min<float>(1.0f, 0.4f + 5 * (on.t - start)) * (1 - 0.45f * in);
+            clots.push_back({ at, size, std::min<float>(1.0f, (on.t - start) * 16), i });
+        }
+        std::sort(clots.begin(), clots.end(), [](const TClot& a, const TClot& b) { return a.at.z < b.at.z; });
+        TLook look;
+        look.tint = blendRgb(0xb49c9c, WHITE, in);
+        look.glow = 0xff3808;
+        for (const TClot& clot_ : clots) {
+            look.alpha = clot_.alpha;
+            look.glowing = 0.02f + 0.06f * sinf(on.t * 16 + static_cast<float>(clot_.kind)) * (1 - in) + 0.42f * in * in;
+            on.Solid(clot(), TPose().Size3(1, 1.12f, 1).Size(clot_.size).Y(static_cast<float>(clot_.kind)).Z(on.t * 2).To(clot_.at), look);
+        }
+        on.Dot(middle, 26 + 40 * in, 0xff6030, 0.8f * in * in);
+        return;
+    }
+    const float out = part(on.t, BURST + 0.03f, 1.35f);
+    on.Dot(middle, 95, 0xff4018, (1 - out) * (1 - out));
+    on.Dot(middle, 42, 0xffe0c0, clamp01(1 - out * 5));
+    on.Wave(on.R * (0.8f + 2.2f * easeOut(out)), 0xff7048, 0.7f * (1 - out) * (1 - out));
+    TLook look;
+    look.glow = 0xff3808;
+    look.glowing = 0.25f * (1 - out);
+    look.alpha = clamp01(2 - out * 2.4f);
+    for (i32 i = 0; i < 26; ++i) {
+        TChance chance(on.seed + 9, i);
+        const V3 v = around(static_cast<float>(i) * 2.399f, chance(60, 150), chance(20, 150));
+        const V3 at = middle + v * out - V3{ 0, 190 * out * out, 0 };
+        if (at.y > 0)
+            on.Solid(clot(), TPose().Size(chance(2.5f, 5.5f) * (1 - 0.6f * out)).To(at), look);
+    }
+    smoke(on, 14, { 0, on.H * 0.25f, 0 }, on.R, on.H * 0.6f, 24, 0x3a100c, 0.5f, out);
+    sparks(on, 24, middle, 150, out, 0xff8050, 1.6f);
 }
 
 void deathCloud(const TStage& on)
@@ -1887,19 +1967,37 @@ void forceField(const TStage& on, i32 hexes, bool comes)
         sparks(on, 34, { 10, 50, 4 }, 130, on.t * 0.9f, 0xb0b8ff, 2);
 }
 
+// The ground turns to sand that runs into a hole in its middle.
 void quicksand(const TStage& on, bool comes)
 {
-    const float shown = life(on.t, 0, 0.2f, 0.7f, 1.2f);
-    on.Pool(0xe8c078, 0.6f * shown, 0.7f);
-    for (i32 i = 0; i < 40; ++i) {   // sand that runs inward
-        TChance chance(on.seed, i);
-        const float age = whole(on.t * chance(0.9f, 1.6f) + chance());
-        const float r = 27 * (comes ? 1 - age : age);
-        const float a = chance(0, 2 * PI) + age * 5;
-        on.Band([&](float s) { return around(a - 0.7f * s, r, 1); }, 4, 2.6f, i % 3 ? 0xd8a868 : 0x7a5028, [&](float s) { return shown * sinf(age * PI) * (1 - s); }, false);
+    const float shown = life(on.t, 0, 0.16f, 0.72f, 1.2f);
+    const float wide = 31 * (comes ? easeOut(on.t * 2.6f + 0.25f) : 1 - 0.45f * ease(on.t));
+    on.Pool(0xf0c888, 0.5f * shown, 0.7f);
+    for (i32 i = 0; i < 34; ++i) {   // the patch
+        TChance chance(on.seed + 8, i);
+        const float r = wide * sqrtf((static_cast<float>(i) + 0.5f) / 34);
+        const V3 p = around(static_cast<float>(i) * 2.399f, r, 0);
+        const V3 flat = { p.x, 0, 1 };
+        on.Blot(flat + V3{ 0, -p.z * DOWN / UP * 1.25f, 0 }, chance(11, 15), chance(6.5f, 9), blendRgb(0xe4b874, 0xb8864c, chance()), 0.85f * shown);
     }
-    smoke(on, 12, { 0, 0, 0 }, 22, 26, 15, 0xc8a878, 0.7f, on.t);
-    on.Wave(28 * (comes ? 1 - 0.6f * on.t : 0.5f + 0.8f * on.t), 0xffd890, 0.6f * shown);
+    const V3 hole = { 0, 0, 1 };
+    for (i32 i = 0; i < 60; ++i) {   // it runs inward, round and round
+        TChance chance(on.seed, i);
+        const float age = whole(on.t * chance(0.8f, 1.5f) + chance());
+        const float r = wide * (comes ? 1 - age : age);
+        const float a = chance(0, 2 * PI) + age * 5;
+        on.Band([&](float s) { return around(a - 0.8f * s, r, 0.5f); }, 5, chance(2.2f, 3.6f), i % 3 == 0 ? 0x684018 : i % 3 == 1 ? 0xffe4b0 : 0xb8803c,
+                [&](float s) { return shown * sinf(age * PI) * (1 - s); }, false);
+    }
+    on.Blot(hole, wide * 0.50f, wide * 0.27f, 0x6a4420, 0.8f * shown);
+    on.Blot(hole, wide * 0.30f, wide * 0.15f, 0x2c1808, 0.95f * shown);
+    for (i32 i = 0; i < 44; ++i) {   // grains leap at the edge
+        TChance chance(on.seed + 21, i);
+        const float age = whole(on.t * chance(1.4f, 2.4f) + chance());
+        const V3 p = around(chance(0, 2 * PI), wide * chance(0.6f, 1.05f) * (1 - 0.3f * age), chance(10, 34) * 4 * age * (1 - age));
+        on.Blot(p, 2.2f, 2.2f, i % 3 ? 0xf0d090 : 0x906030, shown);
+    }
+    smoke(on, 14, { 0, 4, -1 }, 34, 26, 14, 0xd4b080, 0.45f, on.t);
 }
 
 void landMine(const TStage& on, bool comes)
@@ -1910,11 +2008,11 @@ void landMine(const TStage& on, bool comes)
     TLook look;
     look.alpha = shown;
     look.glow = 0xff4020;
-    look.glowing = 0.5f * clamp01(1 - in * 1.6f);
+    look.glowing = 0.45f * clamp01(1 - in * 2.4f);
     // It turns itself into the ground.
-    on.Solid(minePlate(), TPose().Size(21).Y(12 * (1 - in) * (1 - in)).To({ 0, 5 + 34 * (1 - easeOut(in * 1.2f)), 2 }), look);
+    on.Solid(minePlate(), TPose().Size(25).Y(7 * (1 - in) * (1 - in)).To({ 0, 5 + 34 * (1 - easeOut(in * 1.2f)), 2 }), look);
     const float blink = powf(std::max<float>(0, sinf(on.t * 19)), 6);
-    on.Star({ 0, 14 + 34 * (1 - easeOut(in * 1.2f)), 6 }, 24 * blink, 0xffb050, shown * blink);
+    on.Star({ 0, 22 + 34 * (1 - easeOut(in * 1.2f)), 6 }, 20 * blink, 0xffb050, shown * blink);
     sparks(on, 14, { 0, 3, 2 }, 60, part(on.t, 0.35f, 1.0f), 0xff9040, 1.4f);
 }
 
@@ -1941,7 +2039,7 @@ bool Knows(i32 effect)
     case eSpellEffectParalyze: case eSpellEffectAge: case eSpellEffectDeathCloud: case eSpellEffectDeathBlow:
     case eSpellEffectDrainLife: case eSpellEffectMagicChannel_Suck: case eSpellEffectMagicChannel_Spew:
     case eSpellEffectMagicDrain: case eSpellEffectMagicResistance: case eSpellEffectRegenerate: case eSpellEffectDeathStare:
-    case eSpellEffectAcidBreath: case eSpellEffectPoof:
+    case eSpellEffectAcidBreath: case eSpellEffectPoof: case eSpellEffectDecay:
         return true;
     default:
         return effect >= CHARM_BLOODLUST && effect <= CHARM_SUMMON_AIR;
@@ -2032,6 +2130,7 @@ void Paint(TLightBatch& batch, float strength, bool behind, const TCharm& charm)
     case eSpellEffectForcefield_3: forceField(on, 3, true); break;
     case eSpellEffectDispelForcefield_2: forceField(on, 2, false); break;
     case eSpellEffectDispelForcefield_3: forceField(on, 3, false); break;
+    case eSpellEffectDecay: implosion(on); break;
     case eSpellEffectQuicksand: quicksand(on, true); break;
     case eSpellEffectDispelQuicksand: quicksand(on, false); break;
     case eSpellEffectLandMine: landMine(on, true); break;

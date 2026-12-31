@@ -74,6 +74,7 @@ const TForm& cloak();
 const TForm& ballForm();
 const TForm& link();
 const TForm& minePlate();
+const TForm& clot();
 const TForm& spike();
 
 u32 blendRgb(u32 a, u32 b, float share);
