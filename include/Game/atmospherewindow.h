@@ -4,20 +4,22 @@
 #include "fixed_ints.h"
 #include "optionwindow.h"
 
-// How strong each part of the atmosphere is: Off, 1, 2 or 3 (atmosphere.h).
-// None is lit where atmosphere.ini has another strength. More Options opens it.
+// How strong each part of the atmosphere is, Off, 1, 2 or 3, in which places
+// there is any, and how spells look (atmosphere.h). No level is lit where
+// atmosphere.ini has another strength. More Options opens it.
 class TAtmosphereWindow : public TOptionWindow {
 public:
     TAtmosphereWindow();
     virtual bool LetsScreenFit() const { return true; }
 
     // Ten for each group.
-    enum EWidgetIDs { GROUP_FIRST_ID = 400, GROUP_IDS = 10 };
+    enum EWidgetIDs { PLACE_FIRST_ID = 390, GROUP_FIRST_ID = 400, GROUP_IDS = 10 };
 
 protected:
     virtual void showAll();
     virtual bool choose(i32 id);
     virtual const char* helpOf(i32 id) const;
+    virtual bool isSilent(i32 id) const;
 };
 
 #endif

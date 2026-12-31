@@ -671,7 +671,7 @@ void paintLamps(TLightBatch& batch, float strength, u32 now, float shakeX, float
 static void softenGround(Bitmap16Bit* ground)
 {
     const float soft = std::min<float>(1.0f, atmosphere::config.softEdges);
-    if (soft <= 0)
+    if (soft <= 0 || !atmosphere::In(ATMOSPHERE_BATTLE))
         return;
     const i32 EDGE = COMBAT_AREA_HEIGHT / 9;
     const i32 REACH = 2;
@@ -1178,7 +1178,7 @@ void Emit(TParticles& particles, float seconds, u32 now)
         particles.Burst(PARTICLE_EMBER, static_cast<i32>(14 * many), g_strike.hexX, g_strike.hexY,
                         60, 1.8f, 0x90b0ff, 0.9f, 0.9f, 1.4f);
     }
-    if (spellPower(now) > 0 && g_spell.count > 0) {
+    if (settings().spellLight > 0 && spellPower(now) > 0 && g_spell.count > 0) {
         // All of them in the first half of the light.
         const i32 count = std::min(g_spell.count, 1 + static_cast<i32>(
             static_cast<float>(g_spell.count) * seconds * 5 * many));
@@ -1199,6 +1199,8 @@ void Emit(TParticles& particles, float seconds, u32 now)
     }
 
     // What always hangs in the air here. About this many at a time.
+    if (!atmosphere::In(ATMOSPHERE_BATTLE))
+        return;
     EParticle kind = PARTICLE_DUST;
     u32 rgb = 0xfff0c8;
     float amount = 26;
