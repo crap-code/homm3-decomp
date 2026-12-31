@@ -285,6 +285,7 @@ struct TEffectLight {
 const u32 FIRE = 0xff8a30;
 const u32 ICE = 0x78ccff;
 const u32 HOLY = 0xffe2a0;
+const u32 SILVER = 0xe4e4ec;   // the orbs that raise the dead
 const u32 DEATH = 0x7cff80;
 const u32 MAGIC = 0xb488ff;
 
@@ -304,12 +305,12 @@ const TEffectLight g_effects[] = {
     { eSpellEffectDeathRipple, 0xff4030, 0.6f, 1000, PARTICLE_FIREFLY, 30, 0, false },
     { eSpellEffectDecay, 0xff5040, 0.7f, 800, PARTICLE_FIREFLY, 16, 0, false },
     { eSpellEffectDeathCloud, DEATH, 0.7f, 800, PARTICLE_FIREFLY, 20, 0, false },
-    { eSpellEffectAnimateDead, DEATH, 0.8f, 1000, PARTICLE_FIREFLY, 26, 0, false },
+    { eSpellEffectAnimateDead, SILVER, 0.35f, 1000, PARTICLE_FIREFLY, 26, 0, false },
     { eSpellEffectPrayer, HOLY, 0.8f, 1000, PARTICLE_FIREFLY, 24, 0, false },
     { eSpellEffectBless, HOLY, 0.8f, 1000, PARTICLE_FIREFLY, 20, 0, false },
     { eSpellEffectCure, HOLY, 0.8f, 1000, PARTICLE_FIREFLY, 20, 0, false },
-    { eSpellEffectResurrection, HOLY, 1, 1200, PARTICLE_FIREFLY, 36, 0, false },
-    { eSpellEffectSacrifice_Resurrect, HOLY, 1, 1200, PARTICLE_FIREFLY, 36, 0, false },
+    { eSpellEffectResurrection, SILVER, 0.4f, 1200, PARTICLE_FIREFLY, 36, 0, false },
+    { eSpellEffectSacrifice_Resurrect, SILVER, 0.4f, 1200, PARTICLE_FIREFLY, 36, 0, false },
     { eSpellEffectSacredBreath, HOLY, 0.9f, 1000, PARTICLE_FIREFLY, 30, 0, false },
     { eSpellEffectShield, 0x80a8ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
     { eSpellEffectAirShield, 0xc0e8ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
@@ -334,7 +335,7 @@ const TEffectLight g_effects[] = {
     { eSpellEffectSlayer, 0xffa050, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
     { eSpellEffectDeathBlow, 0xffa050, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
     { eSpellEffectSacrifice_Slay, 0xffc050, 0.9f, 800, PARTICLE_FIREFLY, 8, 0, false },
-    { eSpellEffectDrainLife, 0xff4060, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectDrainLife, 0x50f070, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
     { eSpellEffectPoison, DEATH, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
     { eSpellEffectDeathStare, DEATH, 0.4f, 800, PARTICLE_FIREFLY, 8, 0, false },
     { eSpellEffectFirewall_1, FIRE, 0.8f, 800, PARTICLE_EMBER, 16, 0, false },

@@ -474,30 +474,62 @@ void shield(const TStage& on, i32 kind)
 {
     static const u32 lights[] = { 0x5078ff, 0xd8ecff, 0xff7a28 };
     const float shown = life(on.t, 0, 0.14f, 0.86f, 1.05f);
-    const float size = std::min<float>(34.0f, on.H * 0.40f);
-    const V3 at = { on.side * on.R * 0.25f, bodyMiddle(on) + 2, on.R * 0.9f };
+    const float size = std::min<float>(30.0f, on.H * 0.36f);
+    const float near = on.R * 0.9f;
+    // In the middle of the stack, as the original's.
+    const V3 at = { 0, bodyMiddle(on) + 4 + near * DOWN / UP, near };
     on.Pool(lights[kind], 0.75f * shown);
     if (kind == 1)
-        wind(on, 26, 4, on.H * 0.95f, on.R * 1.0f, on.R * 1.35f, 0xd4e4f0, 0.75f * shown, 13);
-    if (kind == 2) {
-        tongues(on, 26, on.R * 1.15f, on.H * 0.62f, shown);
-        starfall(on, 10, 0, on.H * 1.2f, on.R * 1.3f, 0xffa040, shown, 5, 1.4f);
-    }
-    // The power of it spreads around the stack as the shield goes.
-    const float dome = part(on.t, 0.62f, 1.15f);
-    on.Halo({ 0, bodyMiddle(on), 1 }, on.H * 0.72f * easeOut(dome), lights[kind], 0.5f * sinf(dome * PI));
-    on.Wave(on.R * (0.8f + 1.0f * easeOut(dome)), lights[kind], sinf(dome * PI));
-    TPose pose = pop(on.t * 2.4f, size * (1 + 0.5f * ease(part(on.t, 0.86f, 1.05f))));
-    pose.Y(-1.5f * (1 - easeOut(on.t * 3)) + 0.30f * sinf(on.t * 7)).X(-0.12f).To(at);
+        wind(on, 16, 2, on.H * 0.75f, on.R * 1.0f, on.R * 1.2f, 0xe4eaee, 0.6f * shown, 13);
+    if (kind == 2)
+        tongues(on, 16, on.R * 0.9f, on.H * 0.62f, 0.45f * shown);
+    // The power of it spreads over the ground as the shield goes.
+    const float last = part(on.t, 0.70f, 1.15f);
+    on.Wave(on.R * (0.8f + 0.8f * easeOut(last)), lights[kind], 0.28f * sinf(last * PI));
+    TPose pose = pop(on.t * 2.4f, size);
+    pose.Size3(on.side, 1, 1);
+    pose.Y(-0.9f * on.side * (1 - easeOut(on.t * 3)) + 0.24f * sinf(on.t * 6)).X(-0.10f).To(at);
     TLook look;
     look.alpha = shown;
     look.glow = lights[kind];
-    look.glowing = 0.30f * clamp01(1 - on.t * 6) + 0.5f * part(on.t, 0.86f, 1.05f);
+    look.glowing = 0.30f * clamp01(1 - on.t * 6) + 0.25f * part(on.t, 0.90f, 1.05f);
     on.Solid(shieldForm(kind), pose, look);
-    // A star goes over the metal, from the upper left to the point.
-    const float way = part(on.t, 0.28f, 0.70f);
+    if (kind == 1 && !on.behind) {
+        // A whirl hides all of it but the head of the griffin.
+        for (i32 i = 0; i < 84; ++i) {
+            TChance chance(on.seed + 17, i);
+            const float y = powf(chance(), 0.8f);
+            const float start = chance(0, 2 * PI) + on.t * 12 * chance(0.8f, 1.2f);
+            const float wide = size * lerp(1.0f, 1.55f, sinf(powf(y, 0.7f) * PI)) * chance(0.72f, 1.05f);
+            const float lift = at.y + size * lerp(-1.05f, 0.30f, y);
+            const float a = shown * chance(0.45f, 0.95f);
+            on.Band([&](float s) {
+                const float angle = start + 2.0f * s;
+                return V3{ cosf(angle) * wide, lift - 0.16f * wide * sinf(angle), at.z + 6 };
+            }, 9, chance(1.2f, 2.6f), blendRgb(0x9ca2a6, WHITE, chance()), [&](float s) { return a * sinf(s * PI); }, i % 4 == 0);
+        }
+    }
+    if (kind == 2 && !on.behind) {
+        // Fire on both sides, and lower flames over the face of it.
+        for (i32 i = 0; i < 84; ++i) {
+            TChance chance(on.seed + 29, i);
+            const float age = whole(on.t * chance(1.8f, 3.0f) + chance());
+            const bool flank = i < 52;
+            const float x = flank ? (i % 2 ? 1.0f : -1.0f) * size * chance(0.66f, 1.12f) : size * chance(-0.62f, 0.62f);
+            const float tall = size * (flank ? 1.25f : 0.80f);
+            const float own = size * (flank ? 0.21f : 0.17f) * chance(0.8f, 1.2f) * (1.15f - 0.65f * age);
+            on.Puff(at + V3{ x * (1 - 0.12f * age), size * -0.62f + tall * age, 6 }, own, 0.4f * sinf(age * 5 + x),
+                    flame((flank ? 0.20f : 0.34f) + 0.36f * age), (flank ? 0.95f : 0.80f) * shown * sinf(powf(age, 0.6f) * PI), true, i % 3 == 0, 1.9f);
+        }
+    }
+    if (kind != 0)
+        return;
+    // One star stays at its point, and another goes up along the edge.
+    const float still = shown * (0.8f + 0.2f * sinf(on.t * 26));
+    on.Star(at + V3{ on.side * size * 0.06f, size * -0.80f, 12 }, 21 * still, WHITE, still, 0.55f);
+    const float way = part(on.t, 0.30f, 0.80f);
     const float bright = sinf(way * PI);
-    on.Star(at + V3{ size * lerp(-0.7f, 0.25f, way), size * lerp(0.9f, -0.8f, way), 12 }, 20 * bright, WHITE, bright, 0.2f);
+    on.Star(at + V3{ on.side * size * lerp(0.45f, 0.70f, way), size * lerp(-0.45f, 0.65f, way), 12 }, 14 * bright, WHITE, bright, 0.2f);
 }
 
 void backlash(const TStage& on)
@@ -506,12 +538,12 @@ void backlash(const TStage& on)
     const float hit = part(on.t, 0.20f, 0.36f);
     const float gone = part(on.t, 0.62f, 0.95f);
     const float s = on.side;
-    const V3 at = { s * on.R * 0.55f, on.H * 0.60f, on.R * 0.9f };
+    const V3 at = { s * -on.R * 0.28f, on.H * 0.76f, on.R * 0.9f };
     const V3 face = at + V3{ s * 9, 0, 8 };
     const float beat = clamp01(1 - std::abs(on.t - 0.36f) * 7);
     on.Pool(0xb088ff, 0.5f * shown + 0.6f * beat);
-    TPose pose = pop(on.t * 2.4f, std::min<float>(27.0f, on.H * 0.31f));
-    pose.Y(s * (0.75f - 0.35f * hit)).X(-0.12f).Z(-0.1f * s * beat).To(at - V3{ s * 6 * beat, 0, 0 });
+    TPose pose = pop(on.t * 2.4f, std::min<float>(23.0f, on.H * 0.27f)).Z(-0.18f * s);
+    pose.Y(s * (0.85f - 0.35f * hit)).X(-0.12f).Z(-0.1f * s * beat).To(at - V3{ s * 6 * beat, 0, 0 });
     TLook look;
     look.alpha = shown;
     look.glow = 0xc0a0ff;
@@ -538,10 +570,12 @@ void resisted(const TStage& on)
 {
     const float shown = life(on.t, 0, 0.12f, 0.85f, 1.05f);
     const float s = on.side;
-    const V3 at = { s * on.R * 0.7f, on.H * 0.55f, on.R * 0.9f };
+    const float near = on.R * 0.9f;
+    const V3 at = { s * on.R * 1.45f, bodyMiddle(on) + 17 + near * DOWN / UP, near };   // before the stack
     on.Pool(0x7898ff, 0.6f * shown);
-    TPose pose = pop(on.t * 2.4f, std::min<float>(31.0f, on.H * 0.36f));
-    pose.Y(s * 0.65f).X(-0.1f).To(at);
+    TPose pose = pop(on.t * 2.4f, std::min<float>(30.0f, on.H * 0.36f));
+    pose.Size3(s, 1, 1);
+    pose.Y(s * 0.55f).X(-0.1f).To(at);
     TLook look;
     look.alpha = shown;
     on.Solid(shieldForm(0), pose, look);
@@ -567,7 +601,8 @@ void slayer(const TStage& on)
     const float HIT = 0.40f;
     const float shown = life(on.t, 0, 0.12f, 0.80f, 1.08f);
     const float size = std::min<float>(33.0f, on.H * 0.38f);
-    const V3 at = { 4, bodyMiddle(on) + 2, on.R * 0.9f };
+    // The blow comes up from below with the shield.
+    const V3 at = { 4, bodyMiddle(on) + lerp(2, 20, ease(part(on.t, 0.18f, HIT))), on.R * 0.9f };
     const float open = easeOut(part(on.t, HIT, 1.0f));
     const float beat = on.t < HIT ? 0 : 1 - part(on.t, HIT, HIT + 0.2f);
     on.Pool(0xff5020, 0.6f * shown * part(on.t, HIT - 0.05f, HIT) + 0.8f * beat);
@@ -575,14 +610,17 @@ void slayer(const TStage& on)
     look.alpha = shown;
     if (on.t < HIT) {
         TPose pose = pop(on.t * 2.6f, size);
-        on.Solid(shieldForm(2), pose.Y(0.3f - 0.3f * part(on.t, 0, HIT)).X(-0.1f).To(at), look);
+        pose.Size3(on.side, 1, 1);
+        on.Solid(shieldForm(5), pose.Y(0.3f - 0.3f * part(on.t, 0, HIT)).X(-0.1f).To(at), look);
     } else {
         look.glow = 0xff5018;
         look.glowing = 0.45f * beat;
         for (i32 i = 0; i < 2; ++i) {
             const float s = i ? 1.0f : -1.0f;
-            TPose pose = TPose().Size(size).Y(s * 0.7f * open).Z(-s * 0.55f * open).X(0.5f * open);
-            on.Solid(shieldForm(3 + i), pose.To(at + V3{ s * (3 + 20 * open), -26 * open * open, 0 }), look);
+            // They lean apart, joined at the point a little longer.
+            TPose pose = TPose().Size(size).To({ 0, size, 0 }).Size3(on.side, 1, 1);
+            pose.Y(s * 0.25f * open).Z(-s * 0.30f * open).X(-0.1f).To({ 0, -size, 0 });
+            on.Solid(shieldForm(on.side > 0 ? 3 + i : 4 - i), pose.To(at + V3{ s * (1 + 7 * open), -5 * open * open, 0 }), look);
         }
         // The blood of a dragon burns.
         const float gush = life(on.t, HIT, HIT + 0.05f, 0.75f, 1.05f);
@@ -943,32 +981,43 @@ void eagle(const TStage& on, bool glad)
 {
     const float shown = life(on.t, 0, 0.12f, 0.86f, 1.08f);
     const float night = glad ? 0 : ease(part(on.t, 0.18f, 0.45f));
-    const float size = std::min<float>(40.0f, on.H * 0.5f);
-    const V3 at = { 0, above(on, on.H + size * 0.42f, size * 0.75f) + (glad ? 3 * sinf(on.t * 8) : -8 * night), 6 };
-    const float flap = glad ? 0.10f + 0.34f * sinf(on.t * 11) * (1 - 0.5f * part(on.t, 0.5f, 0.9f)) : lerp(0.15f, -0.62f, night);
-    const float open = easeOut(on.t * 3.2f);
+    const float size = std::min<float>(41.0f, on.H * 0.5f);
+    const V3 at = { 0, above(on, on.H - size * 0.02f, size * 0.55f) + (glad ? 1.5f * sinf(on.t * 8) : -3 * night), 6 };
+    // Joy lifts the wings, grief lets them hang: the arms a little, the long feathers far.
+    const float lift = glad ? ease(part(on.t, 0.05f, 0.36f)) : 1 - night;
+    const float beat = 0.05f * sinf(on.t * 9) * lift;
+    const float arm = lerp(-0.10f, 0.20f, lift) + beat;
+    const float hand = lerp(-0.50f, 0.34f, lift) + beat * 1.6f;
     const u32 light = glad ? 0xffd860 : blendRgb(0xffd060, 0x5860a0, night);
     on.Pool(light, 0.7f * shown * (1 - 0.4f * night));
     if (glad)
-        on.Dot(at, size * 2.2f, size * 1.2f, 0xffc850, 0.4f * shown);
+        on.Dot(at, size * 1.9f, size * 1.0f, 0xffc850, 0.22f * shown);
     TLook look;
     look.alpha = shown;
-    look.tint = blendRgb(WHITE, 0x3c3a48, night);
-    look.glow = 0xffd870;
-    look.glowing = glad ? 0.12f : 0;
-    const TPose body = TPose().Size(size).Y(0.15f * sinf(on.t * 5)).X(-0.05f - 0.2f * night);
+    look.tint = blendRgb(WHITE, 0x46424c, night);
+    look.glow = 0xffa010;
+    look.glowing = 0.10f * (1 - night);
+    // The original's looks aside, against the way of the stack.
+    const float turn = 0.12f * sinf(on.t * 5);
     for (i32 i = 0; i < 2; ++i) {
         const float s = i ? -1.0f : 1.0f;
-        TPose wing = TPose().Size3(s, 1, 1).Y(-s * 1.1f * (1 - open)).Z(s * flap);
-        wing.at = { s * 0.10f, 0.16f, -0.05f };
-        wing.Size(size).X(-0.05f).To({ 0, 0, 0 });
-        wing.at = wing.at * size;
-        on.Solid(eagleWing(), wing.To(at), look);
+        for (i32 joint = 0; joint < 2; ++joint) {
+            TPose wing;
+            if (joint == 0)
+                wing.Z(hand).To(EAGLE_WRIST);
+            wing.Z(arm).To({ 0.10f, 0.17f, -0.03f });
+            // Mirrored, and turned with the body.
+            wing.a.x *= s; wing.b.x *= s; wing.c.x *= s; wing.at.x *= s;
+            wing.Y(turn).X(-0.05f);
+            wing.Size(size);
+            wing.at = wing.at * size;
+            on.Solid(joint == 0 ? eagleHand() : eagleWing(), wing.To(at), look);
+        }
     }
-    TPose place = body;
-    on.Solid(eagleBody(), place.To(at), look);
+    TPose body = TPose().Size(size).Size3(on.side, 1, 1);
+    on.Solid(eagleBody(), body.Y(turn).X(-0.05f - 0.1f * night).To(at), look);
     if (glad) {
-        starfall(on, 30, on.H * 0.98f, 0, on.R * 1.25f, 0xffee80, shown * part(on.t, 0.15f, 0.35f), 14, 1.1f);
+        starfall(on, 90, on.H * 0.98f, 0, on.R * 0.72f, 0xffe850, shown * part(on.t, 0.12f, 0.35f), 15, 0.8f);
         return;
     }
     // Black feathers rain from the wings, so many that they hide the stack, and
@@ -979,13 +1028,13 @@ void eagle(const TStage& on, bool glad)
         TChance chance(on.seed, i);
         const float age = whole(on.t * chance(1.0f, 1.7f) + chance());
         const float a = shown * night * std::min<float>(1.0f, sinf(age * PI) * 2.2f) * (age < front * 1.1f ? 1 : 0);
-        const V3 p = around(chance(0, 2 * PI) + sinf(age * 6) * 0.25f, on.R * sqrtf(chance(0.05f, 1.35f)), lerp(on.H * 1.05f, -2, age));
+        const V3 p = around(chance(0, 2 * PI) + sinf(age * 6) * 0.25f, on.R * sqrtf(chance(0.02f, 0.62f)), lerp(on.H * 0.84f, -2, age));
         if (a <= 0 || !on.Here(p.z))
             continue;
-        const float turn = sinf(on.t * 6 + chance(0, 6)) * 0.32f;
-        const float length = chance(10, 19);
-        on.batch.Turned(on.X(p), on.Y(p), 4.6f, length, turn, lightColor(i % 6 == 0 ? 0x383848 : 0x050508, a * on.strength));
-        on.batch.Turned(on.X(p), on.Y(p), 3.0f, length * 0.85f, turn, lightColor(i % 6 == 0 ? 0x4c4c60 : 0x08080c, a * on.strength));
+        const float lean = sinf(on.t * 6 + chance(0, 6)) * 0.07f;
+        const float length = chance(9, 18);
+        on.batch.Turned(on.X(p), on.Y(p), 2.8f, length, lean, lightColor(i % 6 == 0 ? 0x383848 : 0x050508, a * on.strength));
+        on.batch.Turned(on.X(p), on.Y(p), 1.9f, length * 0.85f, lean, lightColor(i % 6 == 0 ? 0x4c4c60 : 0x08080c, a * on.strength));
     }
     for (i32 i = 0; i < 12; ++i) {
         TChance chance(on.seed + 1, i);
@@ -1231,17 +1280,39 @@ void hypnotize(const TStage& on)
         const float s = (static_cast<float>(i) + 0.4f) / LINKS;
         on.Solid(link(), TPose().Size(4.6f).Y(i % 2 ? 1.25f : 0.25f).Z(angle).To(pin + down * ((rope - size) * s)), look);
     }
-    const float spin = on.t * 13;
-    const TDye dye = [&](V3 p, V3) {
-        const float r = acosf(std::max<float>(-1.0f, std::min<float>(1.0f, p.z)));
-        const float a = atan2f(p.y, p.x);
-        const float wave = sinf(2 * a - 7.5f * r + 0.5f);
-        return TInk{ blendRgb(0x10081c, 0xf8f4ff, ease(wave * 1.6f + 0.5f)), 1 };
-    };
-    look.dye = &dye;
-    look.glow = 0xc0a0ff;
-    look.glowing = 0.06f;
-    on.Solid(ballForm(), TPose().Z(spin).Size(size).X(0.35f).Z(angle).To(ballAt), look);
+    if (on.Here(ballAt.z)) {
+        // The spiral is wound and turns as in the original: outward with the clock,
+        // turning against it. The mesh lies along its arms, or they would be ragged.
+        const i32 RINGS = 18;
+        const i32 ARM = 5;
+        const i32 AROUND = 4 * (ARM + 1);
+        const float spin = on.t * 4.1f + on.side * angle;
+        platform::OverlayPoint net[2][AROUND + 1];
+        on.batch.Use(LIGHT_PLAIN, platform::overlayBlends);
+        for (i32 ring = 0; ring <= RINGS + 1; ++ring) {
+            const float v = std::min<float>(1.0f, static_cast<float>(ring) / RINGS);   // the last is the soft outline
+            const float r = sinf(v * PI / 2);
+            const float reach = ring > RINGS ? size + 1.0f : size * r;
+            const float soft = std::min<float>(0.35f, 0.4f / (size * r + 0.1f));
+            for (i32 i = 0; i <= AROUND; ++i) {
+                const i32 column = i % AROUND;
+                const bool dark = column / (ARM + 1) % 2 != 0;
+                const float inside = lerp(soft, PI / 2 - soft, static_cast<float>(column % (ARM + 1)) / ARM);
+                const float a = spin - 8.0f * r - static_cast<float>(column / (ARM + 1)) * PI / 2 - inside;
+                const float x = on.side * cosf(a);
+                const float y = sinf(a);
+                const float lit = std::max<float>(0, r * (-0.50f * x + 0.62f * y) + 0.60f * cosf(v * PI / 2));
+                const u32 rgb = scaleRgb(dark ? 0x0c0c0e : 0xf8f8f8, 0.66f + 0.40f * lit);
+                net[1][i] = corner(on.X(ballAt) + reach * x, on.Y(ballAt) - reach * y, 0, 0,
+                                   lightColor(rgb, ring > RINGS ? 0 : shown * on.strength));
+            }
+            for (i32 i = 0; ring > 0 && i < AROUND; ++i) {
+                const platform::OverlayPoint quad[4] = { net[0][i], net[0][i + 1], net[1][i], net[1][i + 1] };
+                on.batch.Quad(quad);
+            }
+            std::copy(net[1], net[1] + AROUND + 1, net[0]);
+        }
+    }
     on.Star(ballAt + V3{ -size * 0.4f, size * 0.5f, size }, 11 + 4 * sinf(on.t * 30), WHITE, 0.9f * shown);
 }
 
@@ -1300,59 +1371,91 @@ void blind(const TStage& on)
 
 enum EOrb { ORB_LIFE, ORB_BONES, ORB_OFFERING, ORB_DRAIN, ORB_HEAL };
 
-// Light and dark turn into each other, and the stack stands inside.
+// The shades of the original's sprites. Those that raise the dead are gray, all three.
+struct TOrbInk { u32 bright[2]; u32 dark[2]; u32 light; };
+const TOrbInk g_grayOrb = { { 0x8c8c8e, 0xdcdcde }, { 0x3a3638, 0x807a7e }, 0xe4e4ec };
+const TOrbInk g_greenOrb = { { 0x46b846, 0xbcecbc }, { 0x184c18, 0x42a83a }, 0x50f070 };
+const TOrbInk g_blueOrb = { { 0x4a6cc0, 0xb4ccff }, { 0x000004, 0x21397b }, 0x6088ff };
+
+// Light and dark turn into each other, and the stack stands inside. As in the
+// original they go against the clock, and are mirrored if the stack looks to the left.
 void orb(const TStage& on, EOrb kind)
 {
-    static const u32 brights[] = { 0xfcf8f0, 0xe0dcb8, 0xffe0a0, 0x80f890, 0x90c0ff };
-    static const u32 darks[] = { 0x4c4c58, 0x201828, 0x6c1c14, 0x0c5820, 0x0a1440 };
-    static const u32 lights[] = { 0xffecb0, 0xa8d070, 0xffa050, 0x50f070, 0x70a0ff };
+    const bool swirls = kind == ORB_DRAIN || kind == ORB_HEAL;
+    const TOrbInk& ink = kind == ORB_DRAIN ? g_greenOrb : kind == ORB_HEAL ? g_blueOrb : g_grayOrb;
     const float shown = life(on.t, 0, 0.18f, 0.76f, 1.08f);
     const float size = std::max<float>(on.H * 0.60f, on.R * 1.05f) * (0.75f + 0.25f * spring(on.t * 2.2f)) * (1 + 0.25f * ease(part(on.t, 0.76f, 1.08f)));
     const V3 at = { 0, bodyMiddle(on) + 2, 0 };
-    const float turn = (kind == ORB_DRAIN ? -7.0f : 7.0f) * on.t;
-    const float twist = kind == ORB_DRAIN || kind == ORB_HEAL ? 3.4f : 0.9f;
-    on.Pool(lights[kind], 0.95f * shown, 1.1f);
+    on.Pool(ink.light, 0.5f * shown, 1.1f);
     if (kind == ORB_LIFE || kind == ORB_OFFERING) {
-        on.Beam(0, -1, on.R * 1.2f, lights[kind], 0.42f * shown);
-        on.Beam(0, 1, on.R * 0.5f, 0xfff8e0, 0.20f * shown);
+        on.Beam(0, -1, on.R * 1.2f, ink.light, 0.30f * shown);
+        on.Beam(0, 1, on.R * 0.5f, WHITE, 0.14f * shown);
     }
     if (kind == ORB_BONES)
-        smoke(on, 18, { 0, 0, 0 }, on.R * 1.5f, on.H * 0.6f, 26, 0x18301c, 0.75f, on.t);
-    const TDye dye = [&](V3 p, V3 facing) {
-        const float r = std::min<float>(1.0f, sqrtf(p.x * p.x + p.y * p.y));
-        const float a = atan2f(p.y, p.x) + turn + twist * r;
-        const float x = r * cosf(a);
-        const float y = r * sinf(a);
-        // The line between the two is made of two half circles.
-        const float upper = 0.5f - sqrtf(x * x + (y - 0.5f) * (y - 0.5f));
-        const float lower = 0.5f - sqrtf(x * x + (y + 0.5f) * (y + 0.5f));
-        const float in = upper > 0 ? upper : lower > 0 ? -lower : x;
-        const float cloud = 0.13f * sinf(x * 7 + on.t * 5) * cosf(y * 6 - on.t * 4);
-        // Clear in the middle, so that the stack is seen; dense at the edge.
-        return TInk{ blendRgb(darks[kind], brights[kind], ease((in + cloud) * 5 + 0.5f)), static_cast<float>(0.46f + 0.54f * powf(1 - facing.x, 1.4f)) };
-    };
-    TLook look;
-    look.alpha = shown;
-    look.parted = true;
-    look.dye = &dye;
-    look.glow = lights[kind];
-    look.glowing = 0.08f + 0.5f * part(on.t, 0.78f, 1.05f);
-    // The far half is seen from within: the same ball turned about.
-    TPose pose = TPose().Size(size);
-    if (on.behind)
-        pose.Size3(1, 1, 1);
-    on.Solid(ballForm(), pose.To(at), look);
-    on.Halo(at + V3{ 0, 0, 1 }, size * 1.02f, lights[kind], 0.55f * shown);
-    for (i32 i = 0; i < 2; ++i) {
-        const float a = -turn + static_cast<float>(i) * PI + 0.6f;
-        on.Star(at + V3{ cosf(a) * size * 0.6f, sinf(a) * size * 0.6f, size * 0.8f }, 20 + 8 * sinf(on.t * 20 + a), WHITE, shown, 0.3f);
+        smoke(on, 18, { 0, 0, 0 }, on.R * 1.5f, on.H * 0.6f, 26, 0x1c1a1e, 0.75f, on.t);
+
+    // The mesh lies along the line between the two, so that the line is sharp.
+    const i32 RINGS = 20;
+    const i32 HALF = 20;
+    const i32 AROUND = 2 * (HALF + 1);
+    const float turn = (-163 + 406 * on.t) * PI / 180;
+    // The swirl unwinds, and winds up again the other way.
+    const float twist = swirls ? (0.48f - on.t) * (on.t < 0.48f ? 10.2f : 17.0f) : 0.0f;
+    const float flash = 0.30f * part(on.t, 0.78f, 1.05f);
+    platform::OverlayPoint net[2][AROUND + 1];
+    on.batch.Use(LIGHT_PLAIN, platform::overlayBlends);
+    for (i32 ring = 0; ring <= RINGS + 1; ++ring) {
+        // The last ring is the soft outline.
+        const float v = std::min<float>(1.0f, static_cast<float>(ring) / RINGS);
+        const float r = sinf(v * PI / 2);
+        const float reach = ring > RINGS ? size + 1.0f : size * r;
+        const float near = cosf(v * PI / 2);
+        const float soft = std::min<float>(0.3f, 0.5f / (size * r + 0.1f));
+        const float line = turn + twist * (1 - r) + PI - v * PI / 2;
+        const float clear = ring > RINGS ? 0 : on.behind ? 0.55f : lerp(0.88f, 0.46f, near);
+        for (i32 i = 0; i <= AROUND; ++i) {
+            const i32 column = i % AROUND;
+            const bool dark = column > HALF;
+            const float u = static_cast<float>(column % (HALF + 1)) / HALF;
+            const float inside = lerp(soft, PI - soft, u);   // from the line, within its half
+            const float a = line - inside - (dark ? PI : 0);
+            const float x = r * cosf(a);
+            const float y = r * sinf(a);
+            // Veins, that go with the swirl.
+            const float px = r * cosf(a - turn - twist * (1 - r));
+            const float py = r * sinf(a - turn - twist * (1 - r));
+            const float bent = 1.6f * sinf(3.1f * py + 2.2f * px + (dark ? 2.0f : 0.0f));
+            const float vein = 0.5f + 0.5f * sinf(7.0f * px + bent + on.t * 2) * cosf(5.0f * py - bent * 0.7f);
+            const u32* const pair = dark ? ink.dark : ink.bright;
+            u32 rgb = blendRgb(pair[0], pair[1], vein);
+            if (swirls && !dark)   // the bright rim of the arm
+                rgb = blendRgb(rgb, WHITE, 0.85f * powf(1 - u, 7) * std::min<float>(1.0f, fabsf(twist)));
+            const float lit = std::max<float>(0, -0.50f * x + 0.62f * y + 0.60f * near);
+            rgb = blendRgb(scaleRgb(rgb, 0.84f + 0.24f * lit), WHITE, flash);
+            net[1][i] = corner(on.X(at) + on.side * reach * cosf(a), on.Y(at) - reach * sinf(a), 0, 0,
+                               lightColor(rgb, clear * shown * on.strength));
+        }
+        for (i32 i = 0; ring > 0 && i < AROUND; ++i) {
+            const platform::OverlayPoint quad[4] = { net[0][i], net[0][i + 1], net[1][i], net[1][i + 1] };
+            on.batch.Quad(quad);
+        }
+        std::copy(net[1], net[1] + AROUND + 1, net[0]);
     }
+
+    on.Halo(at + V3{ 0, 0, 1 }, size * 1.02f, ink.light, 0.30f * shown);
+    // One star stays, the other comes from the middle and goes over it to the edge.
+    const float way = part(on.t, 0.13f, 0.68f);
+    const float glint = 0.8f + 0.2f * sinf(on.t * 20);
+    const V3 front = at + V3{ 0, 0, 1 };
+    on.Star(front + V3{ on.side * size * -0.45f, size * 0.42f, 0 }, 17 * glint, WHITE, shown, 0.3f);
+    on.Star(front + V3{ on.side * size * lerp(0.30f, -0.95f, way), size * (0.62f * sinf(way * PI) - 0.10f), 0 },
+            (18 + 14 * sinf(way * PI)) * glint, WHITE, shown * (1 - part(on.t, 0.66f, 0.76f)), 0.45f);
     if (kind == ORB_DRAIN || kind == ORB_BONES)
-        starfall(on, 16, 0, on.H * 1.2f, on.R * 1.4f, lights[kind], shown, 7, 1.0f);
+        starfall(on, 16, 0, on.H * 1.2f, on.R * 1.4f, ink.light, shown, 7, 1.0f);
     else
-        starfall(on, 20, 0, on.H * 1.5f, on.R * 1.3f, blendRgb(lights[kind], WHITE, 0.4f), shown, 9, 1.0f);
+        starfall(on, 20, 0, on.H * 1.5f, on.R * 1.3f, blendRgb(ink.light, WHITE, 0.4f), shown, 9, 1.0f);
     const float burst = part(on.t, 0.78f, 1.3f);
-    on.Wave(on.R * (0.8f + 1.5f * easeOut(burst)), lights[kind], sinf(burst * PI));
+    on.Wave(on.R * (0.8f + 1.5f * easeOut(burst)), ink.light, sinf(burst * PI));
 }
 
 void antiMagic(const TStage& on)

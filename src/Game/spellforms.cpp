@@ -135,58 +135,219 @@ static TForm leaf(float length, float half, float thick, u32 root, u32 tip, floa
     return m;
 }
 
-// Half its width at this height: 0 at the top, 1 at the point.
-static float shieldHalf(float v) { return v < 0.42f ? 0.80f - 0.05f * sinf(v / 0.42f * PI) : 0.80f * sqrtf(c01(1 - powf((v - 0.42f) / 0.58f, 2.1f))); }
-static V3 shieldAt(float u, float v)   // u -1 to 1
+// ---- The shield of the original's sprites: a broad steel frame with a peak and two
+// horns, and in it a sunken field with a griffin in relief.
+// Made of double for the same reason as V3.
+struct TFlat {
+    TFlat(double x, double y) : x(static_cast<float>(x)), y(static_cast<float>(y)) {}
+    float x, y;
+};
+static TFlat curve(const vector<TFlat>& p, float t)   // through all the points
 {
-    const float x = u * shieldHalf(v);
-    const float top = v < 0.01f ? 0.09f * (1 - std::abs(std::abs(u) * 2 - 1)) * 0 : 0;
-    return { x, 1 - 2 * v + top + 0.13f * (1 - v) * (std::abs(u) < 0.5f ? 1 - 2 * std::abs(u) : (std::abs(u) - 0.5f) * 1.1f), 0.30f * (1 - x * x) };
+    const i32 n = static_cast<i32>(p.size()) - 1;
+    t = c01(t) * n;
+    const i32 i = std::min<float>(n - 1, static_cast<i32>(t));
+    const float k = t - i;
+    const TFlat b = p[i], c = p[i + 1];
+    const TFlat a = i > 0 ? p[i - 1] : TFlat{ 2 * b.x - c.x, 2 * b.y - c.y };
+    const TFlat d = i + 2 <= n ? p[i + 2] : TFlat{ 2 * c.x - b.x, 2 * c.y - b.y };
+    const auto mix = [k](float e, float f, float g, float h) {
+        return static_cast<float>(f + 0.5f * k * (g - e + k * (2 * e - 5 * f + 4 * g - h + k * (3 * (f - g) + h - e))));
+    };
+    return { mix(a.x, b.x, c.x, d.x), mix(a.y, b.y, c.y, d.y) };
+}
+// Its right half: from the peak to the horn, and down to the point.
+static const vector<TFlat> OUT_TOP = { { 0, 1 }, { 0.10f, 0.865f }, { 0.22f, 0.77f }, { 0.44f, 0.715f }, { 0.66f, 0.72f }, { 0.86f, 0.75f } };
+static const vector<TFlat> OUT_SIDE = { { 0.86f, 0.75f }, { 0.76f, 0.52f }, { 0.69f, 0.23f }, { 0.645f, -0.13f }, { 0.585f, -0.43f }, { 0.46f, -0.68f }, { 0.25f, -0.87f }, { 0, -1 } };
+static const vector<TFlat> IN_TOP = { { 0, 0.66f }, { 0.08f, 0.575f }, { 0.17f, 0.525f }, { 0.30f, 0.495f }, { 0.42f, 0.495f }, { 0.54f, 0.505f } };
+static const vector<TFlat> IN_SIDE = { { 0.54f, 0.505f }, { 0.505f, 0.33f }, { 0.475f, 0.12f }, { 0.44f, -0.14f }, { 0.385f, -0.39f }, { 0.29f, -0.57f }, { 0.15f, -0.70f }, { 0, -0.78f } };
+static float bulge(float x) { return 0.16f * (1 - x * x); }
+// All around: 0 the peak, 0.2 the right horn, 0.5 the point, 0.8 the left horn.
+static TFlat frameAt(float u, float across)
+{
+    const bool left = u > 0.5f;
+    if (left) u = 1 - u;
+    const bool top = u < 0.2f;
+    const float t = top ? u / 0.2f : (u - 0.2f) / 0.3f;
+    const TFlat o = curve(top ? OUT_TOP : OUT_SIDE, t), i = curve(top ? IN_TOP : IN_SIDE, t);
+    const float x = o.x + (i.x - o.x) * across;
+    return { left ? -x : x, o.y + (i.y - o.y) * across };
+}
+static float table(const float* v, i32 n, float t) { t = c01(t) * n; const i32 i = std::min<float>(n - 1, static_cast<i32>(t)); return v[i] + (v[i + 1] - v[i]) * (t - i); }
+
+// A figure in relief is made of limbs that are round and get thinner.
+struct TLimb {
+    TLimb(double ax, double ay, double bx, double by, double ar, double br, u32 rgb)
+        : ax(static_cast<float>(ax)), ay(static_cast<float>(ay)), bx(static_cast<float>(bx)), by(static_cast<float>(by)),
+          ar(static_cast<float>(ar)), br(static_cast<float>(br)), rgb(rgb) {}
+    float ax, ay, bx, by, ar, br;
+    u32 rgb;
+};
+static float limbFar(const TLimb& l, float x, float y, float& r)
+{
+    const float dx = l.bx - l.ax, dy = l.by - l.ay;
+    const float t = c01(((x - l.ax) * dx + (y - l.ay) * dy) / (dx * dx + dy * dy + 1e-6f));
+    r = l.ar + (l.br - l.ar) * t;
+    const float ex = x - l.ax - dx * t, ey = y - l.ay - dy * t;
+    return sqrtf(ex * ex + ey * ey);
+}
+static float wingInside(const vector<TFlat>& p, float x, float y)   // above 0 within
+{
+    float least = 9; bool in = false;
+    for (size_t i = 0, j = p.size() - 1; i < p.size(); j = i++) {
+        float r;
+        least = std::min<float>(least, limbFar({ p[j].x, p[j].y, p[i].x, p[i].y, 0, 0, 0 }, x, y, r));
+        if ((p[i].y > y) != (p[j].y > y) && x < (p[j].x - p[i].x) * (y - p[i].y) / (p[j].y - p[i].y) + p[i].x) in = !in;
+    }
+    return in ? least : -least;
+}
+struct TRelief { float high; u32 rgb; };
+static TRelief relief(const vector<TLimb>& limbs, const vector<TFlat>& wing, u32 wingRgb, u32 field, float x, float y)
+{
+    TRelief out = { 0, field };
+    if (!wing.empty()) {
+        const float in = wingInside(wing, x, y), cover = ss(-0.012f, 0.015f, in);
+        out.rgb = scaleRgb(field, 1 - 0.55f * ss(-0.07f, 0, in));   // the figure's shadow
+        // The skin hangs in folds between the fingers of the wing.
+        const float fold = 0.5f + 0.5f * cosf(atan2f(y - wing[1].y, x - wing[1].x) * 15);
+        out.high = cover * 0.045f + 0.02f * cover * fold;
+        out.rgb = blendRgb(out.rgb, scaleRgb(wingRgb, 0.72f + 0.42f * fold), cover);
+    }
+    for (const TLimb& l : limbs) {
+        float r; const float far = limbFar(l, x, y, r);
+        out.rgb = scaleRgb(out.rgb, 1 - 0.38f * ss(r + 0.045f, r, far) * (far > r - 0.02f ? 1 : 0));
+        const float cover = ss(r + 0.016f, r - 0.016f, far);
+        const float round = sqrtf(c01(1 - far * far / (r * r)));
+        out.high = std::max<float>(out.high, cover * (0.05f + 0.8f * r * round));
+        out.rgb = blendRgb(out.rgb, scaleRgb(l.rgb, 0.55f + 0.60f * round), cover);
+    }
+    return out;
 }
 const TForm& shieldForm(i32 kind)
 {
-    static TForm made[5];
+    static TForm made[6];
     TForm& m = made[kind];
     if (!m.sides.empty()) return m;
-    const u32 field[] = { 0x2434b8, 0x54687c, 0xb01c10, 0x8c2a1c, 0x8c2a1c };
+    const i32 like = kind > 2 ? 3 : kind;   // the slayer's is another one
+    const u32 fields[] = { 0x2620a0, 0x22221f, 0xc80c04, 0xb8948a };
+    const u32 bones[] = { 0xc88c50, 0xf4ac24, 0xf06420, 0x1c1a1e };
+    const u32 skins[] = { 0x745868, 0xa87420, 0xe04812, 0x000000 };
+    const u32 steels[] = { 0x829496, 0x7c8a90, 0x9a8a5c, 0xa8b0b6 }, darks[] = { 0x3c464a, 0x3c444c, 0x4c3a28, 0x868e94 };
+    const u32 edges[] = { 0x6e3426, 0x74362a, 0x60302a, 0x6c5424 }, lips[] = { 0xc4b8a4, 0xc0b4a4, 0xc0bcb0, 0x6e5a30 };
+    const u32 bone = bones[like];
+    vector<TLimb> limbs;
+    vector<TFlat> wing;
+    if (like < 3) {
+        wing = { { -0.03f, 0.47f }, { -0.24f, 0.28f }, { -0.33f, 0.08f }, { -0.40f, -0.12f }, { -0.27f, -0.05f }, { -0.14f, -0.05f }, { 0.04f, -0.05f }, { 0.11f, 0.08f }, { 0.07f, 0.28f } };
+        limbs = {
+            { -0.13f, -0.36f, -0.23f, -0.26f, 0.018f, 0.022f, bone }, { -0.23f, -0.26f, -0.30f, -0.18f, 0.030f, 0.036f, bone },    // the tail
+            { 0.04f, -0.36f, 0.12f, -0.50f, 0.050f, 0.028f, bone }, { 0.12f, -0.50f, 0.18f, -0.53f, 0.030f, 0.022f, bone },
+            { 0.10f, -0.04f, 0.05f, -0.26f, 0.085f, 0.105f, blendRgb(bone, skins[like], 0.35f) },
+            { -0.02f, -0.26f, -0.07f, -0.40f, 0.095f, 0.050f, bone }, { -0.07f, -0.40f, -0.09f, -0.54f, 0.040f, 0.032f, bone },
+            { -0.09f, -0.54f, 0.00f, -0.62f, 0.034f, 0.026f, bone },
+            { 0.12f, -0.12f, 0.27f, -0.15f, 0.048f, 0.034f, bone }, { 0.27f, -0.15f, 0.31f, -0.22f, 0.030f, 0.018f, bone },
+            { 0.18f, -0.04f, 0.30f, -0.05f, 0.050f, 0.036f, bone }, { 0.30f, -0.05f, 0.395f, 0.07f, 0.034f, 0.024f, bone },
+            { -0.24f, 0.27f, -0.11f, 0.12f, 0.026f, 0.026f, bone }, { -0.11f, 0.12f, 0.09f, 0.02f, 0.026f, 0.036f, bone },         // the wing's arm
+            { 0.10f, 0.20f, 0.155f, 0.01f, 0.062f, 0.092f, bone },
+            { 0.08f, 0.31f, 0.06f, 0.40f, 0.030f, 0.010f, bone }, { 0.09f, 0.28f, 0.16f, 0.275f, 0.080f, 0.064f, bone },
+            { 0.19f, 0.285f, 0.260f, 0.262f, 0.040f, 0.028f, blendRgb(bone, 0xffffff, 0.15f) }, { 0.260f, 0.262f, 0.268f, 0.195f, 0.026f, 0.008f, bone },
+            { 0.19f, 0.215f, 0.235f, 0.200f, 0.018f, 0.008f, 0x3a2010 },
+            { 0.145f, 0.300f, 0.180f, 0.296f, 0.017f, 0.012f, 0x100804 }
+        };
+    } else {   // a black dragon with white spines and a gold throat
+        const u32 spine = 0xe8e4e0, gold = 0xd89a34;
+        for (i32 i = 0; i < 5; ++i) limbs.push_back({ -0.08f - 0.03f * i, 0.24f - 0.13f * i, -0.26f - 0.03f * i, 0.40f - 0.15f * i, 0.022f, 0.005f, spine });
+        limbs.insert(limbs.end(), {
+            { 0.02f, 0.16f, -0.12f, -0.16f, 0.120f, 0.130f, bone }, { -0.12f, -0.16f, -0.08f, -0.52f, 0.130f, 0.120f, bone },
+            { 0.10f, 0.04f, 0.02f, -0.18f, 0.030f, 0.040f, gold }, { 0.02f, -0.18f, 0.05f, -0.50f, 0.040f, 0.045f, gold },
+            { 0.03f, 0.22f, 0.16f, 0.17f, 0.105f, 0.080f, bone }, { 0.16f, 0.17f, 0.36f, 0.09f, 0.062f, 0.034f, bone },
+            { 0.12f, 0.09f, 0.29f, -0.02f, 0.040f, 0.020f, bone }, { 0.00f, 0.28f, -0.09f, 0.44f, 0.036f, 0.012f, spine },
+            { 0.13f, 0.20f, 0.17f, 0.185f, 0.022f, 0.016f, 0xff2010 },
+            { 0.28f, 0.06f, 0.27f, 0.01f, 0.014f, 0.006f, spine }, { 0.21f, 0.05f, 0.20f, 0.01f, 0.014f, 0.006f, spine }
+        });
+    }
+    // The thin ones would break up on the mesh of the field: they are cords.
     const float from = kind == 4 ? 0.0f : -1.0f, to = kind == 3 ? 0.0f : 1.0f;
-    const auto jag = [&](float u, float v) {   // a torn edge where it is cloven
-        return kind < 3 ? u : u + (std::abs(u) < 0.05f ? 0.12f * sinf(v * 31) : 0);
+    for (size_t i = 0; i < limbs.size();) {
+        const TLimb l = limbs[i];
+        if (std::max<float>(l.ar, l.br) > 0.052f) { ++i; continue; }
+        limbs.erase(limbs.begin() + static_cast<std::ptrdiff_t>(i));
+        const float middle = (l.ax + l.bx) / 2;
+        if (middle < from || middle > to) continue;
+        const float up = l.ar < 0.02f || like == 3 ? 0.085f : 0.05f;
+        const V3 a = { l.ax, l.ay, bulge(l.ax) - 0.03f + up }, b = { l.bx, l.by, bulge(l.bx) - 0.03f + up };
+        m.Add(tube({ a, (a + b) * 0.5f, b }, l.ar, l.br, 5, l.rgb, 0.35f), TPose());
+        m.Add(ball(5, 3, l.rgb, 0.35f), TPose().Size(l.br).To(b));
+    }
+    const auto at = [&](float u, float v) {
+        const float y0 = 0.505f - 1.285f * v, a = std::abs(from + (to - from) * u);
+        float w = 0;   // half of the field at this height
+        for (i32 i = 0; i < 7; ++i)
+            if (y0 <= IN_SIDE[i].y && y0 >= IN_SIDE[i + 1].y) w = IN_SIDE[i].x + (IN_SIDE[i + 1].x - IN_SIDE[i].x) * (IN_SIDE[i].y - y0) / (IN_SIDE[i].y - IN_SIDE[i + 1].y);
+        const float x = a * w;
+        float lift = 0;   // the peak of its upper edge
+        if (v < 0.4f) lift = (curve(IN_TOP, a).y - 0.505f) * (1 - v / 0.4f) * (1 - v / 0.4f);
+        return TFlat{ from + (to - from) * u < 0 ? -x : x, y0 + lift };
     };
-    for (i32 back = 0; back < 2; ++back)
-        m.Add(sheet(12, 14, false, [&](float u, float v) {
-            const V3 p = shieldAt(jag(from + (to - from) * u, v), std::min<float>(v, 0.995f)) - V3{ 0, 0, back ? 0.07f : 0.0f };
-            return TSpot{ p, p + V3{ 0, 0, back ? 1.0f : -1.0f } };
-        }, [&](float u, float v) {
-            if (back) return 0x5a4028u;
-            const float x = from + (to - from) * u;
-            return blendRgb(field[kind], 0xffffff, 0.10f * (1 - v) + 0.06f * (x < 0));
-        }, back ? 0.1f : 0.45f), TPose());
-    vector<V3> rim;
-    if (kind != 4) for (i32 i = 0; i <= 14; ++i) rim.push_back(shieldAt(-1, 0.995f * (14 - i) / 14));
-    const float a = kind == 4 ? 0.0f : -1.0f, b = kind == 3 ? 0.0f : 1.0f;
-    for (i32 i = 1; i < 8; ++i) rim.push_back(shieldAt(a + (b - a) * i / 8, 0));
-    if (kind != 3) for (i32 i = 0; i <= 14; ++i) rim.push_back(shieldAt(1, 0.995f * i / 14));
-    m.Add(tube(rim, 0.085f, 0.085f, 7, kind == 2 ? 0xc8b48c : 0xcad0da, 1), TPose());
-    // A gold lion would be a smear at this size: a lozenge with four arms stands for it.
-    if (kind < 3) {
-        for (i32 i = 0; i < 4; ++i)
-            m.Add(leaf(i == 2 ? 0.74f : i ? 0.46f : 0.52f, 0.15f, 0.06f, 0xffc848, 0xf0a020, 0.9f, true),
-                  TPose().Z(i * PI / 2).To({ 0, 0.12f, 0.33f }));
-        m.Add(blob({ 0.16f, 0.16f, 0.10f }, 0xffd868, 1), TPose().To({ 0, 0.12f, 0.35f }));
+    m.Add(sheet(kind > 2 && kind < 5 ? 14 : 28, 30, false, [&](float u, float v) {
+        const TFlat p = at(u, v);
+        const V3 spot = { p.x, p.y, bulge(p.x) - 0.055f + relief(limbs, wing, 0, 0, p.x, p.y).high };
+        return TSpot{ spot, spot - V3{ 0, 0, 1 } };
+    }, [&](float u, float v) {
+        const TFlat p = at(u, v);
+        const u32 field = blendRgb(fields[like], like == 3 ? 0x5c4640 : 0x000000, (like == 3 ? 0.8f : 0.4f) * c01(0.5f - 0.5f * sinf(p.x * 9 + 2 * sinf(p.y * 7))));
+        return relief(limbs, wing, skins[like], field, p.x, p.y).rgb;
+    }, 0.15f), TPose());
+    // The frame, over the edge of the field.
+    static const float across[] = { 0, 0.05f, 0.13f, 0.32f, 0.52f, 0.72f, 0.86f, 0.94f, 1.03f };
+    static const float raised[] = { -0.06f, 0.005f, 0.04f, 0.055f, 0.06f, 0.055f, 0.045f, 0.05f, -0.06f };
+    const float start = kind == 3 ? 0.5f : 0, length = kind == 3 || kind == 4 ? 0.5f : 1;
+    m.Add(sheet(length < 1 ? 15 : 30, 8, false, [&](float u, float v) {
+        const TFlat p = frameAt(start + length * u, table(across, 8, v));
+        const V3 spot = { p.x, p.y, bulge(p.x) + table(raised, 8, v) };
+        return TSpot{ spot, spot - V3{ 0, 0, 1 } };
+    }, [&](float u, float v) {
+        const TFlat p = frameAt(start + length * u, 0.5f);
+        if (v < 0.15f) return edges[like];
+        if (v > 0.95f) return scaleRgb(darks[like], 0.35f);
+        if (v > 0.80f) return lips[like];
+        // Old steel: bright and dull plates, and rust toward the point.
+        const float plate = ss(-0.25f, 0.25f, sinf(p.x * 6.2f + 1.1f) * cosf(p.y * 3.4f - 0.6f) + (p.y > 0.7f && std::abs(p.x) < 0.35f ? 0.7f : 0));
+        const u32 steel = blendRgb(darks[like], like == 2 ? 0xb4a872 : like == 3 ? 0xd4dce2 : 0xa9bebf, plate);
+        return blendRgb(blendRgb(steel, steels[like], 0.15f), 0x74503e, (like == 3 ? 0.0f : 0.55f) * ss(-0.35f, -0.85f, p.y - 0.3f * p.x));
+    }, 0.40f), TPose());
+    for (i32 i = 0; i < 18; ++i) {
+        const float u = (i + 0.5f) / 18;
+        if (u < start || u > start + length) continue;
+        const TFlat p = frameAt(u, 0.48f);
+        m.Add(ball(4, 3, like == 2 ? 0xd8c890 : 0xdce8e8, 0.8f), TPose().Size(0.026f).To({ p.x, p.y, bulge(p.x) + 0.065f }));
     }
     m.Join();
     return m;
 }
-const TForm& buckler()
+const TForm& buckler()   // a steel dome with two crossed straps of leather and brass
 {
     static TForm m;
     if (m.sides.empty()) {
-        const TForm dish = lathe({ { 0, 0.34f, 0 }, { 0.16f, 0.32f, 0 }, { 0.22f, 0.24f, 0 }, { 0.5f, 0.17f, 0 }, { 0.8f, 0.06f, 0 }, { 0.97f, -0.06f, 0 } }, 28, 0xc8965c, 1);
+        const TForm dish = lathe({ { 0, 0.44f, 0 }, { 0.12f, 0.435f, 0 }, { 0.26f, 0.41f, 0 }, { 0.4f, 0.36f, 0 }, { 0.54f, 0.29f, 0 }, { 0.68f, 0.20f, 0 }, { 0.8f, 0.10f, 0 }, { 0.83f, 0.05f, 0 }, { 0.98f, 0.01f, 0 }, { 1, -0.05f, 0 } }, 36, 0xa8a89c, 0.75f);
         m.Add(dish, TPose().X(PI / 2));
-        vector<V3> rim; for (i32 i = 0; i <= 28; ++i) rim.push_back({ cosf(i * PI / 14), sinf(i * PI / 14), -0.06f });
-        m.Add(tube(rim, 0.075f, 0.075f, 7, 0xe8c890, 1), TPose());
-        for (i32 i = 0; i < 8; ++i) m.Add(blob({ 0.06f, 0.06f, 0.06f }, 0xfff0c0, 1, 8, 5), TPose().To({ 0.7f * cosf(i * PI / 4), 0.7f * sinf(i * PI / 4), 0.12f }));
+        m.Paint([](V3 p, V3) {
+            const float r = sqrtf(p.x * p.x + p.y * p.y);
+            if (r > 0.82f) return blendRgb(0x5e5e58, 0xa8a89e, ss(-0.4f, 0.8f, p.y));
+            // The sky above in it, the dark ground below.
+            return blendRgb(blendRgb(0x2c2824, 0x98907c, ss(-0.55f, 0.05f, p.y)), 0xe4e4dc, 0.6f * ss(0.45f, 0.1f, sqrtf((p.x + 0.2f) * (p.x + 0.2f) + (p.y - 0.4f) * (p.y - 0.4f))));
+        });
+        const auto dome = [](float r) { return static_cast<float>(0.45f * sqrtf(c01(1 - r * r * 0.96f)) + 0.012f); };
+        for (i32 i = 0; i < 2; ++i)
+            m.Add(sheet(2, 16, false, [&](float u, float v) {
+                const float a = (v * 2 - 1) * 0.985f, b = (u * 2 - 1) * (0.085f + 0.05f * a * a);
+                const V3 p = { b, a, dome(sqrtf(a * a + b * b)) };
+                return TSpot{ p, { 0, 0, -1 } };
+            }, [](float, float v) { return blendRgb(0xb06e2c, 0x6a3c14, ss(0.45f, 0.1f, v)); }, 0.5f), TPose().Z(i * PI / 2));
+        for (i32 i = 0; i < 12; ++i) {
+            const float a = (i + 0.5f) * PI / 6;
+            m.Add(ball(6, 4, 0x4c4844, 0.8f), TPose().Size(0.04f).To({ 0.9f * cosf(a), 0.9f * sinf(a), 0.05f }));
+        }
         m.Join();
     }
     return m;
@@ -223,32 +384,84 @@ const TForm& horseshoe(bool gold)   // open upward
     }
     return m;
 }
+// ---- The eagle of the original's sprites: a cast one of old gold, its breast to the
+// player, its head turned aside, and every feather by itself.
+static const u32 FEATHER_DARK = 0x462806, FEATHER = 0xd0902c, FEATHER_LIT = 0xffe088;
+static TForm feather(float length, float half, u32 rgb, i32 down = 5)   // stands on 0
+{
+    return sheet(4, down, true, [=](float u, float v) {
+        const float a = u * 2 * PI, w = half * (0.55f + 0.45f * ss(0, 0.5f, v)) * sqrtf(c01(1.02f - powf(v, 7)));
+        return TSpot{ { cosf(a) * w, v * length, sinf(a) * half * 0.75f * (1 - 0.6f * v) }, { 0, v * length, 0 } };
+    }, [=](float u, float v) {   // cast metal: one side of the ridge is lit, the other goes under the next
+        const float ridge = 0.5f - 0.5f * cosf(u * 2 * PI);
+        const u32 own = blendRgb(FEATHER_DARK, rgb, 0.45f + 0.55f * v);
+        return ridge < 0.5f ? blendRgb(FEATHER_DARK, own, ridge * 2) : blendRgb(own, FEATHER_LIT, (ridge - 0.5f) * 2 * (0.25f + 0.55f * v));
+    }, 0.7f);
+}
+static void fan(TForm& m, i32 count, V3 from, V3 to, float turnFrom, float turnTo, float longFrom, float longTo, float half, u32 rgb)
+{
+    for (i32 i = 0; i < count; ++i) {
+        const float k = count > 1 ? static_cast<float>(i) / (count - 1) : 0;
+        // Angles count from straight right, and those below it are negative.
+        m.Add(feather(longFrom + (longTo - longFrom) * k, half, i % 2 ? rgb : scaleRgb(rgb, 0.88f)),
+              TPose().Z(turnFrom + (turnTo - turnFrom) * k - PI / 2).To(from + (to - from) * k + V3{ 0, 0, 0.003f * i }));
+    }
+}
 const TForm& eagleBody()
 {
     static TForm m;
     if (m.sides.empty()) {
-        const u32 g = 0xe8ac3c;
-        m.Add(blob({ 0.17f, 0.32f, 0.16f }, g, 0.9f), TPose());
-        m.Add(blob({ 0.10f, 0.16f, 0.10f }, 0xf4c050, 0.9f), TPose().Z(-0.25f).To({ 0.03f, 0.33f, 0.03f }));
-        m.Add(blob({ 0.095f, 0.085f, 0.09f }, 0xffd060, 1), TPose().To({ 0.08f, 0.47f, 0.05f }));
-        m.Add(tube({ { 0.14f, 0.48f, 0.06f }, { 0.22f, 0.47f, 0.07f }, { 0.25f, 0.42f, 0.07f } }, 0.045f, 0.005f, 6, 0xfff0a0, 1), TPose());
-        for (i32 i = -2; i <= 2; ++i) m.Add(leaf(0.42f, 0.06f, 0.025f, 0xc88828, 0xffd060, 0.9f, true), TPose().Z(PI + i * 0.2f).To({ 0, -0.2f, -0.04f }));
-        for (i32 i = -1; i <= 1; i += 2) m.Add(tube({ { i * 0.07f, -0.25f, 0.06f }, { i * 0.09f, -0.38f, 0.1f }, { i * 0.09f, -0.44f, 0.16f } }, 0.03f, 0.012f, 5, 0xfff0a0, 1), TPose());
+        // The tail opens like a fan.
+        for (i32 i = -5; i <= 5; ++i)
+            m.Add(feather(0.42f - 0.0035f * i * i, 0.040f, FEATHER), TPose().Z(PI + i * 0.165f).To({ i * 0.012f, -0.15f, -0.05f - 0.004f * std::abs(i) }));
+        for (i32 i = -3; i <= 3; ++i)
+            m.Add(feather(0.21f, 0.036f, FEATHER, 4), TPose().Z(PI + i * 0.22f).To({ i * 0.014f, -0.15f, 0.0f }));
+        TForm trunk = lathe({ { 0.03f, 0.42f, 0 }, { 0.090f, 0.37f, 0 }, { 0.092f, 0.31f, 0 }, { 0.115f, 0.25f, 0 }, { 0.165f, 0.19f, 0 }, { 0.185f, 0.10f, 0 }, { 0.175f, 0.0f, 0 },
+            { 0.14f, -0.10f, 0 }, { 0.10f, -0.18f, 0 }, { 0.06f, -0.24f, 0 }, { 0.01f, -0.27f, 0 } }, 18, 0x8a6024, 0.6f);
+        for (TForm::TCorner& c : trunk.corners) c.at.z *= 0.6f;
+        m.Add(trunk, TPose());
+        // Plumage in rows that part down the middle, the upper over the lower.
+        for (i32 row = 0; row < 8; ++row) {
+            const float y = -0.10f + 0.066f * row, wide = row < 2 ? 0.09f + 0.035f * row : row < 5 ? 0.15f : 0.15f - 0.032f * (row - 4);
+            const i32 pairs = row < 6 ? 3 : 2;
+            for (i32 i = 0; i < pairs * 2; ++i) {
+                const float side = i % 2 ? 1.0f : -1.0f, x = side * wide * (i / 2 + 0.42f) / pairs;
+                const float z = 0.105f * sqrtf(c01(1 - x * x / 0.036f)) - (row > 5 ? 0.030f : 0.0f);
+                m.Add(feather(row > 4 ? 0.12f : 0.105f, 0.030f, i % 4 < 2 ? 0xe0ac4c : FEATHER, 3), TPose().Z(PI + side * 0.10f + x * 1.2f).X(0.12f).To({ x, y, z + 0.004f * row }));
+            }
+        }
+        for (i32 i = 0; i < 5; ++i)   // the neck
+            m.Add(feather(0.20f, 0.028f, i == 3 ? FEATHER_LIT : 0xd8a444, 4), TPose().Z(PI - 0.10f * (i - 2)).To({ 0.034f * (i - 2), 0.41f, 0.078f - 0.012f * (i - 2) * (i - 2) }));
+        m.Add(blob({ 0.096f, 0.070f, 0.078f }, 0xb88434, 0.7f), TPose().To({ -0.005f, 0.415f, 0.02f }));
+        m.Add(blob({ 0.066f, 0.052f, 0.056f }, 0xc08a38, 0.7f), TPose().Z(0.25f).To({ -0.075f, 0.395f, 0.035f }));
+        m.Add(tube({ { -0.10f, 0.435f, 0.06f }, { -0.03f, 0.470f, 0.05f }, { 0.055f, 0.462f, 0.03f } }, 0.018f, 0.020f, 6, 0x6a4418, 0.5f), TPose());   // the brow
+        m.Add(tube({ { -0.10f, 0.400f, 0.035f }, { -0.155f, 0.392f, 0.04f }, { -0.200f, 0.365f, 0.04f }, { -0.222f, 0.325f, 0.04f } }, 0.044f, 0.010f, 7, 0xd8a440, 0.7f), TPose());
+        m.Add(blob({ 0.013f, 0.013f, 0.013f }, 0x0c0804, 0.3f, 6, 5), TPose().To({ -0.075f, 0.415f, 0.090f }));
         m.Join();
     }
     return m;
 }
-const TForm& eagleWing()   // the right one, from its joint at 0
+const TForm& eagleWing()   // the right one as far as its wrist, from its joint at 0
 {
     static TForm m;
     if (m.sides.empty()) {
-        m.Add(tube({ { 0, 0, 0 }, { 0.22f, 0.15f, 0 }, { 0.5f, 0.2f, 0 }, { 0.8f, 0.14f, 0 }, { 0.98f, 0.05f, 0 } }, 0.085f, 0.03f, 7, 0xf4bc48, 0.9f), TPose());
-        for (i32 i = 0; i < 11; ++i) {
-            const float k = i / 10.0f;
-            const float x = 0.04f + 0.92f * k, y = 0.2f * sinf(k * PI * 0.9f);
-            m.Add(leaf(0.40f + 0.28f * k, 0.062f, 0.018f, 0xc08020, 0xffd468, 0.9f, true), TPose().Z(-PI + 0.12f + 1.15f * k * k).To({ x, y, -0.02f - 0.004f * i }));
-            if (i < 10) m.Add(leaf(0.24f + 0.10f * k, 0.055f, 0.02f, 0xe0a030, 0xffe088, 0.9f, true), TPose().Z(-PI + 0.12f + 1.1f * k * k).To({ x, y + 0.02f, 0.035f }));
-        }
+        const V3 wrist = EAGLE_WRIST;
+        fan(m, 10, { 0.00f, -0.02f, -0.03f }, wrist + V3{ 0.01f, -0.02f, -0.03f }, -1.72f, -0.98f, 0.42f, 0.52f, 0.032f, FEATHER);
+        fan(m, 9, { 0.00f, 0.00f, 0.00f }, wrist + V3{ 0.01f, 0.00f, 0.00f }, -1.70f, -0.93f, 0.28f, 0.33f, 0.031f, 0xd8a040);
+        fan(m, 9, { 0.00f, 0.02f, 0.025f }, wrist + V3{ 0.01f, 0.02f, 0.025f }, -1.66f, -0.88f, 0.16f, 0.20f, 0.029f, 0xecb850);
+        fan(m, 9, { -0.02f, 0.035f, 0.045f }, wrist + V3{ 0.03f, 0.04f, 0.045f }, -1.30f, -0.60f, 0.085f, 0.10f, 0.025f, 0xf0c460);
+        m.Add(tube({ { -0.05f, 0.00f, 0.02f }, { 0.08f, 0.028f, 0.02f }, { 0.22f, 0.040f, 0.02f }, wrist + V3{ 0, 0.008f, 0.02f }, wrist + V3{ 0.05f, -0.01f, 0.01f } }, 0.036f, 0.024f, 6, 0xd8a444, 0.6f), TPose());
+        m.Join();
+    }
+    return m;
+}
+const TForm& eagleHand()   // the long feathers, from the wrist at 0
+{
+    static TForm m;
+    if (m.sides.empty()) {
+        fan(m, 5, { 0.01f, -0.045f, -0.045f }, { 0.03f, -0.03f, -0.035f }, -1.38f, -0.88f, 0.51f, 0.58f, 0.030f, FEATHER);
+        fan(m, 6, { 0.03f, -0.025f, -0.02f }, { 0.03f, 0.01f, -0.01f }, -0.76f, -0.12f, 0.60f, 0.50f, 0.026f, FEATHER);
+        fan(m, 8, { 0.00f, -0.03f, 0.005f }, { 0.02f, 0.01f, 0.015f }, -1.25f, -0.12f, 0.29f, 0.26f, 0.029f, 0xd8a040);
         m.Join();
     }
     return m;
