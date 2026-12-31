@@ -33,6 +33,9 @@ public:
         DEFAULT_WAIT_POINTER = 2
     };
 
+    // How often the pointer is looked at and drawn, in milliseconds.
+    enum { POINTER_PERIOD = 8 };
+
     mouseManager();
     virtual i32 Open(i32 newPriority);
     virtual void Close();

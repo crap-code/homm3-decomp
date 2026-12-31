@@ -556,11 +556,6 @@ bool ScrollsByStick()
     return g_held;
 }
 
-i32 PointerPeriod()
-{
-    return platform::gamepad == platform::Gamepad::Leads ? platform::kGamepadPeriod : platform::kMousePeriod;
-}
-
 void LetEscapeClose(button* close)
 {
     if (platform::gamepad != platform::Gamepad::None)

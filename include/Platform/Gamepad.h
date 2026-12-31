@@ -26,17 +26,12 @@ namespace platform {
 //
 //     None --connected--> Rests --button or stick--> Leads
 //      ^                    ^                          |
-//      |                    +-----mouse----------------+
+//      |                    +-----mouse or keyboard----+
 //      +--gone------------- either
 //
-// While it leads the game draws its pointer more often: Complete did it 30
-// times a second, and a stick's pointer is to move with every picture of a
-// 60 Hz screen. While there is one, the windows that only Return closes take
-// Escape too.
+// While there is one, the windows that only Return closes take Escape too.
 enum class Gamepad { None, Rests, Leads };
 inline Gamepad gamepad = Gamepad::None;
-const i32 kMousePeriod = 33;  // milliseconds
-const i32 kGamepadPeriod = 8;
 
 // Characters of the private use area that a gamepad's keys type (Keyboard.h),
 // for what a keyboard has no key for.
