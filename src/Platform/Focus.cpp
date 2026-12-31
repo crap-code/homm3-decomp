@@ -195,8 +195,9 @@ void keep(const Give& give)
 //     arrows            the next thing in that direction
 //     Return, Space     press it
 //
-// Until Tab the keys are the game's, and so they are again after the mouse has
-// moved. Where a window offers a choice an arrow does what Tab does, too.
+// Until then the keys are the game's, and so they are again after the mouse has
+// moved. An arrow begins as Tab does where the window has no use for it, and
+// where it offers a choice the arrow also makes that at once.
 //
 // On the battlefield Tab, Space, up and down have uses of their own. There left
 // and right begin, and Tab and Space stay the game's.
@@ -254,10 +255,18 @@ bool takesKeyDown(const std::string& name, bool repeats, const Give& give)
         const i32 way = isModifierDown(modifierShift) ? -1 : 1;
         return waits(repeats) || stepInOrder(way, give);
     }
-    const bool isArrow = std::any_of(std::begin(kArrows), std::end(kArrows),
-                                     [&name](const Arrow& arrow) { return name == arrow.name; });
+    const Arrow* const pressed = std::find_if(std::begin(kArrows), std::end(kArrows),
+                                              [&name](const Arrow& arrow) { return name == arrow.name; });
+    const bool isArrow = pressed != std::end(kArrows);
     const bool begins = points ? name == "Left" || name == "Right"
                                : isArrow && arrowsLead && arrowsLead();
+    // The first one only shows where the focus is.
+    if (!focusLeads && !begins && !points && isArrow && arrowIsFree && arrowIsFree(pressed->dx, pressed->dy)) {
+        if (!start(give))
+            return false;
+        g_steppedAt = host::ticks();
+        return true;
+    }
     if (!focusLeads && !(begins && start(give)))
         return false;
     const bool types = fieldTakes && fieldTakes(FieldKey::Text);

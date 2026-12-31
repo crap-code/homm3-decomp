@@ -63,6 +63,10 @@ inline bool (*fieldTakes)(FieldKey key) = nullptr;
 // focus, as Tab does, and makes the choice at once.
 inline bool (*arrowsLead)() = nullptr;
 
+// The window itself does nothing with the arrow key in this direction, so that it
+// gives the window its focus, as Tab does. One of dx and dy is 1 or -1.
+inline bool (*arrowIsFree)(i32 dx, i32 dy) = nullptr;
+
 // The battlefield: it has no focus, but the arrows point at its hexes and
 // buttons, and Return clicks there. Its other keys stay its own.
 inline bool (*arrowsPoint)() = nullptr;

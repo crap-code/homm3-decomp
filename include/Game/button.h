@@ -83,6 +83,7 @@ public:
     void set_hotkey(i32 code);
     void remove_hotkey(i32 index);
     void clear_hotkeys();
+    bool has_hotkey(i32 code) const;
 
 protected:
     // The only override of widget slot 12 in the image.
@@ -111,6 +112,14 @@ inline void button::remove_hotkey(i32 index)
 {
     if (static_cast<u32>(index) < hotKeyCodes.size())
         hotKeyCodes.erase(hotKeyCodes.begin() + index);
+}
+
+inline bool button::has_hotkey(i32 code) const
+{
+    for (i32 own : hotKeyCodes)
+        if (own == code)
+            return true;
+    return false;
 }
 
 inline void button::clear_hotkeys()

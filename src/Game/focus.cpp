@@ -31,6 +31,7 @@
 #include "kb.h"
 #include "kbwin.h"
 #include "levelupwindow.h"
+#include "multiplayerwindow.h"
 #include "mainmenu.h"
 #include "mousemgr.h"
 #include "overview.h"
@@ -42,6 +43,7 @@
 #include "singleselectionwindow.h"
 #include "slider.h"
 #include "soundmgr.h"
+#include "spellbookwindow.h"
 #include "strip.h"
 #include "swapmgr.h"
 #include "systemoptionswindow.h"
@@ -797,6 +799,10 @@ const widget* focused(heroWindow& window, const Rows& rows)
     const widget* item = focusOf(window).item;
     if (rows.has(item) && rows.chosenItem())
         return rows.chosenItem();
+    for (const Choice& choice : { freeChoice(window), costlyChoice(window) }) {
+        if (choice.chosen >= 0 && choice.has(item))
+            return choice.items[choice.chosen];
+    }
     for (const widget* at = window.headWidget; at; at = at->nextWidget) {
         if (at != item)
             continue;
@@ -1203,8 +1209,9 @@ platform::FocusStep focusFrom(i32 dx, i32 dy)
     return focusOn(*window, to, false, shapes.buildings);
 }
 
-// The things as they are read. Of a list or a volume only the chosen one
-// counts, as the arrows go through those.
+// The things as they are read. Of a list, a volume or a choice only the chosen
+// one counts, as the arrows go through those. So the focus is never on one
+// option while another one is chosen.
 //
 //     [1] [2]   [3]
 //     [4]  [list]  [6]
@@ -1219,9 +1226,12 @@ std::vector<const widget*> readingOrder(heroWindow& window, const Rows& rows, co
     };
     if (!rows.items.empty())
         keepOne(rows.items, rows.chosenItem() ? rows.chosenItem() : rows.items[0]);
-    for (const Choice& volume : shapes.volumes) {
-        if (!volume.items.empty())
-            keepOne(volume.items, volume.items[volume.chosen < 0 ? 0 : volume.chosen]);
+    std::vector<Choice> choices = shapes.volumes;
+    choices.push_back(freeChoice(window));
+    choices.push_back(costlyChoice(window));
+    for (const Choice& choice : choices) {
+        if (!choice.items.empty())
+            keepOne(choice.items, choice.items[choice.chosen < 0 ? 0 : choice.chosen]);
     }
     const auto middle = [&](const widget* item) {
         const Box box = boxOf(shapes, item);
@@ -1286,6 +1296,27 @@ bool offersChoice()
     heroWindow* window = focusWindow();
     return window && (freeChoice(*window).items.size() > 1
                       || (dynamic_cast<TTavernWindow*>(window) && costlyChoice(*window).items.size() > 1));
+}
+
+// The original's arrow keys stay: those of lists, sliders, text fields and the
+// spell book, up and down for the next town, left and right for the backpack.
+bool isArrowFree(i32 dx, i32 dy)
+{
+    heroWindow* window = focusWindow();
+    if (!window || typedField(*window) || dynamic_cast<TSingleSelectionWindow*>(window)
+        || dynamic_cast<TSpellbookWindow*>(window) || dynamic_cast<TMultiPlayerWindow*>(window)
+        || (isTown(*window) && dy))
+        return false;
+    const i32 key = dx < 0 ? KEYCODE_LEFT : dx > 0 ? KEYCODE_RIGHT : dy < 0 ? KEYCODE_UP : KEYCODE_DOWN;
+    for (const widget* at = window->headWidget; at; at = at->nextWidget) {
+        if (!usable(at) || !(at->status & widget::WIDGET_DRAWN))
+            continue;
+        const slider* bar = dynamic_cast<const slider*>(at);
+        const button* pressed = dynamic_cast<const button*>(at);
+        if ((bar && bar->TakesKeys()) || (pressed && pressed->has_hotkey(key)))
+            return false;
+    }
+    return true;
 }
 
 platform::FocusPress pressNow()
@@ -1401,6 +1432,7 @@ void OfferFocus(bool offer)
     platform::fieldTakes = offer ? fieldTakesKey : nullptr;
     platform::focusFrame = offer ? frameNow : nullptr;
     platform::arrowsLead = offer ? offersChoice : nullptr;
+    platform::arrowIsFree = offer ? isArrowFree : nullptr;
     platform::arrowsPoint = offer ? isBattle : nullptr;
 }
 
