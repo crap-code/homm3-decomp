@@ -13,9 +13,8 @@ Docker. On the SD card:
 
 Start it from the homebrew menu opened over a game (hold R), not from the album.
 
-A finger on the touch screen is the mouse with its left button. Held at the
-picture's edge it scrolls the map. A touch on the black bars beside the picture
-does nothing. The controllers work [as on a computer](porting.md#gamepads), with
+The touch screen works [as elsewhere](porting.md#touch-screens). A touch on black
+bars beside the picture does nothing. The controllers work [as on a computer](porting.md#gamepads), with
 A to click and B to go back; a single Joy-Con held sideways does nothing. SDL
 also reads a mouse and a keyboard on the console's
 USB ports, which has not been tried.
