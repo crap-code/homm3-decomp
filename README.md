@@ -1,4 +1,9 @@
-# Heroes of Might and Magic III: New World
+# Heroes of Might and Magic III: New World for the Switch
+
+This fork adds a Nintendo Switch version to
+[New World](https://github.com/sushi-shi/homm3-decomp/tree/new-world), and new ways
+to play and to look at the game on every system. Its branch is `nw/switch`; the
+[list of what it adds](#what-this-fork-adds) is below.
 
 Heroes III Complete 4.0 for Windows, Linux, the Mac and the browser: one
 program over SDL3 and FFmpeg, built from the reconstructed C++ source. The game
@@ -7,6 +12,21 @@ switch between ten languages while playing. Network games do not work yet.
 
 You need your own copy of Heroes III Complete, from GOG or Steam. The maps,
 graphics and sound come from there.
+
+## What this fork adds
+
+- [Nintendo Switch](docs/switch.md): a homebrew program with the console's
+  controllers, touch screen and keyboard
+- [Gamepads](docs/porting.md#gamepads), [touch screens](docs/porting.md#touch-screens)
+  and every window by the keyboard
+- A screen as wide as the display, up to 1400 x 600, and maps, heroes and battles
+  that move by the pixel
+- [Atmosphere](docs/porting.md#atmosphere): light, shadows, weather, the hour of the
+  day and newly drawn spells, over the original's pictures
+- Scenario and saved game lists that open faster, and custom campaigns on Windows
+
+[More Options](docs/porting.md#more-options) in the game turns most of the new looks
+on and off. They change no rule of the game, and maps and saved games stay the same.
 
 ## Branches
 
@@ -23,7 +43,11 @@ engine-complete-4.0
     |
     | merge
     v
-new-world (you are here)
+new-world
+    |
+    | rebase
+    v
+nw/switch (you are here, in the fork crap-code/homm3-decomp)
 ```
 
 An **export** generates the whole branch from the one above it, so nobody edits
@@ -33,21 +57,37 @@ branch began; nothing is carried along it any more.
 | Branch | Contents |
 | --- | --- |
 | [`decomp-complete-4.0`](https://github.com/sushi-shi/homm3-decomp/tree/decomp-complete-4.0) | The reconstruction of Complete 4.0, the English version that GOG sells, with its evidence and tools. The game is identical to the original. |
-| [`source-complete-4.0`](https://github.com/sushi-shi/homm3-decomp/tree/source-complete-4.0) | The same source without the tools. It still builds the identical game. It is the repository's default branch. |
+| [`source-complete-4.0`](https://github.com/sushi-shi/homm3-decomp/tree/source-complete-4.0) | The same source without the tools. It still builds the identical game. It is the default branch of sushi-shi's repository. |
 | [`engine-complete-4.0`](https://github.com/sushi-shi/homm3-decomp/tree/engine-complete-4.0) | Small C++ improvements and optional bug fixes. The game plays the same, and saves and maps stay compatible. |
-| `new-world` | Large refactors and the port to Windows, Linux, the Mac and the browser |
+| [`new-world`](https://github.com/sushi-shi/homm3-decomp/tree/new-world) | Large refactors and the port to Windows, Linux, the Mac and the browser |
+| `nw/switch` | `new-world` with the Switch version and the additions above. It is the default branch of this fork. |
 | [`decomp-sod-chs-3.1`](https://github.com/sushi-shi/homm3-decomp/tree/decomp-sod-chs-3.1) | The reconstruction of Shadow of Death 3.1, the Simplified Chinese version from July 2000. It helped to find the source of Complete. The work on it has ended. |
 | [`decomp-loki-1.0`](https://github.com/sushi-shi/homm3-decomp/tree/decomp-loki-1.0) | The reconstruction of the map editor in Loki's Linux version. It is identical to the original. |
 
 A change starts on the branch that owns it and follows the solid arrows from there.
 [How changes move between branches](https://github.com/sushi-shi/homm3-decomp/blob/decomp-complete-4.0/docs/tooling/ripple.md)
 
+## Play on the Switch
+
+You need a console that runs homebrew, and [Docker](https://www.docker.com) to build
+the program:
+
+```sh
+git clone https://github.com/crap-code/homm3-decomp
+cd homm3-decomp
+tools/switch/build.sh
+```
+
+Copy `build/switch/Game/homm3.nro` to `/switch/homm3/` on the SD card, with the
+folders `Data`, `Maps` and `Mp3` of your game beside it.
+[More about the Switch version](docs/switch.md)
+
 ## Play on Linux
 
 With [Nix](https://nixos.org/download):
 
 ```sh
-nix run github:sushi-shi/homm3-decomp/new-world#play -- /path/to/Heroes3
+nix run 'github:crap-code/homm3-decomp?ref=nw/switch#play' -- /path/to/Heroes3
 ```
 
 The path is the installed game's folder, the one with `Data`, `Maps` and `MP3`.
@@ -75,7 +115,7 @@ This version is new and has hardly been played on Windows yet.
 Build the program on Linux or in WSL, with Nix:
 
 ```sh
-nix build github:sushi-shi/homm3-decomp/new-world#windows
+nix build 'github:crap-code/homm3-decomp?ref=nw/switch#windows'
 ```
 
 Copy `result/bin/Heroes III.exe` and the `licences` folder beside it
@@ -102,7 +142,7 @@ You need Apple's command line tools (`xcode-select --install`),
 [CMake](https://cmake.org) and [Ninja](https://ninja-build.org):
 
 ```sh
-git clone --branch new-world https://github.com/sushi-shi/homm3-decomp
+git clone https://github.com/crap-code/homm3-decomp
 cd homm3-decomp
 tools/mac/build.sh
 open "build/mac/Game/Heroes III.app"
@@ -118,7 +158,7 @@ settings and recorded sessions are in `~/Library/Application Support/homm3`.
 On Linux or in WSL, with Nix:
 
 ```sh
-git clone --branch new-world https://github.com/sushi-shi/homm3-decomp
+git clone https://github.com/crap-code/homm3-decomp
 cd homm3-decomp
 HOMM3_DATA=/path/to/Heroes3 nix run .#wasm
 nix develop .#wasm -c node web/serve.mjs build/wasm/Game
@@ -221,8 +261,9 @@ says how to build the original editors.
 
 ## Contributing
 
-Send large refactors and work on the platforms to `new-world`
-(`gh pr create --base new-world`). Say which systems you tested and how you
+Send work on the Switch and on the additions of this fork to `nw/switch`
+(`gh pr create --repo crap-code/homm3-decomp --base nw/switch`), and large refactors
+and work on the other platforms to sushi-shi's `new-world`. Say which systems you tested and how you
 checked that the game still behaves the same. [AGENTS.md](AGENTS.md) has the
 rules.
 
@@ -231,4 +272,4 @@ rules.
 | [`decomp-complete-4.0`](https://github.com/sushi-shi/homm3-decomp/tree/decomp-complete-4.0) | Mistakes in the reconstruction |
 | [`engine-complete-4.0`](https://github.com/sushi-shi/homm3-decomp/tree/engine-complete-4.0) | Small C++ improvements and optional bug fixes |
 
-Both reach this branch by merges.
+Both reach `new-world` by merges, and this branch is rebased onto it.
