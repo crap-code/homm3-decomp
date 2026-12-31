@@ -5,10 +5,17 @@ the original gameplay. Check the behavior that a change could affect.
 For example, keep the order of random draws when reorganizing combat
 code and preserve the on-disk field widths when porting save readers.
 
-GitHub's default branch is the generated `source-complete-4.0`, so name this
-one in a clone (`git clone --branch new-world`) and in a pull request
-(`gh pr create --base new-world`). `Fixes #N` closes no issue from here: close
-it by hand when the change is merged.
+This is `nw/switch`, the default branch of the fork `crap-code/homm3-decomp`:
+sushi-shi's `new-world` with the Nintendo Switch version and the features that the
+[README](README.md#what-this-fork-adds) lists. Pull requests to the fork go to
+`nw/switch`.
+
+- Keep `new-world` in the fork an exact copy of sushi-shi's, with no commits of its
+  own. Bring its news here by a rebase of `nw/switch` onto it, and push that with
+  `--force-with-lease`. Keep a backup branch of the state before.
+- The new looks stay behind their options ([More Options](docs/porting.md#more-options)),
+  and none of them may change a rule, a random draw or a saved game.
+- A change to the game also needs a Switch build (`tools/switch/build.sh`).
 
 - The game is one program for Windows, Linux, the Mac and the browser, over
   SDL3 and FFmpeg ([docs/porting.md](docs/porting.md)). Keep it one flow:
@@ -36,8 +43,8 @@ it by hand when the change is merged.
   `engine-complete-4.0`. A reconstruction error belongs on
   `decomp-complete-4.0`. Keep `source-complete-4.0` as the generated
   reference for the original game.
-- Merge `engine-complete-4.0` into this branch with
+- sushi-shi merges `engine-complete-4.0` into `new-world`, never into this branch, with
   [`homm3 ripple merge new-world`](https://github.com/sushi-shi/homm3-decomp/blob/decomp-complete-4.0/docs/tooling/ripple.md#merge)
-  from a checkout of `decomp-complete-4.0`. This branch keeps its own
+  from a checkout of `decomp-complete-4.0`. `new-world` and this branch keep their own
   `README.md` and `AGENTS.md`. Adapt upstream fixes to the refactored code.
   Never regenerate this branch.
