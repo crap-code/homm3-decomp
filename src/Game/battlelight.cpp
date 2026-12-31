@@ -21,6 +21,7 @@
 #include "screen.h"
 #include "shadowmask.h"
 #include "spelleffect_type.h"
+#include "spellcharms.h"
 #include "spellshow.h"
 #include "terrain_type.h"
 #include "wingraph.h"
@@ -301,7 +302,7 @@ const TEffectLight g_effects[] = {
     { eSpellEffectMagicBolt_Burst, MAGIC, 0.9f, 650, PARTICLE_EMBER, 24, 0.2f, false },
     { eSpellEffectDisruptiveRay_Burst, MAGIC, 0.8f, 650, PARTICLE_EMBER, 20, 0, false },
     { eSpellEffectDeathRipple, 0xff4030, 0.6f, 1000, PARTICLE_FIREFLY, 30, 0, false },
-    { eSpellEffectDecay, MAGIC, 0.7f, 800, PARTICLE_FIREFLY, 16, 0, false },
+    { eSpellEffectDecay, 0xff5040, 0.7f, 800, PARTICLE_FIREFLY, 16, 0, false },
     { eSpellEffectDeathCloud, DEATH, 0.7f, 800, PARTICLE_FIREFLY, 20, 0, false },
     { eSpellEffectAnimateDead, DEATH, 0.8f, 1000, PARTICLE_FIREFLY, 26, 0, false },
     { eSpellEffectPrayer, HOLY, 0.8f, 1000, PARTICLE_FIREFLY, 24, 0, false },
@@ -309,10 +310,126 @@ const TEffectLight g_effects[] = {
     { eSpellEffectCure, HOLY, 0.8f, 1000, PARTICLE_FIREFLY, 20, 0, false },
     { eSpellEffectResurrection, HOLY, 1, 1200, PARTICLE_FIREFLY, 36, 0, false },
     { eSpellEffectSacrifice_Resurrect, HOLY, 1, 1200, PARTICLE_FIREFLY, 36, 0, false },
-    { eSpellEffectSacredBreath, HOLY, 0.9f, 1000, PARTICLE_FIREFLY, 30, 0, false }
+    { eSpellEffectSacredBreath, HOLY, 0.9f, 1000, PARTICLE_FIREFLY, 30, 0, false },
+    { eSpellEffectShield, 0x80a8ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectAirShield, 0xc0e8ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectProtectionFromAir, 0xc8e4ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectProtectionFromWater, 0x60b0ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectProtectionFromFire, FIRE, 0.6f, 800, PARTICLE_EMBER, 16, 0, false },
+    { eSpellEffectProtectionFromEarth, 0xd8a868, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectAntiMagic, 0xb0ffc0, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectBacklash, 0xc0d8ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectMagicResistance, 0xc0d8ff, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectDispel, 0x90a0ff, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectFortune, HOLY, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectMirth, HOLY, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectMisfortune, 0x708070, 0.25f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectSorrow, 0x706080, 0.25f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectFear, 0x80407c, 0.3f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectCurse, 0xff4830, 0.4f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectWeakness, 0x80ff60, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectAcidBreath, 0xffc040, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectBerserk, 0xff3828, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectFrenzy, 0xff5030, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectSlayer, 0xffa050, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectDeathBlow, 0xffa050, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectSacrifice_Slay, 0xffc050, 0.9f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectDrainLife, 0xff4060, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectPoison, DEATH, 0.5f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectDeathStare, DEATH, 0.4f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectFirewall_1, FIRE, 0.8f, 800, PARTICLE_EMBER, 16, 0, false },
+    { eSpellEffectFirewall_2, FIRE, 0.9f, 800, PARTICLE_EMBER, 16, 0, false },
+    { eSpellEffectFirewall_3, FIRE, 1, 800, PARTICLE_EMBER, 16, 0, false },
+    { eSpellEffectForcefield_2, 0x7088ff, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { eSpellEffectForcefield_3, 0x7088ff, 0.7f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { spell_charms::CHARM_BLOODLUST, 0xff2c20, 0.7f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { spell_charms::CHARM_TELEPORT_OUT, 0xc0c0ff, 0.7f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { spell_charms::CHARM_TELEPORT_IN, 0xc0c0ff, 0.8f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { spell_charms::CHARM_CLONE, 0x90ffe8, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { spell_charms::CHARM_SUMMON_FIRE, FIRE, 0.9f, 800, PARTICLE_EMBER, 16, 0, false },
+    { spell_charms::CHARM_SUMMON_EARTH, 0xe0b060, 0.6f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { spell_charms::CHARM_SUMMON_WATER, 0x60d0ff, 0.7f, 800, PARTICLE_FIREFLY, 8, 0, false },
+    { spell_charms::CHARM_SUMMON_AIR, 0xe0f0ff, 0.7f, 800, PARTICLE_FIREFLY, 8, 0, false }
 };
 const TEffectLight g_otherEffect = { eSpellEffectNone, 0xc4ccff, 0.45f, 700, PARTICLE_FIREFLY, 8, 0,
                                      false };
+
+// A stack in the picture, row by row, and what a spell has left on the ground.
+struct TStanding {
+    float x;
+    float feet;
+    std::vector<RECT> rows;
+};
+struct TLasting {
+    spell_charms::ELasting kind;
+    float x;
+    float feet;
+};
+// What was drawn is kept until it is on the display: the light is painted there.
+struct TPlacesNow {
+    bool fresh;
+    std::vector<TStanding> stacks;
+    std::vector<TLasting> lasting;
+};
+TPlacesNow g_drawn;
+TPlacesNow g_shown;
+
+void outline(const army& stack, i32 x, i32 y, std::vector<RECT>& rows)
+{
+    const CSpriteFrame& picture = *const_cast<army&>(stack).stdIcon->GetFrame(stack.currFrameType, stack.currFrameIndex);
+    const bool flipped = stack.facing == FACING_LEFT;
+    const i32 width = picture.GetCroppedWidth();
+    const i32 left = leftOf(stack, x) + (flipped ? stack.stdIcon->GetWidth() - picture.GetCroppedX() - width
+                                                 : picture.GetCroppedX());
+    const i32 top = y - army::OFFSET_Y + picture.GetCroppedY();
+    CSpriteFrame::TSpan spans[64];
+    std::vector<size_t> above;   // the runs of the last row
+    std::vector<size_t> here;
+    for (i32 row = 0; row < picture.GetCroppedHeight(); ++row) {
+        const i32 count = picture.GetSpans(row, spans, 64);
+        here.clear();
+        for (i32 i = 0; i < count; ++i) {
+            RECT run = { left + (flipped ? width - spans[i].end : spans[i].first), top + row,
+                         left + (flipped ? width - spans[i].first : spans[i].end), top + row + 1 };
+            run.left = std::max<i32>(run.left, 0);
+            run.right = std::min<i32>(run.right, SCREEN_WIDTH);
+            if (run.left >= run.right || run.top < 0 || run.top >= AREA_HEIGHT)
+                continue;
+            // A piece goes on down while its edges stay within a pixel.
+            const auto same = [&](size_t old) {
+                return std::abs(rows[old].left - run.left) <= 1 && std::abs(rows[old].right - run.right) <= 1;
+            };
+            const auto found = std::find_if(above.begin(), above.end(), same);
+            if (found != above.end()) {
+                rows[*found].bottom = run.bottom;
+                here.push_back(*found);
+            } else {
+                here.push_back(rows.size());
+                rows.push_back(run);
+            }
+        }
+        std::swap(above, here);
+    }
+}
+
+bool lastingOf(const combatManager::TObstacle& obstacle, spell_charms::ELasting& kind)
+{
+    switch (obstacle.dispel_effect) {
+    case eSpellEffectDispelFirewall_1:
+    case eSpellEffectDispelFirewall_2:
+    case eSpellEffectDispelFirewall_3: kind = spell_charms::LASTING_FIRE; return true;
+    case eSpellEffectDispelForcefield_2:
+    case eSpellEffectDispelForcefield_3: kind = spell_charms::LASTING_FORCE; return true;
+    case eSpellEffectDispelQuicksand: kind = spell_charms::LASTING_SAND; return true;
+    case eSpellEffectDispelLandMine: kind = spell_charms::LASTING_MINE; return true;
+    default: return false;
+    }
+}
+
+bool showsSpells()
+{
+    return atmosphere::On() && settings().spells > 0;
+}
 
 void shake(float size, u32 length)
 {
@@ -373,6 +490,10 @@ void Shown(const RECT& part)
     if (part.left <= 0 && part.top <= 0 && part.right >= SCREEN_WIDTH
         && part.bottom >= COMBAT_AREA_HEIGHT)
         g_unsettled = false;
+    if (g_drawn.fresh) {
+        std::swap(g_drawn, g_shown);
+        g_drawn.fresh = false;
+    }
 }
 
 void Forget()
@@ -678,6 +799,37 @@ void IncludeShadow(const army& stack, i32 x, i32 y, SLimitData& extent)
         extent.Include(bounds);
 }
 
+void KeepPlaces()
+{
+    g_drawn.stacks.clear();
+    g_drawn.lasting.clear();
+    g_drawn.fresh = true;
+    if (!showsSpells())
+        return;
+    for (const combatManager::TObstacle& obstacle : gpCombatManager->Obstacles) {
+        spell_charms::ELasting kind;
+        if (!lastingOf(obstacle, kind) || !gpCombatManager->IsObstacleShown(obstacle))
+            continue;
+        const hexcell& hex = gpCombatManager->cell[obstacle.grid_index];
+        g_drawn.lasting.push_back({ kind, static_cast<float>(hex.refX), static_cast<float>(hex.refY) });
+    }
+    if (g_drawn.lasting.empty() && !spell_show::HasBehind(platform::overlayClock()))
+        return;
+    for (i32 index = 0; index < COMBAT_GRID_CELLS; ++index) {
+        const hexcell& hex = gpCombatManager->cell[index];
+        if (!hex.HasArmy())
+            continue;
+        army* const stack = hex.get_army();
+        if (stack->LetsPretendImNotHere || hex.partOfDouble == stack->facing || !hasShadow(*stack))
+            continue;
+        i32 x = hex.refX;
+        i32 y = hex.refY;
+        stack->AddMovement(x, y);
+        g_drawn.stacks.push_back({ static_cast<float>(stack->MidX()), static_cast<float>(y), {} });
+        outline(*stack, x, y, g_drawn.stacks.back().rows);
+    }
+}
+
 void DrawStrike()
 {
     if (g_frame.dim <= 0 || gpCombatManager->ComputeExtentOnly)
@@ -826,10 +978,23 @@ static i32 spriteFrames()
     return gpCombatManager->gCurLoadedSpellIcon ? gpCombatManager->gCurLoadedSpellIcon->GetNumFrames() : 1;
 }
 
-static void show(i32 effect, const army& stack)
+static void show(i32 effect, const army& stack, i32 frames)
 {
-    spell_show::Start(effect, static_cast<float>(stack.MidX()), static_cast<float>(stack.MidY()),
-                      static_cast<float>(stack.BottomY() - stack.TopY()), spriteFrames());
+    const float side = stack.facing == FACING_LEFT ? -1.0f : 1.0f;
+    const spell_show::TPlace at = {
+        static_cast<float>(stack.MidX()), static_cast<float>(stack.MidY()), static_cast<float>(stack.BottomY()),
+        static_cast<float>(stack.BottomY() - stack.TopY()), stack.Is(creatureDoubleWide) ? 42.0f : 30.0f,
+        side
+    };
+    spell_show::Start(effect, at, frames);
+}
+
+// On the ground, whose middle is a little above the feet of who would stand there.
+static void show(i32 effect, float x, float y, i32 frames)
+{
+    const float feet = y + 14;
+    const spell_show::TPlace at = { x, y, feet, 0, 30, 1 };
+    spell_show::Start(effect, at, frames);
 }
 
 void Spell(i32 effect, i32 x, i32 y)
@@ -837,7 +1002,7 @@ void Spell(i32 effect, i32 x, i32 y)
     if (!lights(effect))
         return;
     light(effect, static_cast<float>(x), static_cast<float>(y));
-    spell_show::Start(effect, static_cast<float>(x), static_cast<float>(y), 0, spriteFrames());
+    show(effect, static_cast<float>(x), static_cast<float>(y), spriteFrames());
 }
 
 void Spell(i32 effect, const army& target)
@@ -845,7 +1010,29 @@ void Spell(i32 effect, const army& target)
     if (!lights(effect))
         return;
     light(effect, static_cast<float>(target.MidX()), static_cast<float>(target.BottomY() - 14));
-    show(effect, target);
+    show(effect, target, spriteFrames());
+}
+
+void Charm(i32 effect, const army& target, i32 frames)
+{
+    if (!lights(effect) || !showsSpells())
+        return;
+    light(effect, static_cast<float>(target.MidX()), static_cast<float>(target.BottomY() - 14));
+    show(effect, target, frames);
+}
+
+void Charm(i32 effect, i32 hex, bool doubleWide, i32 facing, i32 frames)
+{
+    if (!lights(effect) || !showsSpells() || hex < 0 || hex >= COMBAT_GRID_CELLS)
+        return;
+    const float side = facing == FACING_LEFT ? -1.0f : 1.0f;
+    const float x = static_cast<float>(gpCombatManager->cell[hex].refX)
+        + (doubleWide ? side * COMBAT_HEX_WIDTH / 2 : 0);
+    const float feet = static_cast<float>(gpCombatManager->cell[hex].refY);
+    light(effect, x, feet - 14);
+    const float middle = feet - 40;
+    const spell_show::TPlace at = { x, middle, feet, 80, doubleWide ? 42.0f : 30.0f, side };
+    spell_show::Start(effect, at, frames);
 }
 
 void Burst(i32 effect, const army& target, i32 frames)
@@ -855,7 +1042,7 @@ void Burst(i32 effect, const army& target, i32 frames)
     const float x = static_cast<float>(target.MidX());
     const float y = static_cast<float>(target.BottomY() - 14);
     light(effect, x, y);
-    spell_show::Start(effect, x, y, 0, frames);
+    show(effect, x, y, frames);
 }
 
 void SpellOn(i32 effect, const bool (&stacks)[2][20])
@@ -869,7 +1056,7 @@ void SpellOn(i32 effect, const bool (&stacks)[2][20])
                 continue;
             const army& stack = gpCombatManager->Armies[side][slot];
             at.Add(static_cast<float>(stack.MidX()), static_cast<float>(stack.BottomY() - 14));
-            show(effect, stack);
+            show(effect, stack, spriteFrames());
         }
     }
     if (!at.count)
@@ -945,6 +1132,37 @@ void Displace(u16* pixels, i32 width, u32 now)
             to[x] = from[0];
         for (i32 x = end; x < SCREEN_WIDTH; ++x)
             to[x] = from[SCREEN_WIDTH - 1];
+    }
+}
+
+bool HasBehind(u32 now)
+{
+    return showsSpells() && (!g_shown.lasting.empty() || spell_show::HasBehind(now));
+}
+
+void PaintBehind(TLightBatch& batch, float strength, u32 now, std::vector<RECT>& stacks)
+{
+    float shakeX;
+    float shakeY;
+    Shake(now, shakeX, shakeY);
+    const float seconds = static_cast<float>(now % 14400000) / 1000;
+    for (const TLasting& left : g_shown.lasting)
+        spell_charms::PaintLasting(batch, strength, left.kind, left.x + shakeX, left.feet + shakeY, seconds);
+    spell_show::PaintBehind(batch, strength, now, shakeX, shakeY);
+    stacks.clear();
+    for (const TStanding& stack : g_shown.stacks) {
+        bool covered = spell_show::IsBehind(now, stack.x, stack.feet);
+        for (size_t i = 0; i < g_shown.lasting.size() && !covered; ++i)
+            covered = stack.feet >= g_shown.lasting[i].feet - 2
+                && stack.feet - g_shown.lasting[i].feet < 150 && std::abs(stack.x - g_shown.lasting[i].x) < 150;
+        if (!covered)
+            continue;
+        for (const RECT& row : stack.rows) {
+            i32 dx;
+            i32 dy;
+            RowShift(row.top, now, dx, dy);
+            stacks.push_back({ row.left + dx, row.top + dy, row.right + dx, row.bottom + dy });
+        }
     }
 }
 

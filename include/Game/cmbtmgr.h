@@ -1009,8 +1009,9 @@ public:
                           i32 targetIndex, i32 casting_side,
                           bool first_target,
                           TSpellCasterType creature_spell);
+    // The picture is one of TSpellEffectID. The sprite is always Resurrection's.
     void Resurrect(army* target_army, i32 hit_points_resurrected,
-                   bool temporary);
+                   bool temporary, i32 picture = eSpellEffectResurrection);
     // The spell overload serves both Resurrection and Animate Dead.
     void Resurrect(SpellID spell, i32 target_hex, i32 power,
                    TSkillMastery mastery, const hero* casting_hero);

@@ -71,7 +71,7 @@ const TSetting g_settings[] = {
     { "row_tint", &AtmosphereConfig::rowTint, 0.6f, "haze over the back rows" },
     { "spell_light", &AtmosphereConfig::spellLight, 1, "glow, rims and swinging shadows" },
     { "lightning", &AtmosphereConfig::lightning, 1, "0 plays the original's bolts" },
-    { "spells", &AtmosphereConfig::spells, 1, "0 plays the original's fire, ice, missiles and stones" },
+    { "spells", &AtmosphereConfig::spells, 1, "0 plays the original's pictures of spells, missiles and stones" },
     { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f, "how dark it gets around a struck stack" },
     { "battle_hour", &AtmosphereConfig::battleHour, 1, "how much of the hour reaches battles" },
     { "battle_light", &AtmosphereConfig::battleLight, 2, "torches of a besieged town, and lava" },
@@ -415,6 +415,20 @@ void TAtmosphere::paint(platform::OverlayPainter& painter)
     painter.clip(cover.lit);
     soften(painter, view, cover);
     m_batch.Begin(painter, static_cast<float>(screenMargin()));
+    if (m_view == ATMOSPHERE_BATTLE && battle_light::HasBehind(now)) {
+        // The stacks come back before the hour and the lights, and get both.
+        static std::vector<RECT> stacks;
+        battle_light::PaintBehind(m_batch, m_strength * g_shown.shine, now, stacks);
+        m_batch.Flush();
+        for (RECT& row : stacks) {
+            row.left += screenMargin();
+            row.right += screenMargin();
+        }
+        if (!stacks.empty()) {
+            painter.pictureAgain(stacks.data(), static_cast<i32>(stacks.size()), 1);
+            painter.clip(cover.lit);
+        }
+    }
     if (m_view == ATMOSPHERE_MAP)
         map_light::PaintDusk(m_batch, m_dark);
     else if (m_view == ATMOSPHERE_TOWN)

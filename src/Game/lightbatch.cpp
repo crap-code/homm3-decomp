@@ -64,6 +64,16 @@ void TLightBatch::Quad(const OverlayPoint (&corners)[4])
         Add(corner.x, corner.y, corner.u, corner.v, corner.color);
 }
 
+void TLightBatch::Side(const OverlayPoint (&corners)[3])
+{
+    if (!Reserve(3, 3))
+        return;
+    for (const OverlayPoint& corner : corners) {
+        m_corner[m_corners++] = m_points;
+        Add(corner.x, corner.y, corner.u, corner.v, corner.color);
+    }
+}
+
 void TLightBatch::Glow(float x, float y, float radiusX, float radiusY, u32 color)
 {
     const OverlayPoint corners[4] = {

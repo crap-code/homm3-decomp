@@ -1,3 +1,4 @@
+#include "spellcharms.h"
 #include "spellshow.h"
 
 #include <math.h>
@@ -32,6 +33,7 @@ enum EShow {
     SHOW_IMPLOSION,
     SHOW_RIPPLE,
     SHOW_HOLY,
+    SHOW_CHARM,      // spellcharms.h
     SHOW_WALL,       // a stone hits
     SHOW_GROUND      // or misses
 };
@@ -44,6 +46,10 @@ struct TShow {
     float height;
     u32 seed;
     u32 rgb;          // of what a stone hits
+    i32 effect;
+    float feet;
+    float radius;
+    float side;
 };
 // As many as there can be stacks.
 const i32 MOST_SHOWS = 44;
@@ -88,7 +94,7 @@ EShow showOf(i32 effect)
     case eSpellEffectDecay: return SHOW_IMPLOSION;
     case eSpellEffectDeathRipple: return SHOW_RIPPLE;
     case eSpellEffectSacredBreath: return SHOW_HOLY;
-    default: return SHOW_NONE;
+    default: return spell_charms::Knows(effect) ? SHOW_CHARM : SHOW_NONE;
     }
 }
 
@@ -496,12 +502,12 @@ void implosion(const TCanvas& on, const TShow& show, float t)
     if (t < TURN) {
         const float in = t / TURN;
         on.batch.Use(LIGHT_GLOW, platform::overlayBlends);
-        on.Glow(x, y, 120 - 70 * in, 110 - 64 * in, 0x0a0418, 0.85f * in);
+        on.Glow(x, y, 120 - 70 * in, 110 - 64 * in, 0x180204, 0.85f * in);
         on.batch.Use(LIGHT_RING, platform::overlayAdds);
         for (i32 i = 0; i < 3; ++i) {
             const float own = fmodf(in * 1.7f + static_cast<float>(i) / 3, 1.0f);
             on.batch.Glow(x, y, 120 * (1 - own) + 8, 104 * (1 - own) + 8,
-                          lightColor(0x9a70ff, 0.75f * own * clamp01(in * 3) * on.strength));
+                          lightColor(0xff4838, 0.75f * own * clamp01(in * 3) * on.strength));
         }
         on.Glows();
         for (i32 i = 0; i < 30; ++i) {
@@ -510,19 +516,29 @@ void implosion(const TCanvas& on, const TShow& show, float t)
             const float own = fmodf(in * chance(1.1f, 1.9f) + chance(), 1.0f);
             const float far = 125 * (1 - own * own);
             on.Streak(x + cosf(angle) * far, y + sinf(angle) * far * 0.85f, cosf(angle + 0.35f),
-                      sinf(angle + 0.35f), 6 + 20 * own, 2.2f, 0xc0a8ff, own * clamp01(in * 3));
+                      sinf(angle + 0.35f), 6 + 20 * own, 2.2f, 0xffa088, own * clamp01(in * 3));
         }
+        // A clot of blood gathers, as the original's falls on the stack.
+        on.batch.Use(LIGHT_SMOKE, platform::overlayBlends);
+        for (i32 i = 0; i < 26; ++i) {
+            TChance chance(show.seed + 5, i);
+            const float angle = chance(0, 6.283f) - in * 2.4f;
+            const float far = chance(4, 20) + chance(46, 76) * (1 - easeOut(in));
+            on.batch.Turned(x + cosf(angle) * far, y + sinf(angle) * far * 0.85f, chance(9, 17), chance(9, 17),
+                            angle * 2, lightColor(mix(0x5a0606, 0xd82a18, chance()), clamp01(in * 3) * on.strength));
+        }
+        on.Glows();
         on.Glow(x, y, 16 + 14 * in, 16 + 14 * in, 0xffffff, in * in);
         return;
     }
     const float out = (t - TURN) / (1 - TURN);
-    on.Pool(x, y + show.height * 0.4f, 220, 120, 0xa080ff, 1 - out);
-    wave(on, x, y + show.height * 0.35f, 190, out * 1.6f, 0xb898ff, 1);
+    on.Pool(x, y + show.height * 0.4f, 220, 120, 0xff5040, 1 - out);
+    wave(on, x, y + show.height * 0.35f, 190, out * 1.6f, 0xff7058, 1);
     on.batch.Use(LIGHT_RING, platform::overlayAdds);
-    on.batch.Glow(x, y, 130 * easeOut(out), 120 * easeOut(out), lightColor(0xd0c0ff, clamp01(1 - out * 1.8f) * on.strength));
-    smoke(on, show.seed, x, y, 50, out, 8, 0x2a2038, 0.5f, 0.7f);
-    sparks(on, show.seed, x, y, 210, out * 1.1f, 34, 0xd8c8ff, 2);
-    on.Glow(x, y, 120, 110, 0x9a78ff, 0.8f * (1 - out) * (1 - out));
+    on.batch.Glow(x, y, 130 * easeOut(out), 120 * easeOut(out), lightColor(0xffb8a0, clamp01(1 - out * 1.8f) * on.strength));
+    smoke(on, show.seed, x, y, 50, out, 8, 0x3a1010, 0.5f, 0.7f);
+    sparks(on, show.seed, x, y, 210, out * 1.1f, 34, 0xffa080, 2);
+    on.Glow(x, y, 120, 110, 0xff3828, 0.8f * (1 - out) * (1 - out));
     on.Glow(x, y, 62, 62, 0xffffff, clamp01(1 - out * 5));
 }
 
@@ -617,6 +633,7 @@ void paint(const TCanvas& on, const TShow& show, float t)
     case SHOW_HOLY: holy(on, show, t); break;
     case SHOW_WALL:
     case SHOW_GROUND: crash(on, show, t / 1.3f); break;
+    case SHOW_CHARM:
     case SHOW_NONE: break;
     }
 }
@@ -627,13 +644,33 @@ float spriteTime(i32 frames)
         * combatManager::CombatSpeedMod[gConfig.iCombatSpeed];
 }
 
-void add(EShow kind, float x, float y, float height, float length, u32 rgb = 0)
+void add(EShow kind, i32 effect, const TPlace& at, float length, u32 rgb = 0)
 {
     if (g_count == MOST_SHOWS)
         g_shows[0] = g_shows[--g_count];
-    const TShow show = { kind, platform::overlayClock(), std::max<float>(200.0f, length), x, y, height,
-                         static_cast<u32>(atmosphere::Chance() * 1e6f) + 1, rgb };
+    const TShow show = { kind, platform::overlayClock(), std::max<float>(200.0f, length), at.x, at.y, at.height,
+                         static_cast<u32>(atmosphere::Chance() * 1e6f) + 1, rgb, effect, at.feet, at.radius,
+                         at.side };
     g_shows[g_count++] = show;
+}
+
+float endOf(const TShow& show)
+{
+    return show.kind == SHOW_CHARM ? spell_charms::END : 1 + AFTER;
+}
+
+float timeOf(const TShow& show, u32 now)
+{
+    return static_cast<float>(now - show.start) / show.length;
+}
+
+void charm(const TCanvas& on, const TShow& show, float t, bool behind, float shakeX, float shakeY)
+{
+    const float x = show.x + shakeX;
+    const float feet = show.feet + shakeY;
+    const spell_charms::TCharm at = { show.effect, t, x, feet, show.height,
+                                      show.radius, show.side, show.seed };
+    spell_charms::Paint(on.batch, on.strength, behind, at);
 }
 
 void flight(const TCanvas& on, u32 now, float shakeX, float shakeY)
@@ -705,6 +742,34 @@ void flight(const TCanvas& on, u32 now, float shakeX, float shakeY)
         on.Streak(x[0], y[0], dx, dy, 26, 9, 0xffffff, cold ? 0.5f : 1.0f);
         break;
     }
+    case FLIGHT_RAY: {
+        // Three threads that swing around each other, thin at the end.
+        for (i32 thread = 0; thread < 3; ++thread) {
+            float waveX[MOST_FLOWN];
+            float waveY[MOST_FLOWN];
+            for (i32 i = 0; i < count; ++i) {
+                const i32 before = std::max(0, i - 1);
+                const i32 after = std::min(count - 1, i + 1);
+                const float dx = x[before] - x[after];
+                const float dy = y[before] - y[after];
+                const float way = sqrtf(dx * dx + dy * dy) + 0.01f;
+                const float swing = 8 * sinf(static_cast<float>(i) * 1.1f + beat * 30
+                                             + static_cast<float>(thread) * 2.094f);
+                waveX[i] = x[i] - dy / way * swing;
+                waveY[i] = y[i] + dx / way * swing;
+            }
+            on.batch.Use(LIGHT_LINE, platform::overlayAdds);
+            on.batch.Strip(waveX, waveY, count, 12, 0.1f, lightColor(0xff2030, 0.7f * fade * on.strength));
+            on.batch.Strip(waveX, waveY, count, 4, 0.1f, lightColor(0xffc0a0, 0.9f * fade * on.strength));
+        }
+        if (g_flight.active) {
+            on.Pool(x[0], y[0] + 34, 130, 70, 0xff4040, 0.8f);
+            on.Glows();
+            on.Glow(x[0], y[0], 36 + 5 * sinf(beat * 50), 36, 0xff3040, 0.9f);
+            on.Glow(x[0], y[0], 13, 13, 0xffffff, 1);
+        }
+        break;
+    }
     case FLIGHT_STONE:
         if (g_flight.active) {
             // Its shadow keeps to the ground, small while it is high.
@@ -729,11 +794,13 @@ bool Replaces(i32 effect)
     return on() && showOf(effect) != SHOW_NONE;
 }
 
-void Start(i32 effect, float x, float y, float height, i32 frames)
+void Start(i32 effect, const TPlace& at, i32 frames)
 {
     if (!Replaces(effect))
         return;
-    add(showOf(effect), x, y, height, spriteTime(frames));
+    const EShow kind = showOf(effect);
+    const float length = spriteTime(frames);
+    add(kind, effect, at, kind == SHOW_CHARM ? spell_charms::LengthOf(effect, length) : length);
 }
 
 EFlight KindOf(const char* spriteName)
@@ -742,12 +809,14 @@ EFlight KindOf(const char* spriteName)
         return FLIGHT_MAGIC;
     if (!strncmp(spriteName, "c08spw", 6))
         return FLIGHT_ICE;
+    if (!strncmp(spriteName, "c07spA0", 7))
+        return FLIGHT_RAY;
     return FLIGHT_ARROW;
 }
 
 bool Hides(EFlight kind)
 {
-    return on() && (kind == FLIGHT_MAGIC || kind == FLIGHT_ICE);
+    return on() && (kind == FLIGHT_MAGIC || kind == FLIGHT_ICE || kind == FLIGHT_RAY);
 }
 
 void Fly(EFlight kind, float x, float y, float ground)
@@ -835,7 +904,8 @@ bool Crash(float x, float y, bool wall, i32 frames)
     count = std::max(1, count);
     const u32 rgb = static_cast<u32>(red / count) << 16 | static_cast<u32>(green / count) << 8
         | static_cast<u32>(blue / count);
-    add(wall ? SHOW_WALL : SHOW_GROUND, x, y, 0, spriteTime(frames), rgb);
+    const TPlace at = { x, y, y, 0, 0, 1 };
+    add(wall ? SHOW_WALL : SHOW_GROUND, -1, at, spriteTime(frames), rgb);
     return true;
 }
 
@@ -844,7 +914,7 @@ bool Busy(u32 now)
     if (g_flight.count && now - g_flight.at[g_flight.count - 1].time < TRAIL)
         return true;
     for (i32 i = 0; i < g_count; ++i)
-        if (static_cast<float>(now - g_shows[i].start) < g_shows[i].length * (1 + AFTER))
+        if (timeOf(g_shows[i], now) < endOf(g_shows[i]))
             return true;
     return false;
 }
@@ -861,17 +931,48 @@ void Paint(TLightBatch& batch, float strength, u32 now, float shakeX, float shak
     const TCanvas canvas = { batch, strength };
     for (i32 i = 0; i < g_count;) {
         TShow show = g_shows[i];
-        const float t = static_cast<float>(now - show.start) / show.length;
-        if (t >= 1 + AFTER) {
+        const float t = timeOf(show, now);
+        if (t >= endOf(show)) {
             g_shows[i] = g_shows[--g_count];
+            continue;
+        }
+        ++i;
+        if (show.kind == SHOW_CHARM) {
+            charm(canvas, show, t, false, shakeX, shakeY);
             continue;
         }
         show.x += shakeX;
         show.y += shakeY;
         paint(canvas, show, t);
-        ++i;
     }
     flight(canvas, now, shakeX, shakeY);
+}
+
+bool HasBehind(u32 now)
+{
+    for (i32 i = 0; i < g_count; ++i)
+        if (g_shows[i].kind == SHOW_CHARM && timeOf(g_shows[i], now) < spell_charms::END)
+            return true;
+    return false;
+}
+
+bool IsBehind(u32 now, float x, float feet)
+{
+    for (i32 i = 0; i < g_count; ++i) {
+        const TShow& show = g_shows[i];
+        if (show.kind == SHOW_CHARM && timeOf(show, now) < spell_charms::END && feet >= show.feet - 2
+            && feet - show.feet < 170 && std::abs(x - show.x) < 170)
+            return true;
+    }
+    return false;
+}
+
+void PaintBehind(TLightBatch& batch, float strength, u32 now, float shakeX, float shakeY)
+{
+    const TCanvas canvas = { batch, strength };
+    for (i32 i = 0; i < g_count; ++i)
+        if (g_shows[i].kind == SHOW_CHARM)
+            charm(canvas, g_shows[i], timeOf(g_shows[i], now), true, shakeX, shakeY);
 }
 
 }

@@ -40,6 +40,7 @@
 #include "winmgr.h"
 #include "language.h"
 #include "Platform/Sound.h"
+#include "spellcharms.h"
 #include "spellshow.h"
 
 static i32 handle_sacrifice_beneficiary(message& msg);
@@ -1145,6 +1146,7 @@ void combatManager::CastSpell(SpellID spellId, i32 targetIndex,
             if (IsQuickCombat())
                 break;
             target->sMonInfo.attributes |= creatureRedColoring;
+            battle_light::Charm(spell_charms::CHARM_BLOODLUST, *target, 20);
             ResetLimitCreature();
             MarkCreatureEffect(target->group, target->index);
             ComputeMaxExtent();
@@ -1172,6 +1174,7 @@ void combatManager::CastSpell(SpellID spellId, i32 targetIndex,
                 for (index = 0; index < numArmies[side]; ++index) {
                     if (ArmyEffected[side][index]) {
                         Armies[side][index].sMonInfo.attributes |= creatureRedColoring;
+                        battle_light::Charm(spell_charms::CHARM_BLOODLUST, Armies[side][index], 20);
                         MarkCreatureEffect(side, index);
                     }
                 }
@@ -1338,7 +1341,7 @@ void combatManager::CastSpell(SpellID spellId, i32 targetIndex,
         sacrifice_army->bShowPowEffect = true;
         ShowSpellMessage(bIsMonsterSpell, spellId, sacrifice_army);
         PowEffect(eSpellEffectSacrifice_Slay, 1);
-        Resurrect(target, hitPointsResurrected, false);
+        Resurrect(target, hitPointsResurrected, false, eSpellEffectSacrifice_Resurrect);
         break;
     }
 
@@ -1377,6 +1380,7 @@ void combatManager::CastSpell(SpellID spellId, i32 targetIndex,
     // the stack and apply it again around the landing hex.
     case eSpellTeleport:
         targetIndex = secondaryIndex;
+        battle_light::Charm(spell_charms::CHARM_TELEPORT_OUT, *target, 9);
         DrawFrame();
         gpWindowManager->SaveFizzleSourceX(0, 0, SCREEN_WIDTH, COMBAT_AREA_HEIGHT);
         target->remove_aura();
@@ -1390,6 +1394,7 @@ void combatManager::CastSpell(SpellID spellId, i32 targetIndex,
         PlaceArmyInGrid(*target, targetIndex);
         target->gridIndex = targetIndex;
         target->add_aura();
+        battle_light::Charm(spell_charms::CHARM_TELEPORT_IN, *target, 9);
         DrawFrame(false);
         gpWindowManager->FizzleForwardX(
             0, 0, SCREEN_WIDTH, COMBAT_AREA_HEIGHT, USE_DEFAULT_FADE_TIME);
@@ -3466,6 +3471,7 @@ found:
     MarkCreatureEffect(cell[targetIndex].armyGroup,
                        cell[targetIndex].armyIndex);
     ComputeMaxExtent();
+    battle_light::Charm(spell_charms::CHARM_CLONE, *mirror, 16);
     for (i32 frame = 0; frame < 16; frame++) {
         mirror->xSpecialMod = dx * (16 - frame) / 16;
         mirror->ySpecialMod = dy * (16 - frame) / 16;
@@ -3524,6 +3530,11 @@ void combatManager::SummonElemental(SpellID spell, TCreatureType iMonType,
                           GetArmyName(iMonType, count)),
             true, false);
     }
+    const i32 charm = iMonType == eCreatureFireElemental ? spell_charms::CHARM_SUMMON_FIRE
+                    : iMonType == eCreatureEarthElemental ? spell_charms::CHARM_SUMMON_EARTH
+                    : iMonType == eCreatureWaterElemental ? spell_charms::CHARM_SUMMON_WATER
+                                                          : spell_charms::CHARM_SUMMON_AIR;
+    battle_light::Charm(charm, summonHex, test_army.Is(creatureDoubleWide), test_army.facing, 12);
     AddArmy(currControl, iMonType, count, summonHex, creatureSummoned, 1);
 }
 
@@ -3611,6 +3622,7 @@ void combatManager::demonic_resurrection(const army* caster, army* target)
 
     i32 raised = caster->get_resurrection_size(target);
     i32 origPosition = target->origPos;
+    battle_light::Charm(spell_charms::CHARM_SUMMON_FIRE, target->gridIndex, false, target->facing, 12);
     // Retail bug: if the side already has 20 stacks and none of them is a
     // dead summoned one, AddArmy returns NULL and the game crashes on the
     // next line.
@@ -3637,7 +3649,7 @@ void combatManager::demonic_resurrection(const army* caster, army* target)
 // carries the shortfall as damage. When a dead stack returns, play its
 // death animation backwards under the spell effect.
 void combatManager::Resurrect(army* target_army, i32 hit_points_resurrected,
-                              bool temporary)
+                              bool temporary, i32 picture)
 {
     utf8::Text text;
     i32 hex = target_army->gridIndex;
@@ -3699,6 +3711,7 @@ void combatManager::Resurrect(army* target_army, i32 hit_points_resurrected,
         TSpellEffectID effect = akSpellTraits[eSpellResurrection].m_effect;
         LoadSpellEffect(effect);
         i32 powFrames = gCurLoadedSpellIcon ? gCurLoadedSpellIcon->GetNumFrames() : 0;
+        battle_light::Charm(picture, *target_army, powFrames);
         i32 deathFrames =
             target_army->stdIcon->GetNumFrames(cs_death);
         i32 frames = max(powFrames, deathFrames);
@@ -3744,7 +3757,8 @@ void combatManager::Resurrect(SpellID spell, i32 target_hex,
         spell, targetArmy->sMonInfo.level, hitPointsResurrected);
     bool temporary =
         spell == eSpellResurrection && mastery < eMasteryAdvanced;
-    Resurrect(targetArmy, hitPointsResurrected, temporary);
+    Resurrect(targetArmy, hitPointsResurrected, temporary,
+              spell == eSpellAnimateDead ? eSpellEffectAnimateDead : eSpellEffectResurrection);
 }
 
 void combatManager::ShowSpellCastFailure(army* targetArmy, i32 spellId)

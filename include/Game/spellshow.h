@@ -15,16 +15,26 @@ class TLightBatch;
 //     Start ---> flash, fire, shards ---> [the sprite would end] ---> smoke
 namespace spell_show {
 
+// Where a spell is seen: on a stack, or on the ground with no height.
+struct TPlace {
+    float x, y;         // the middle
+    float feet;
+    float height;
+    float radius;       // half as wide as what stands there
+    float side;         // 1 if it looks to the right, else -1
+};
+
 // Whether the sprite of a TSpellEffectID stays away.
 bool Replaces(i32 effect);
-// At a place on the ground, or on a stack of this height. The sprite has this
+// The effect is one of TSpellEffectID or of spell_charms. The sprite has this
 // many frames.
-void Start(i32 effect, float x, float y, float height, i32 frames);
+void Start(i32 effect, const TPlace& at, i32 frames);
 
 enum EFlight {
     FLIGHT_ARROW,       // the sprite flies, with a trail in its own color
     FLIGHT_MAGIC,       // a magic arrow, without a sprite
     FLIGHT_ICE,
+    FLIGHT_RAY,         // Disrupting Ray, without a sprite
     FLIGHT_STONE        // the sprite, over its shadow
 };
 // Which kind the original's sprite is, by its name.
@@ -44,6 +54,11 @@ bool Crash(float x, float y, bool wall, i32 frames);
 bool Busy(u32 now);
 void Forget();
 void Paint(TLightBatch& batch, float strength, u32 now, float shakeX, float shakeY);
+// Some of them go around a stack. What is behind it is painted first, and the
+// stack put back over that. HasBehind also tells whether one is at this place.
+bool HasBehind(u32 now);
+bool IsBehind(u32 now, float x, float feet);
+void PaintBehind(TLightBatch& batch, float strength, u32 now, float shakeX, float shakeY);
 
 }
 
