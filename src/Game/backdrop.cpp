@@ -114,7 +114,7 @@ bool ReachesArea(const RECT& area)
     if (!g_level || !gpWindowManager || !gpWindowManager->screenBitmap)
         return false;
     for (const heroWindow* w = FirstClearWindow(); w; w = w->nextWindow)
-        if (Contains(WindowRect(*w), area))
+        if (!w->HasShape() && Contains(WindowRect(*w), area))
             return false;
     return true;
 }
@@ -323,10 +323,17 @@ void BackdropInBuffer::drawStep()
         if (left >= right)
             continue;
         for (i32 y = rect.top > m_area.top ? rect.top : m_area.top;
-             y < rect.bottom && y < m_area.bottom; ++y)
-            memcpy(gpWindowManager->screenBitmap->GetMap(left, y),
-                   &m_saved[(y - m_area.top) * areaWidth + left - m_area.left],
-                   (right - left) * sizeof(u16));
+             y < rect.bottom && y < m_area.bottom; ++y) {
+            u16* const pixels = gpWindowManager->screenBitmap->GetMap(left, y);
+            const u16* const saved = &m_saved[(y - m_area.top) * areaWidth + left - m_area.left];
+            if (!w->HasShape()) {
+                memcpy(pixels, saved, (right - left) * sizeof(u16));
+                continue;
+            }
+            for (i32 x = left; x < right; ++x)
+                if (!w->ShowsBehind(x - rect.left, y - rect.top, saved[x - left]))
+                    pixels[x - left] = saved[x - left];
+        }
     }
 }
 
@@ -354,9 +361,16 @@ void BackdropInBuffer::drawWhole()
         if (rect.left >= rect.right)
             continue;
         for (i32 y = rect.top < source.top ? source.top : rect.top;
-             y < rect.bottom && y < source.bottom; ++y)
-            memset(&clear[(y - source.top) * width + rect.left - source.left], 1,
-                   rect.right - rect.left);
+             y < rect.bottom && y < source.bottom; ++y) {
+            u8* const row = &clear[(y - source.top) * width - source.left];
+            if (!above->HasShape()) {
+                memset(row + rect.left, 1, rect.right - rect.left);
+                continue;
+            }
+            for (i32 x = rect.left; x < rect.right; ++x)
+                if (!above->ShowsBehind(x - above->x, y - above->y, *screen->GetMap(x, y)))
+                    row[x] = 1;
+        }
     }
 
     const i32 redBit = LowestBit(Bitmap16Bit::red_mask);
