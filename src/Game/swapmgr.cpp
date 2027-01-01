@@ -28,6 +28,7 @@
 #include "terrain.h"
 #include "textresource.h"
 #include "textwdgt.h"
+#include "usagelog.h"
 #include "winmgr.h"
 #include "messages.h"
 
@@ -2136,6 +2137,8 @@ void swapManager::SwapMons()
     if (destination->armies[m_destinationArmySlot] == source->armies[m_sourceArmySlot]) {
         if (source->GetNumArmies() == 1)
             return;
+        usage_log::Merge(destination->numTroops[m_destinationArmySlot],
+                         source->numTroops[m_sourceArmySlot]);
         destination->numTroops[m_destinationArmySlot] += source->numTroops[m_sourceArmySlot];
         source->armies[m_sourceArmySlot] = eCreatureNone;
         source->numTroops[m_sourceArmySlot] = 0;

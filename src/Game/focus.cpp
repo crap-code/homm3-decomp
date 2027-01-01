@@ -58,6 +58,7 @@
 #include "viewarmywindow.h"
 #include "viewwrld.h"
 #include "window.h"
+#include "usagelog.h"
 #include "winmgr.h"
 
 #include <algorithm>
@@ -1267,6 +1268,20 @@ std::vector<const widget*> readingOrder(heroWindow& window, const Rows& rows, co
     return items;
 }
 
+// A step that leads nowhere, clicks or is for a list comes to the log as the
+// key or the click.
+platform::FocusStep noted(const platform::FocusStep& step)
+{
+    if (step.taken && !step.click && !step.key)
+        usage_log::FocusStep();
+    return step;
+}
+
+platform::FocusStep stepFocus(i32 dx, i32 dy)
+{
+    return noted(focusFrom(dx, dy));
+}
+
 platform::FocusStep focusAfter(i32 way)
 {
     heroWindow* window = focusWindow();
@@ -1281,7 +1296,7 @@ platform::FocusStep focusAfter(i32 way)
     const auto at = std::find(items.begin(), items.end(), focused(*window, rows));
     const i32 next = at == items.end() ? (way > 0 ? 0 : count - 1)
                                        : (static_cast<i32>(at - items.begin()) + way + count) % count;
-    return focusOn(*window, items[next], false, shapes.buildings);
+    return noted(focusOn(*window, items[next], false, shapes.buildings));
 }
 
 platform::FocusStep focusKept(i32 x, i32 y)
@@ -1427,7 +1442,7 @@ platform::FocusFrame frameNow()
 
 void OfferFocus(bool offer)
 {
-    platform::focusStep = offer ? focusFrom : nullptr;
+    platform::focusStep = offer ? stepFocus : nullptr;
     platform::focusNext = offer ? focusAfter : nullptr;
     platform::keepFocus = offer ? focusKept : nullptr;
     platform::focusPress = offer ? pressNow : nullptr;
@@ -1513,7 +1528,7 @@ const widget* chosenRow(heroWindow& window)
 
 platform::FocusStep stepOnField(i32 x, i32 y, i32 dx, i32 dy)
 {
-    return isBattle() ? stepInBattle(x, y, dx, dy) : platform::FocusStep();
+    return isBattle() ? noted(stepInBattle(x, y, dx, dy)) : platform::FocusStep();
 }
 
 platform::FocusStep attackFrom(i32 x, i32 y, float dx, float dy)

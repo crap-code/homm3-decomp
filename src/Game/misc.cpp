@@ -21,6 +21,7 @@
 #include "Platform/Program.h"
 #include "Platform/Random.h"
 #include "additions.h"
+#include "usagelog.h"
 #include "Platform/Folder.h"
 #include "language.h"
 
@@ -144,6 +145,7 @@ void ReadPrefs()
     preferences(settings, [](const auto& option, i32& current) { current = option.get(); });
 
     ReadAdditions(settings);
+    usage_log::Start(settings);
     readPlayerName(settings);
     gConfig.lastMusicVolume = gConfig.musicOn;
     gConfig.lastSoundVolume = gConfig.soundOn;

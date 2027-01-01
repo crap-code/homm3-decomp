@@ -64,3 +64,4 @@ command\.cpp	(Obstacle name: %s, owner: %d, visible:%s|true|false)	the debugger'
 advmgr\.cpp	FPS: %10\.2f	the frame counter, which a debugging key shows
 language\.cpp	English	the name of the language in its own words
 atmosphere\.cpp	[\s\S]*	the names of the strengths in the player's settings and in the old atmosphere.ini
+usagelog\.cpp	.*	the log of the usage in the player's folder, which nothing shows

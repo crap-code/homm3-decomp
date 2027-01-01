@@ -29,6 +29,7 @@
 #include "textwdgt.h"
 #include "town.h"
 #include "townmgr.h"
+#include "usagelog.h"
 #include "widget.h"
 #include "winmgr.h"
 #include "language.h"
@@ -199,6 +200,8 @@ void armyGroup::SplitArmy(i32 srcIndex, armyGroup* ag, i32 destIndex, bool inSrc
             g_armySplitWindow->m_destinationTroops,
             g_armySplitWindow->m_totalTroops
                 - g_armySplitWindow->m_sourceMustKeep);
+        usage_log::Split(numTroops[srcIndex], ag->numTroops[destIndex],
+                         g_armySplitWindow->m_destinationTroops);
 
         ag->armies[destIndex] = armies[srcIndex];
         ag->numTroops[destIndex] = g_armySplitWindow->m_destinationTroops;

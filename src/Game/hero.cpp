@@ -52,6 +52,7 @@
 #include "textwdgt.h"
 #include "town.h"
 #include "widget.h"
+#include "usagelog.h"
 #include "winmgr.h"
 #include "messages.h"
 #include "owntext.h"
@@ -3006,6 +3007,8 @@ i32 THeroScreenWindow::WindowHandler(message& msg)
                             giHeroScreenSrcIndex, &gpHVHero->heroArmy, slot,
                             false, false);
                     } else if (slotCreature == gpHVHero->heroArmy.armies[giHeroScreenSrcIndex]) {
+                        usage_log::Merge(gpHVHero->heroArmy.numTroops[slot],
+                                         gpHVHero->heroArmy.numTroops[giHeroScreenSrcIndex]);
                         gpHVHero->heroArmy.numTroops[slot] +=
                             gpHVHero->heroArmy.numTroops[giHeroScreenSrcIndex];
                         gpHVHero->heroArmy.numTroops[giHeroScreenSrcIndex] = 0;

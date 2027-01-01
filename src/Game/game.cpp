@@ -64,6 +64,7 @@
 #include "townmgr_globals.h"
 #include "viewarmywindow.h"
 #include "winfile.h"
+#include "usagelog.h"
 #include "winmgr.h"
 #include "Platform/Notice.h"
 #include "Platform/Random.h"
@@ -2869,6 +2870,7 @@ bool game::SaveGame(utf8::View filename, bool bDetermineSuffix,
     }
     if (!xferFile)
         last_game::Note(cBuf2);
+    usage_log::Flush();
     saveGameTimer.stop();
     DEBUG_TRACE(("Saved Game Elapsed Time: %dms", saveGameTimer.elapsed()));
     return true;
@@ -5963,6 +5965,8 @@ void game::NextPlayer()
         SaveGame((*GameText)[GENERAL_TEXT_AUTOSAVE_NAME], true, false, true, false);
         gpAdvManager->DrawRolloverText("");
     }
+    if (gpCurPlayer->IsLocalHuman())
+        usage_log::Flush();
 
     if (gpGame->player[giCurPlayer].iDeathCountDown > 0)
         --gpGame->player[giCurPlayer].iDeathCountDown;
