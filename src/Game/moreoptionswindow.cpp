@@ -11,13 +11,13 @@
 
 namespace {
 
-const i32 WINDOW_HEIGHT = 461;
+const i32 WINDOW_HEIGHT = 490;
 const i32 UPPER_SECTION = 55;
 const i32 FIRST_CHECK = 84;
-const i32 ATMOSPHERE_SECTION = 147;
-const i32 ATMOSPHERE_ROW = 176;
-const i32 LOWER_SECTION = 218;
-const i32 FIRST_GROUP = 247;
+const i32 ATMOSPHERE_SECTION = 176;
+const i32 ATMOSPHERE_ROW = 205;
+const i32 LOWER_SECTION = 247;
+const i32 FIRST_GROUP = 276;
 
 struct TCheck {
     bool right;
@@ -38,7 +38,10 @@ const TCheck g_checks[] = {
       HOMM3_CODE("options.opening_movies.help"), NULL },
     { true, 1, HOMM3_CODE("options.button_hints"),
       HOMM3_CODE("options.button_hints.help"),
-      &TAdditions::buttonHints }
+      &TAdditions::buttonHints },
+    { true, 2, HOMM3_CODE("options.exchange_buttons"),
+      HOMM3_CODE("options.exchange_buttons.help"),
+      &TAdditions::exchangeButtons }
 };
 const i32 CHECK_COUNT = sizeof(g_checks) / sizeof(g_checks[0]);
 

@@ -23,6 +23,8 @@ graphics and sound come from there.
   that move by the pixel
 - [Atmosphere](docs/porting.md#atmosphere): light, shadows, weather, the hour of the
   day and newly drawn spells, over the original's pictures
+- [Buttons between two heroes](docs/porting.md#more-options) that give or swap armies and
+  artifacts at once
 - Scenario and saved game lists that open faster, and custom campaigns on Windows
 
 [More Options](docs/porting.md#more-options) in the game turns most of the new looks

@@ -348,9 +348,9 @@ Xbox gamepad; on Nintendo's the button at the right is A too.
 | cross | moves the focus of a window, or makes its choice as the arrow keys do, goes from hex to hex in battle, moves View World. On the map up is the kingdom overview, left the quest log, right the adventure options, and down lets the hero sleep or wakes it |
 | A | clicks, or presses what has the focus |
 | B | goes back: closes or cancels a window |
-| X | the spell book; in the main menu, goes on with the last game |
+| X | the spell book; in the main menu, goes on with the last game; between two heroes, swaps |
 | Y | on the map and in View World, underground and back; held on the map, ends the turn. In battle the spell of a Faerie Dragon, in the spell book the other kind of spells. Deletes the chosen saved game |
-| LB, RB | the next hero and the next town; held, they open the chosen one. In a town or a hero's window the one before and the next one, in the spell book a page. In battle wait and defend. In View World the scale |
+| LB, RB | the next hero and the next town; held, they open the chosen one. In a town or a hero's window the one before and the next one, in the spell book a page. In battle wait and defend. In View World the scale. Between two heroes they give what has the focus to the left or the right one; held, the whole army or all artifacts |
 | LT | the right button: hold it for the description |
 | RT | on the map, the hero goes on; elsewhere the left button at the pointer |
 | Menu | the options, on the map, in battle and in the main menu; held on the map, saves the game. The puzzle map in View World; elsewhere Return |
@@ -363,7 +363,7 @@ The mouse and the keys work beside it, and the one used last leads.
 
 While a gamepad leads, an empty message line names the main buttons
 ([hintline.h](../include/Game/hintline.h)): on the map and in View World, in a
-town, a hero's window, the kingdom overview, the spell book and in battle. It
+town, a hero's window, between two heroes, the kingdom overview, the spell book and in battle. It
 leaves out a button that does nothing at the moment, and waits until the line
 was empty for a third of a second, as the game often clears it only to write it
 again. A gamepad shakes at a hit in battle,
@@ -676,6 +676,7 @@ or the format of a saved game.
 | --- | --- | --- |
 | Wide Screen | `Wide Screen` | `HOMM3_WIDE_SCREEN` |
 | Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
+| Exchange Buttons | `Exchange Buttons` | always |
 | Atmosphere: Off, Subtle, Normal, Vivid, Custom | `Atmosphere`, and the strengths in the section `Atmosphere` | Normal with `HOMM3_ATMOSPHERE` |
 | Opening Movies | `Show Intro`, the original's | always |
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
@@ -689,6 +690,23 @@ or the format of a saved game.
 Original Game turns all of it off, for battles too, and the Default of each
 window brings back what a new player gets there. [additions.h](../include/Game/additions.h) holds the settings.
 `HOMM3_FIX_BUGS` stays an option of the build.
+
+With Exchange Buttons the window of two heroes has buttons in place of its four
+arrows ([exchangepanel.h](../include/Game/exchangepanel.h)): for the army and for the artifacts
+one that gives to the left, one that gives to the right, and a double arrow, Swap. An arrow gives the stack that
+was clicked or the artifact that the pointer carries, and without one everything. Page Up and Page Down
+give what the pointer or the focus is on, Home and End everything, and S swaps; a gamepad has
+L, R and the button for the spell book. They do only what the player could do click by
+click ([exchange.h](../include/Game/exchange.h)):
+
+- A stack joins one of its kind, or else takes a free slot. A hero keeps at least one
+  creature, of the chosen stack or else of the weakest. After Swap each stack has its slot.
+- An artifact goes to a free slot of its kind, or else to the backpack. The spell book and the
+  catapult stay. The other war machines go one by one, but not with everything and not with Swap.
+- What finds no room stays. An ally's hero can be given things, and nothing can be taken
+  from them.
+
+In a network game the chat has that place, and there are no such buttons.
 
 More Options and the window of its Custom button have no picture of their own
 ([optionwindow.h](../include/Game/optionwindow.h)), and Combat Options is
@@ -1814,6 +1832,7 @@ Names such as Smooth Movement are choices in [More Options](#more-options).
 | Autosave | as a turn ends | the same; with Both, also as a turn begins, after the events of the day, as another file | a turn can be played again |
 | Saving a game | writes over the old file, and says that it saved even if the disk is full | writes `NAME.new`, reads it again and puts it in the old one's place; else says that it could not save | a crash, an empty battery or a full card costs no saved game; the file is the same, byte for byte |
 | Main menu | five entries | a panel beside them on a wide screen goes on with the last game | fewer steps |
+| Two heroes meet | stack by stack and item by item | the same; with Exchange Buttons also all at once, and Swap | fewer steps; each is a move that the original allows |
 | Message line with nothing to say | empty | names the buttons while a gamepad leads | gamepads |
 | Shadows of windows | a hard strip of 8 pixels to the right and below | the same; with Soft Shadows, off by default, a soft shadow that reaches 29 pixels to the right and below and 5 to the left and above | windows stand out from the map; pixels only |
 | Width of the adventure map and world view (not in the browser) | 19 columns, 800 pixels | as wide as the display's shape, up to 1400 pixels ([The width of the screen](#the-width-of-the-screen)) | wide displays; the rules still use the 19 |
