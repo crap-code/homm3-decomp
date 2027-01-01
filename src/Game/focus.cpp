@@ -38,6 +38,7 @@
 #include "overview.h"
 #include "prefs.h"
 #include "puzzlewindow.h"
+#include "questpictures.h"
 #include "recruit.h"
 #include "resourcedisplay.h"
 #include "sacrifice_window.h"
@@ -228,6 +229,14 @@ struct Rows {
 Rows rowsOf(heroWindow& window)
 {
     Rows rows;
+    if (const TQuestPicturesWindow* log = dynamic_cast<TQuestPicturesWindow*>(&window)) {
+        rows.first = log->First();
+        rows.lines = log->Count();
+        rows.chosen = log->Chosen();
+        for (i32 i = 0; i < TQuestPicturesWindow::ROWS && log->EntryAt(i); ++i)
+            rows.items.push_back(window.GetWidget(TQuestPicturesWindow::FIRST_ROW_ID + i));
+        return rows;
+    }
     const TSingleSelectionWindow* files = dynamic_cast<TSingleSelectionWindow*>(&window);
     if (!files || !files->inScenarioOptions)
         return rows;
@@ -1351,7 +1360,8 @@ platform::FocusPress pressNow()
     } else if (rows.chosenItem() == item) {
         // Begin does not know Return, but where games are saved and loaded.
         const TSingleSelectionWindow* files = dynamic_cast<TSingleSelectionWindow*>(window);
-        press.key = files->loadGameMode || files->saveGameMode ? "Return" : "B";
+        // The quest log shows the place on the map.
+        press.key = !files ? "M" : files->loadGameMode || files->saveGameMode ? "Return" : "B";
     }
     return press;
 }
@@ -1396,7 +1406,7 @@ platform::FocusFrame frameNow()
     Box box = isShape(*window, item) ? focusOf(*window).building
                                         : boxOf({ volumesOf(*window), {} }, item);
     // The numbers of players before a row take no clicks but are part of it.
-    if (rows.has(item)) {
+    if (rows.has(item) && dynamic_cast<TSingleSelectionWindow*>(window)) {
         const i32 numbers = 32;
         box.x -= numbers;
         box.width += numbers;

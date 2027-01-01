@@ -338,6 +338,12 @@ void checkMap()
     platform::scrollStep = nullptr;
     platform::selected = nullptr;
 
+    platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Exchange; };
+    check(pad.press(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == "PageUp", "L gives one thing to the left hero");
+    check(pad.press(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) == "PageDown", "and R to the right one");
+    check(hold(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == "Home", "held, L gives everything, once");
+    check(hold(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) == "End", "and so does R");
+    check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "S", "X swaps between two heroes");
     platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Town; };
     check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "C", "X opens a town's castle window");
     platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Castle; };

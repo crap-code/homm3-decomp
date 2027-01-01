@@ -11,6 +11,7 @@
 #include "kbwin.h"
 #include "language.h"
 #include "spellbookwindow.h"
+#include "swapmgr.h"
 #include "textntry.h"
 #include "textwdgt.h"
 #include "town.h"
@@ -80,6 +81,13 @@ const THint g_spellbook[] = {
     { Button::L, HOMM3_CODE("hint.previous_page") },
     { Button::R, HOMM3_CODE("hint.next_page") },
     { Button::Top, HOMM3_CODE("hint.other_spells") },
+    { Button::Back, HOMM3_CODE("hint.close") }
+};
+const THint g_exchange[] = {
+    { Button::L, HOMM3_CODE("hint.give_left") },
+    { Button::R, HOMM3_CODE("hint.give_right") },
+    { Button::Side, HOMM3_CODE("exchange.swap") },
+    { Button::ZL, HOMM3_CODE("hint.info") },
     { Button::Back, HOMM3_CODE("hint.close") }
 };
 const THint g_castle[] = {
@@ -178,6 +186,13 @@ bool isOfUse(EHints which, Button button)
         default: return true;
         }
     }
+    case EXCHANGE_HINTS: {
+        const i32 action = button == Button::L ? exchange::TO_LEFT
+            : button == Button::R              ? exchange::TO_RIGHT
+                                               : exchange::SWAP;
+        return (!isShoulder && button != Button::Side)
+            || isOn(topWindow(), kSwapPanelFirst + action);
+    }
     default: return true;
     }
 }
@@ -207,6 +222,7 @@ std::vector<THint> hintsOf(EHints which)
         count = std::size(g_battle);
         break;
     case SPELLBOOK_HINTS: first = g_spellbook; count = std::size(g_spellbook); break;
+    case EXCHANGE_HINTS: first = g_exchange; count = std::size(g_exchange); break;
     case CASTLE_HINTS: first = g_castle; count = std::size(g_castle); break;
     case NO_HINTS: break;
     }

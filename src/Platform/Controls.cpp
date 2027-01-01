@@ -133,6 +133,7 @@ const ScreenButton kScreenButtons[] = {
     { Screen::Castle, { buttonSide, "A" } },      // all or none; Top is tapOrHold's
     { Screen::Hero, { buttonL, "PageUp" } },      // the hero before
     { Screen::Hero, { buttonR, "PageDown" } },    // the next hero
+    { Screen::Exchange, { buttonSide, "S" } },     // swap; L and R are tapOrHold's
     { Screen::Saves, { buttonTop, "Delete", kDeleteFile } },  // the game asks first
     { Screen::Overview, { buttonL, "H" } },  // heroes
     { Screen::Overview, { buttonR, "T" } },  // towns
@@ -811,6 +812,9 @@ void tapOrHold(float seconds, const Give& give)
     static Holding s_holdings[] = {
         { Screen::Map, buttonTop, "U", "E" },    // underground and back; ends the turn
         { Screen::Map, buttonStart, "O", "S" },  // the options; saves the game
+        // What has the focus goes to the left or the right hero; everything.
+        { Screen::Exchange, buttonL, "PageUp", "Home" },
+        { Screen::Exchange, buttonR, "PageDown", "End" },
         { Screen::Castle, buttonTop, "H", "R" },  // says how; recruits what is chosen
     };
     const Screen now = screen();

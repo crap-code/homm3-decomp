@@ -15,6 +15,7 @@ class TOptionButton;
 //     |                Picture                 |
 //     | [v] Wide Screen     [v] Opening Movies |
 //     | [v] Soft Shadows    [v] Button Hints   |
+//     | [v] Quest Log Pict. [v] Exchange Btns. |
 //     | [v] Recruit in Castle                  |
 //     |               Atmosphere               |
 //     |  OFF  SUBTLE  NORMAL  VIVID  CUSTOM    |

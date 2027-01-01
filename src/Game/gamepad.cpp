@@ -35,6 +35,7 @@
 #include "singleselectionwindow.h"
 #include "slider.h"
 #include "spellbookwindow.h"
+#include "swapmgr.h"
 #include "systemoptionswindow.h"
 #include "textntry.h"
 #include "textscroller.h"
@@ -260,6 +261,9 @@ platform::Screen PLATFORM_CALL screenNow()
         return Screen::Spellbook;
     if (dynamic_cast<const TOverviewWindow*>(top))
         return Screen::Overview;
+    const TSwapWindow* const exchange = dynamic_cast<const TSwapWindow*>(top);
+    if (exchange && exchange->HasPanel())
+        return Screen::Exchange;
     const TCastleWindow* const castle = dynamic_cast<const TCastleWindow*>(top);
     if (castle && castle->HasPanel())
         return Screen::Castle;
