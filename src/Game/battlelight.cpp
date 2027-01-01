@@ -663,27 +663,36 @@ void paintLamps(TLightBatch& batch, float strength, u32 now, float shakeX, float
     }
 }
 
-// The row at which the forest, the hills or the sky end and the field begins.
-struct TFarEnd {
+// What lies behind a battlefield: the row where it ends and the field begins,
+// and how far away it is. 1 is a forest or hills, and 0 nothing at all.
+struct TBehind {
     const char* background;
-    i32 row;
+    i32 end;
+    float away;
 };
-const TFarEnd g_farEnds[] = {
-    { "CmBkBch.pcx", 70 },  { "CmBkCF.pcx", 72 },   { "CmBkCur.pcx", 80 },  { "CmBkDes.pcx", 72 },
-    { "CmBkDrDd.pcx", 74 }, { "CmBkDrMt.pcx", 74 }, { "CmBkDrTr.pcx", 84 }, { "CmBkEF.pcx", 36 },
-    { "CmBkFF.pcx", 88 },   { "CmBkGrMt.pcx", 74 }, { "CmBkGrTr.pcx", 78 }, { "CmBkHG.pcx", 68 },
-    { "CmBkLava.pcx", 80 }, { "CmBkLP.pcx", 84 },   { "CmBkMag.pcx", 90 },  { "CmBkMC.pcx", 60 },
-    { "CmBkRgh.pcx", 70 },  { "CmBkRK.pcx", 78 },   { "CmBkSnMt.pcx", 66 }, { "CmBkSnTr.pcx", 86 },
-    { "CmBkSwmp.pcx", 88 }
+const TBehind g_behind[] = {
+    { "CmBkBch.pcx", 70, 1 },  { "CmBkCF.pcx", 72, 1 },   { "CmBkCur.pcx", 80, 1 },
+    { "CmBkDes.pcx", 72, 1 },  { "CmBkDrDd.pcx", 74, 1 }, { "CmBkDrMt.pcx", 74, 1 },
+    { "CmBkDrTr.pcx", 84, 1 }, { "CmBkEF.pcx", 36, 1 },   { "CmBkFF.pcx", 88, 1 },
+    { "CmBkGrMt.pcx", 74, 1 }, { "CmBkGrTr.pcx", 78, 1 }, { "CmBkHG.pcx", 68, 1 },
+    { "CmBkLava.pcx", 80, 1 }, { "CmBkLP.pcx", 84, 1 },   { "CmBkMag.pcx", 90, 1 },
+    { "CmBkMC.pcx", 60, 1 },   { "CmBkRgh.pcx", 70, 1 },  { "CmBkRK.pcx", 78, 1 },
+    { "CmBkSnMt.pcx", 66, 1 }, { "CmBkSnTr.pcx", 86, 1 }, { "CmBkSwmp.pcx", 88, 1 },
+    { "CmBkSub.pcx", 88, 1 },
+    // The sea over the railing, and two ships from above.
+    { "CmBkDeck.pcx", 40, 0.45f }, { "CmBkBoat.pcx", 0, 0 },
+    // Before the walls of a town.
+    { "SgCsBack.pcx", 74, 1 }, { "SgRmBack.pcx", 78, 1 }, { "SgTwBack.pcx", 66, 1 },
+    { "SgInBack.pcx", 80, 1 }, { "SgNcBack.pcx", 74, 1 }, { "SgDnBack.pcx", 88, 1 },
+    { "SgStBack.pcx", 70, 1 }, { "SgFrBack.pcx", 88, 1 }, { "SgElBack.pcx", 74, 1 }
 };
 
-// 0 for a siege, a ship and a cave, which have nothing far away.
-static i32 farEnd()
+static TBehind behind()
 {
-    for (const TFarEnd& end : g_farEnds)
-        if (strcmp(end.background, gpCombatManager->cBkgName) == 0)
-            return end.row;
-    return 0;
+    for (const TBehind& place : g_behind)
+        if (strcmp(place.background, gpCombatManager->cBkgName) == 0)
+            return place;
+    return { NULL, 0, 0 };
 }
 
 static float rising(float value, float from, float to)
@@ -692,7 +701,7 @@ static float rising(float value, float from, float to)
     return share * share * (3 - 2 * share);
 }
 
-// An open field lies between what is far away and the front edge:
+// The field lies between what is far away and the front edge:
 //
 //     forest   out of focus, a little darker and hazy
 //     -------------------------------------------------- end
@@ -701,8 +710,12 @@ static float rising(float value, float from, float to)
 //
 // The hour colors it all afterwards. Only the ground is touched, never what
 // stands on it.
-static void deepenField(Bitmap16Bit* ground, i32 end, float soft)
+static void deepenField(Bitmap16Bit* ground)
 {
+    const float soft = std::min<float>(1.0f, atmosphere::config.softEdges);
+    if (soft <= 0 || !atmosphere::In(ATMOSPHERE_BATTLE))
+        return;
+    const TBehind place = behind();
     const i32 MOST = 9;              // pixels to each side that count
     const float FAR_RADIUS = 2.9f;
     const float NEAR_RADIUS = 0.9f;
@@ -724,8 +737,8 @@ static void deepenField(Bitmap16Bit* ground, i32 end, float soft)
         row.y = -1;
 
     const auto radiusAt = [&](i32 y) {
-        const float way = static_cast<float>(y - end);
-        return soft * (FAR_RADIUS * (1 - rising(way, -10, 28))
+        const float way = static_cast<float>(y - place.end);
+        return soft * (FAR_RADIUS * place.away * (1 - rising(way, -10, 28))
                        + NEAR_RADIUS * rising(static_cast<float>(y), HEIGHT - NEAR, HEIGHT));
     };
     // The share of each pixel, from the middle outwards. All sum up to 1.
@@ -792,15 +805,16 @@ static void deepenField(Bitmap16Bit* ground, i32 end, float soft)
                     light[c][x] = (i == -reach ? 0 : light[c][x]) + row.light[c][x] * share;
         }
 
-        const float field = rising(static_cast<float>(y - end), -14, 41);
+        const float field = rising(static_cast<float>(y - place.end), -14, 41);
         const float front = rising(static_cast<float>(y), HEIGHT - 76, HEIGHT);
         const float deep = static_cast<float>(y - 300) / 190;
         const float middle = expf(-deep * deep);
-        const float haze = soft * 0.10f * (1 - field);
+        const float far = place.away * (1 - field);
+        const float haze = soft * 0.10f * far;
         u16* const pixels = ground->GetMap(0, y);
         for (i32 x = 0; x < SCREEN_WIDTH; ++x) {
             const float lit = (0.88f + 0.22f * middle * across[x]) * (1 - 0.12f * front);
-            const float gain = 1 + soft * (lit * field + 0.84f * (1 - field) - 1);
+            const float gain = 1 + soft * (lit * (1 - far) + 0.84f * far - 1);
             const float step = (static_cast<float>(order[y & 3][x & 3]) + 0.5f) / 16;
             const auto part = [&](i32 c, i32 most) {
                 const float value = std::min<float>(255.0f, light[c][x] * gain + HAZE[c] * haze);
@@ -811,73 +825,12 @@ static void deepenField(Bitmap16Bit* ground, i32 end, float soft)
     }
 }
 
-// Out of focus at the top and the bottom, as in the other places, but in the
-// picture of the ground alone: what stands on it stays sharp. An open field
-// goes by where it begins; a siege, a ship and a cave by the edges:
-//
-//     strength   1 |\\          /|
-//                  |  \\______/  |
-//                  top          bottom
-static void softenGround(Bitmap16Bit* ground)
-{
-    const float soft = std::min<float>(1.0f, atmosphere::config.softEdges);
-    if (soft <= 0 || !atmosphere::In(ATMOSPHERE_BATTLE))
-        return;
-    if (const i32 end = farEnd()) {
-        deepenField(ground, end, soft);
-        return;
-    }
-    const i32 EDGE = COMBAT_AREA_HEIGHT / 9;
-    const i32 REACH = 2;
-    // The rows as they were, for the pixels around one that has changed.
-    static u16 before[2 * REACH + 1][SCREEN_WIDTH];
-    const auto keep = [&](i32 y) {
-        const i32 row = std::clamp<i32>(y, 0, COMBAT_AREA_HEIGHT - 1);
-        memcpy(before[(y + REACH) % (2 * REACH + 1)], ground->GetMap(0, row), sizeof(before[0]));
-    };
-    const auto soften = [&](i32 from, i32 to) {
-        for (i32 y = from - REACH; y < from + REACH; ++y)
-            keep(y);
-        for (i32 y = from; y < to; ++y) {
-            keep(y + REACH);
-            const i32 way = std::min(y, COMBAT_AREA_HEIGHT - 1 - y);
-            const float strength = soft * static_cast<float>(EDGE - way) / static_cast<float>(EDGE);
-            const i32 part = static_cast<i32>(256 * std::min<float>(1.0f, strength * 2.5f));
-            // The middle counts more where the blur begins.
-            const i32 middle = 1 + static_cast<i32>(24 * (1 - strength));
-            const i32 total = 24 + middle;
-            u16* const pixels = ground->GetMap(0, y);
-            for (i32 x = 0; x < SCREEN_WIDTH; ++x) {
-                const u16 own = before[(y + REACH) % (2 * REACH + 1)][x];
-                i32 red = (own >> 11) * (middle - 1);
-                i32 green = ((own >> 5) & 63) * (middle - 1);
-                i32 blue = (own & 31) * (middle - 1);
-                for (const auto& row : before) {
-                    for (i32 dx = -REACH; dx <= REACH; ++dx) {
-                        const u16 pixel = row[std::clamp<i32>(x + dx, 0, SCREEN_WIDTH - 1)];
-                        red += pixel >> 11;
-                        green += (pixel >> 5) & 63;
-                        blue += pixel & 31;
-                    }
-                }
-                const auto mix = [&](i32 sum, i32 sharp) {
-                    return (sum * part / total + sharp * (256 - part) + 128) >> 8;
-                };
-                pixels[x] = static_cast<u16>(mix(red, own >> 11) << 11 | mix(green, (own >> 5) & 63) << 5
-                                             | mix(blue, own & 31));
-            }
-        }
-    };
-    soften(0, EDGE);
-    soften(COMBAT_AREA_HEIGHT - EDGE, COMBAT_AREA_HEIGHT);
-}
-
 void ShadeGround(Bitmap16Bit* ground)
 {
     if (!atmosphere::On())
         return;
     findEmbers(ground);
-    softenGround(ground);
+    deepenField(ground);
     if (settings().rowTint <= 0)
         return;
     // 5:6:5 has few steps for so faint a change: they are spread over

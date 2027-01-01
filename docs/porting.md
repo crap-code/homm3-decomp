@@ -767,12 +767,12 @@ stack's own pixels are put back, from the outline it had when the frame was draw
 
     picture --> far half of a whirl --> outlines of the stacks --> hour, lights --> near half
 
-On an open battlefield `soft_edges` makes what lies behind the field soft, a little
+In a battle `soft_edges` makes what lies behind the field soft, a little
 darker and hazy, and the middle of the field lighter; the front edge is soft too.
 A table in battlelight.cpp has the row where each background ends and its field
-begins. This is done once in the picture of the ground, before the hour colors it,
-so stacks, heroes, obstacles and towers stay sharp. Sieges, ships and caves have
-only softer edges of the ground.
+begins, and how far away it is: 1 for a forest, less for the sea behind the railing
+of a ship, 0 for two ships, which are seen from above. This is done once in the picture of the ground, before the hour colors it,
+so stacks, heroes, obstacles, walls and towers stay sharp.
 
 The effects draw their own random numbers, so battles and saved games are the
 same with them and without. In a replay, `shot NAME` also writes
