@@ -20,7 +20,26 @@ TGzFile::TGzFile(void* opened)
 
 TGzFile::~TGzFile()
 {
-    gzclose(m_file);
+    if (m_file)
+        gzclose(m_file);
+}
+
+TWholeGzFile::TWholeGzFile(const char* path, const char* mode)
+    : TGzFile(platform::openWholeGzFile(path, mode)), m_path(path)
+{
+}
+
+TWholeGzFile::~TWholeGzFile()
+{
+    if (m_file)
+        Finish(false);
+}
+
+bool TWholeGzFile::Finish(bool isWhole)
+{
+    void* const file = m_file;
+    m_file = NULL;
+    return platform::closeWholeGzFile(file, m_path.c_str(), isWhole);
 }
 
 u32 TGzFile::read(void* data, u32 size)

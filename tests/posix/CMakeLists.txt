@@ -79,6 +79,12 @@ target_include_directories(homm3_profile_tests PRIVATE
 homm3_port_cpp(homm3_profile_tests)
 add_test(NAME profile COMMAND homm3_profile_tests)
 
+# How a file takes the place of another there.
+add_executable(homm3_replace_tests replace.cpp
+  "${PROJECT_SOURCE_DIR}/src/Platform/Switch/Replace.cpp")
+homm3_port_cpp(homm3_replace_tests)
+add_test(NAME replace COMMAND homm3_replace_tests)
+
 # The text layer: double-byte characters, line breaking and messages.
 add_executable(homm3_text_tests text.cpp)
 homm3_game_cpp(homm3_text_tests)

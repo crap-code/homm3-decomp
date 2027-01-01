@@ -1757,6 +1757,7 @@ Names such as Smooth Movement are choices in [More Options](#more-options).
 | Order of the turns in a battle | not shown | the same; with Turn Order, off by default, the next stacks beside the battlefield, each on its side and in its player's color, if the screen is wide enough; the stack under the pointer has the focus's light there | what the player can work out from the speeds; good and bad morale are not foretold |
 | Estimate of an attack | the damage | the same; with Kills in Estimate, off by default, the creatures that would die too | what the player can work out from the health |
 | Autosave | as a turn ends | the same; with Both, also as a turn begins, after the events of the day, as another file | a turn can be played again |
+| Saving a game | writes over the old file, and says that it saved even if the disk is full | writes `NAME.new`, reads it again and puts it in the old one's place; else says that it could not save | a crash, an empty battery or a full card costs no saved game; the file is the same, byte for byte |
 | Main menu | five entries | a panel beside them on a wide screen goes on with the last game | fewer steps |
 | Message line with nothing to say | empty | names the buttons while a gamepad leads | gamepads |
 | Shadows of windows | a hard strip of 8 pixels to the right and below | the same; with Soft Shadows, off by default, a soft shadow that reaches 29 pixels to the right and below and 5 to the left and above | windows stand out from the map; pixels only |

@@ -2,6 +2,7 @@
 #define HOMM3_GZFILE_H
 
 #include <exception>
+#include <string>
 
 #include "Platform/Utf8.h"
 #include "abstractfile.h"
@@ -20,6 +21,18 @@ public:
     virtual u32 read(void* data, u32 size);
     virtual u32 write(const void* data, u32 size);
     void* m_file;
+};
+
+// A saved game that is written. It takes the place of the old one only when
+// Finish is told that all of it was given, and could write it.
+class TWholeGzFile : public TGzFile {
+public:
+    TWholeGzFile(const char* path, const char* mode);
+    ~TWholeGzFile();
+    bool Finish(bool isWhole);
+
+private:
+    std::string m_path;
 };
 
 #endif
