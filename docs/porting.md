@@ -1403,6 +1403,23 @@ its name ends in `.gz`); with `HOMM3_SCREENSHOT` set, a recording also
 takes a screenshot every 5 s of the game's clock and writes its `shot`
 line, so its replay takes the same screenshots.
 
+### The usage log
+
+Which windows take the player's time, and how many presses each job costs, is in
+`usage.log` in the player's folder, if the settings have `"Usage Log"=dword:00000001`.
+It is off for everyone else, More Options does not show it, and nothing is sent
+anywhere. It holds the clicks by window and widget, the keys, the steps of the
+focus, the windows that open and close, the days, and the stacks that were split
+or merged. Keys in a text field are counted but not named
+([usagelog.h](../include/Game/usagelog.h)). Each start adds to the same file.
+The lines are written after a save, as the player's turn ends, as the main menu
+opens and at the end of the program, so that a slow card never holds up the play.
+
+`python3 tools/usage_report.py usage.log` sums it up: the time, the visits and the
+presses of each window, what was pressed most, and how often a stack was split
+for a single creature. The way of the pointer is not in it, so a gamepad's stick
+costs nothing there.
+
 ## Testing
 
 ### Recording

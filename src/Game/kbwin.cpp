@@ -14,6 +14,7 @@
 #include "mousemgr.h"
 #include "smackmgr.h"
 #include "soundmgr.h"
+#include "usagelog.h"
 #include "wingraph.h"
 #include "winmgr.h"
 #include "messages.h"
@@ -67,6 +68,7 @@ static void PLATFORM_CALL KeepSoundPlaying()
 // What the game does with one event of the window.
 static void AppEvent(const platform::InputEvent& event)
 {
+    usage_log::Input(event);
     switch (event.kind) {
         case platform::inputKeyDown:
             KeyboardMessageHandler(MESSAGE_KEY_DOWN, event);

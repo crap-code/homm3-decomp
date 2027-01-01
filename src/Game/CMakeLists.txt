@@ -178,6 +178,7 @@ target_sources(Heroes3 PRIVATE
   spellbookwindow.cpp
   spells.cpp
   strip.cpp
+  usagelog.cpp
   subwindow.cpp
   swapmgr.cpp
   systemoptionswindow.cpp

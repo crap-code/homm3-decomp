@@ -21,6 +21,7 @@
 #include "Platform/Random.h"
 #include "Platform/Settings.h"
 #include "additions.h"
+#include "usagelog.h"
 #include "Platform/Folder.h"
 #include "Platform/OpenFile.h"
 #include "language.h"
@@ -309,6 +310,7 @@ static void ReadPrefsFromRegistry()
     if (platform::createSettings(g_prefRegKey, &key)) {
         giShowIntro = readRegistryDword(key, g_prefShowIntro, 1);
         ReadAdditions(key);
+        usage_log::Start(key);
 
         cbData = 4;
         if (!platform::readSetting(key, g_prefMusicVolume, &gConfig.musicOn, &cbData)) {

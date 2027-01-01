@@ -30,6 +30,7 @@
 #include "soundmgr.h"
 #include "terrain.h"
 #include "townmgr.h"
+#include "usagelog.h"
 #include "widget.h"
 #include "window.h"
 #include "wingraph.h"
@@ -226,6 +227,7 @@ void heroWindowManager::AddWindow(heroWindow* newWindow, i32 newPriority,
     lastActive = newWindow;
     OpenOrCloseMargins();
     ShowBackdropChange(backdropBefore, *newWindow, update);
+    usage_log::Opened(newWindow);
 }
 
 const heroWindow* heroWindowManager::BackdropWindow() const
@@ -543,6 +545,7 @@ void heroWindowManager::RemoveWindow(heroWindow* killWindow)
         return;
     const heroWindow* const backdropBefore = BackdropWindow();
     ForgetFocus(killWindow);
+    usage_log::Closed(killWindow);
     // One that puts back what it stood on shows that as it closes.
     bool mapInStack;
     if (m_savedMargins && MarginsAreOpenWithout(killWindow, mapInStack))

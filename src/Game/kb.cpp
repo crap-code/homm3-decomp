@@ -72,6 +72,7 @@
 #include "timer.h"
 #include "townmgr.h"
 #include "wingraph.h"
+#include "usagelog.h"
 #include "winmgr.h"
 #include "Platform/Clock.h"
 #include "Platform/Notice.h"
@@ -2667,6 +2668,7 @@ void ShutDown(const char* cInExitMessage)
     __inside__ = true;
     gbClosingApp = 1;
     bInShutDown = true;
+    usage_log::Flush();
     gpSoundManager->Close();
 
     if (cInExitMessage) {

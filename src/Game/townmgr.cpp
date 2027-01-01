@@ -50,6 +50,7 @@
 #include "towngatewindow.h"
 #include "tradpost.h"
 #include "university_window.h"
+#include "usagelog.h"
 #include "widget.h"
 #include "winmgr.h"
 #include "messages.h"
@@ -4779,6 +4780,8 @@ void townManager::DoCommand(i32 inCommand, bool isGarrison,
             if (i < armyGroup::ARMY_GROUP_SLOT_COUNT)
                 destIndex = i;
         }
+        usage_log::Merge(destStrip->m_group->numTroops[destIndex],
+                         srcStrip->m_group->numTroops[srcIndex]);
         destStrip->m_group->numTroops[destIndex]
             += srcStrip->m_group->numTroops[srcIndex];
         srcStrip->m_group->armies[srcIndex] = eCreatureNone;
