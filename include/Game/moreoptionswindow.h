@@ -35,7 +35,7 @@ public:
         // The check boxes, in the order of g_checks.
         CHECK_FIRST_ID = 300,
         ATMOSPHERE_FIRST_ID = 310,
-        // Three in a row for each of these.
+        // A row for each of these.
         MAP_FIRST_ID = 320,
         AUTOSAVE_FIRST_ID = 330,
         RUMBLE_FIRST_ID = 340,

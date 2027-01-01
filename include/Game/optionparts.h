@@ -51,6 +51,8 @@ public:
         CHOICE,
         // The same leather in any width, for a button or a choice.
         LEATHER,
+        // With small letters, for a row where a word needs them.
+        SMALL_LEATHER,
         // 100 x 48, as Load Game.
         GOLD
     };
@@ -59,6 +61,8 @@ public:
     TOptionButton(TKind kind, i32 x, i32 y, i32 width, i32 height, i32 id, const char* text,
                   i32 hotkey = 0);
     virtual ~TOptionButton();
+    // The text has room in large letters on a leather button of this width.
+    static bool Fits(const char* text, i32 width);
     virtual void Draw() const;
     void SetText(const char* text);
     // Looks chosen, and can still be pressed. One that is dimmed cannot.

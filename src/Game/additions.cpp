@@ -23,7 +23,7 @@ const TSetting g_settings[] = {
     { "Atmosphere", &TAdditions::atmosphere, 1 },
     { "Smooth Map", &TAdditions::smoothMap, 1 },
     { "Free Map Scroll", &TAdditions::freeScroll, 1 },
-    { "Autosave Turn Start", &TAdditions::autosaveStart, 1 },
+    { "Autosave Turn Start", &TAdditions::autosaveStart, AUTOSAVE_AT_START },
     { "Smooth Battle", &TAdditions::smoothBattle, 1 },
     { "Show Turn Order", &TAdditions::turnOrder, 1 },
     { "Show Estimated Kills", &TAdditions::killsInEstimate, 1 },
@@ -50,7 +50,7 @@ TAdditions DefaultAdditions()
     additions.atmosphere = HOMM3_ATMOSPHERE;
     additions.smoothMap = HOMM3_SMOOTH_MAP;
     additions.freeScroll = HOMM3_FREE_MAP_SCROLL;
-    additions.autosaveStart = HOMM3_CONSOLE_DEFAULTS;
+    additions.autosaveStart = HOMM3_CONSOLE_DEFAULTS ? AUTOSAVE_AT_BOTH : AUTOSAVE_AT_END;
     additions.smoothBattle = HOMM3_SMOOTH_BATTLE;
     additions.buttonHints = 1;
     additions.rumble = RUMBLE_LIGHT;

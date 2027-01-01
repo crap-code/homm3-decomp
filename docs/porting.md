@@ -685,7 +685,7 @@ or the format of a saved game.
 | Opening Movies | `Show Intro`, the original's | always |
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
 | Adventure Map: Smooth Movement Free | `Free Map Scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
-| Autosave: Off, End, Both | the original's autosave, and `Autosave Turn Start` | End; Both with `HOMM3_CONSOLE_DEFAULTS` |
+| Autosave: Off, Start, End, Both | the original's autosave, and `Autosave Turn Start`: 2 for the start alone, 0 for the end, 1 for both | End; Both with `HOMM3_CONSOLE_DEFAULTS` |
 | Combat Options: Smooth Movement | `Smooth Battle` | `HOMM3_SMOOTH_BATTLE` |
 | Combat Options: Turn Order | `Show Turn Order` | never |
 | Combat Options: Kills in Estimate | `Show Estimated Kills` | never |
@@ -704,8 +704,11 @@ on the gold buttons with the letters of the original ones. A text with other
 letters, or a game in another language, gets the game's font there.
 
 The panel beside the main menu goes on with the game that was saved last; it
-needs the room of a wide screen, the key G does not. `lastgame.dat` in the
-player's folder has its name, date and picture.
+needs the room of a wide screen, the key G does not. Below it stand up to three
+games saved before that one, of the autosaves of each kind of game only the newest. `lastgame.dat` in the
+player's folder has the names, dates and pictures of the last eight; a saved game
+that it does not know shows its file's name. The saved games themselves stay the
+original's ([lastgame.h](../include/Game/lastgame.h)).
 
 ## Atmosphere
 

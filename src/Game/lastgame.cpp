@@ -9,12 +9,16 @@
 #include "game.h"
 #include "kb.h"
 #include "kbwin.h"
+#include "text_compare.h"
+#include "textresource.h"
 #include "wingraph.h"
 #include "winmgr.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace last_game {
 
@@ -23,9 +27,13 @@ namespace {
 const char FOLDER[] = ".\\GAMES\\";
 // Not among the saved games, where every file is one of them.
 const char NOTE[] = ".\\lastgame.dat";
-// The first line of the file; a file with another one counts as none.
-const char MARK[] = "homm3 last game 1";
+// The first line of the file; a file with another one counts as none. The first
+// version held one game, and its picture went to the end of the file.
+const char MARK[] = "homm3 last games 2";
+const char OLD_MARK[] = "homm3 last game 1";
 const size_t PICTURE_SIZE = 3 * PICTURE_WIDTH * PICTURE_HEIGHT;
+// More than the menu shows, for when some are deleted.
+const size_t NOTED = 8;
 
 std::string g_picture;
 
@@ -34,13 +42,33 @@ std::string pathOf(const std::string& name)
     return FOLDER + name;
 }
 
-// The lines, then the picture.
-std::string packed(const TLastGame& game)
+bool isSameFile(const std::string& one, const std::string& other)
+{
+    return compareIgnoringCase(one.c_str(), other.c_str()) == 0;
+}
+
+std::string kindOf(const std::string& file)
+{
+    return file.substr(std::min(file.rfind('.'), file.size()));
+}
+
+// As SaveGame tells them from the player's own names.
+bool isAutosave(const std::string& file)
+{
+    return compareIgnoringCase(file.c_str(), (*GameText)[GENERAL_TEXT_AUTOSAVE_NAME], 8) == 0;
+}
+
+// For each game its lines and the size of its picture, then the picture.
+std::string packed(const std::vector<TLastGame>& games)
 {
     std::string data = MARK;
-    data += '\n' + game.file + '\n' + game.title + '\n';
-    data += std::to_string(game.month) + '\n' + std::to_string(game.day) + '\n';
-    return data + game.picture;
+    data += '\n';
+    for (const TLastGame& game : games) {
+        data += game.file + '\n' + game.title + '\n' + std::to_string(game.month) + '\n'
+            + std::to_string(game.day) + '\n' + std::to_string(game.picture.size()) + '\n';
+        data += game.picture;
+    }
+    return data;
 }
 
 bool takeLine(const std::string& data, size_t& at, std::string& line)
@@ -53,21 +81,35 @@ bool takeLine(const std::string& data, size_t& at, std::string& line)
     return true;
 }
 
-bool unpacked(const std::string& data, TLastGame& game)
+// Ends at the first game that is not whole.
+std::vector<TLastGame> unpacked(const std::string& data)
 {
+    std::vector<TLastGame> games;
     size_t at = 0;
     std::string mark;
+    if (!takeLine(data, at, mark) || (mark != MARK && mark != OLD_MARK))
+        return games;
     std::string month;
     std::string day;
-    if (!takeLine(data, at, mark) || mark != MARK || !takeLine(data, at, game.file)
-        || !takeLine(data, at, game.title) || !takeLine(data, at, month)
-        || !takeLine(data, at, day))
-        return false;
-    game.month = atoi(month.c_str());
-    game.day = atoi(day.c_str());
-    if (data.size() - at == PICTURE_SIZE)
-        game.picture = data.substr(at);
-    return true;
+    TLastGame game;
+    while (takeLine(data, at, game.file) && takeLine(data, at, game.title)
+           && takeLine(data, at, month) && takeLine(data, at, day)) {
+        size_t size = data.size() - at;
+        std::string line;
+        if (mark == MARK) {
+            if (!takeLine(data, at, line))
+                break;
+            size = strtoul(line.c_str(), NULL, 10);
+        }
+        if (size > data.size() - at)
+            break;
+        game.month = atoi(month.c_str());
+        game.day = atoi(day.c_str());
+        game.picture = size == PICTURE_SIZE ? data.substr(at, size) : std::string();
+        at += size;
+        games.push_back(game);
+    }
+    return games;
 }
 
 std::string readFile(const std::string& path)
@@ -82,37 +124,68 @@ std::string readFile(const std::string& path)
     return data;
 }
 
-// The newest of one player's saved games.
-TLastGame newest()
+// Those that are still there.
+std::vector<TLastGame> noted()
 {
-    TLastGame game;
-    i32 newestTime = 0;
+    std::vector<TLastGame> games = unpacked(readFile(NOTE));
+    games.erase(std::remove_if(games.begin(), games.end(),
+                               [](const TLastGame& game) {
+                                   return game.file.empty()
+                                       || !platform::fileExists(pathOf(game.file).c_str());
+                               }),
+                games.end());
+    return games;
+}
+
+// The saved games of one player, the newest first.
+std::vector<std::string> savedGames()
+{
+    std::vector<std::pair<i32, std::string>> files;
     for (const char* pattern : { "*.gm1", "*.cgm", "*.tgm" }) {
         platform::FoundFile found;
         const intptr_t search = platform::findFirst(pathOf(pattern).c_str(), &found);
         if (search == -1)
             continue;
-        do {
-            if (!game.file.empty() && found.time_write <= newestTime)
-                continue;
-            game.file = found.name;
-            newestTime = found.time_write;
-        } while (platform::findNext(search, &found));
+        do
+            files.push_back(std::make_pair(found.time_write, std::string(found.name)));
+        while (platform::findNext(search, &found));
         platform::closeFind(search);
     }
-    game.title = game.file.substr(0, game.file.rfind('.'));
-    return game;
+    std::stable_sort(files.begin(), files.end(),
+                     [](const std::pair<i32, std::string>& one,
+                        const std::pair<i32, std::string>& other) { return one.first > other.first; });
+    std::vector<std::string> names;
+    for (const std::pair<i32, std::string>& file : files)
+        names.push_back(file.second);
+    return names;
 }
 
 }
 
-TLastGame Read()
+std::vector<TLastGame> Read(size_t most)
 {
-    TLastGame game;
-    if (unpacked(readFile(NOTE), game) && !game.file.empty()
-        && platform::fileExists(pathOf(game.file).c_str()))
-        return game;
-    return newest();
+    std::vector<TLastGame> all = noted();
+    for (const std::string& file : savedGames()) {
+        if (std::any_of(all.begin(), all.end(),
+                        [&](const TLastGame& game) { return isSameFile(game.file, file); }))
+            continue;
+        TLastGame game;
+        game.file = file;
+        game.title = file.substr(0, file.rfind('.'));
+        all.push_back(game);
+    }
+    std::vector<TLastGame> games;
+    for (const TLastGame& game : all) {
+        if (games.size() == most)
+            break;
+        if (isAutosave(game.file)
+            && std::any_of(games.begin(), games.end(), [&](const TLastGame& shown) {
+                   return isAutosave(shown.file) && isSameFile(kindOf(shown.file), kindOf(game.file));
+               }))
+            continue;
+        games.push_back(game);
+    }
+    return games;
 }
 
 void DrawPicture(const TLastGame& game, Bitmap16Bit* bitmap, i32 x, i32 y)
@@ -155,6 +228,12 @@ void TakePicture()
     }
 }
 
+void TakeLastPicture()
+{
+    g_picture.clear();
+    TakePicture();
+}
+
 void Note(const char* file)
 {
     if (gbRemoteOn || (!gbInCampaign && !gpGame->is_tutorial && giNumHumanPlayers != 1))
@@ -170,8 +249,15 @@ void Note(const char* file)
     game.month = gpGame->month;
     game.day = (gpGame->week - 1) * DAYS_PER_WEEK + gpGame->day;
     game.picture = g_picture;
+    std::vector<TLastGame> games = noted();
+    games.erase(std::remove_if(games.begin(), games.end(),
+                               [&](const TLastGame& old) { return isSameFile(old.file, game.file); }),
+                games.end());
+    games.insert(games.begin(), game);
+    if (games.size() > NOTED)
+        games.resize(NOTED);
     // Without it Continue takes the newest saved game.
-    if (!platform::writeWholeFile(NOTE, packed(game)))
+    if (!platform::writeWholeFile(NOTE, packed(games)))
         platform::deleteFile(NOTE);
 }
 
