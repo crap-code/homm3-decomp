@@ -41,7 +41,10 @@ const TCheck g_checks[] = {
       HOMM3_CODE("options.opening_movies.help"), NULL },
     { true, 1, HOMM3_CODE("options.button_hints"),
       HOMM3_CODE("options.button_hints.help"),
-      &TAdditions::buttonHints }
+      &TAdditions::buttonHints },
+    { true, 2, HOMM3_CODE("options.exchange_buttons"),
+      HOMM3_CODE("options.exchange_buttons.help"),
+      &TAdditions::exchangeButtons }
 };
 const i32 CHECK_COUNT = sizeof(g_checks) / sizeof(g_checks[0]);
 

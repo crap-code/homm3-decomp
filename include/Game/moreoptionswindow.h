@@ -15,6 +15,7 @@ class TOptionButton;
 //     |                Picture                 |
 //     | [v] Wide Screen     [v] Opening Movies |
 //     | [v] Soft Shadows    [v] Button Hints   |
+//     |                     [v] Exchange Btns. |
 //     |               Atmosphere               |
 //     |  OFF  SUBTLE  NORMAL  VIVID  CUSTOM    |
 //     |  Adventure Map    |    Controller      |

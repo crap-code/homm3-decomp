@@ -430,6 +430,8 @@ public:
 #endif
     void rotate_backpack_left();
     void rotate_backpack_right();
+    // Each hero gets the other's, in the same order.
+    void swap_backpacks(hero& other);
     void ApplyBattleWinTemps();
     void ApplyBattleLossTemps();
     void remove_artifact(TArtifactSlot slot);

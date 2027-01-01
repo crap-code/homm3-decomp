@@ -107,6 +107,8 @@ target_sources(Heroes3 PRIVATE
   event_record.cpp
   events.cpp
   enemyreach.cpp
+  exchange.cpp
+  exchangepanel.cpp
   exec.cpp
   findpath.cpp
   fly.cpp

@@ -83,7 +83,7 @@ inline PointerSpot (PLATFORM_CALL* pointerSpot)(i32 x, i32 y) = nullptr;
 // The game's screens where a gamepad's buttons have a meaning of their own.
 // While a text field has the keys, it is Other; but the lists of saved games
 // are Saves with the field for a name, too.
-enum class Screen { Other, Menu, Map, WorldView, Battle, Town, Spellbook, Overview, Options, Hero, Saves };
+enum class Screen { Other, Menu, Map, WorldView, Battle, Town, Spellbook, Overview, Options, Hero, Exchange, Saves };
 inline Screen (PLATFORM_CALL* screenShown)() = nullptr;
 
 // What the player has chosen on the adventure map.

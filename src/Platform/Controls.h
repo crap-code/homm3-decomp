@@ -48,12 +48,15 @@
 //     Start             O, the options, on the map and in battle, and closes
 //                       them again; held on the map, S: saves the game. P, the
 //                       puzzle map, in the world view. Else Return
-//     Side              C, the spell book
+//     Side              C, the spell book. Between two heroes S, which swaps
 //     L, R              H and T, the next hero and the next town; held, they
 //                       open the one that is chosen. In a town the one before
 //                       and the next one, and so in a hero's window; in the
 //                       spell book the pages. In battle W and D, wait and
-//                       defend. In the world view the scale
+//                       defend. In the world view the scale. Between two
+//                       heroes they give the left or the right one what has the
+//                       focus, Page Up and Page Down; held, all of its kind,
+//                       Home and End
 //     press left stick  on the adventure map Space: the hero visits the place
 //                       it stands on once more. Else Backspace
 //     press right stick Tab, for the chat line and its codes

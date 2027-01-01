@@ -9,6 +9,7 @@
 #include "map_io.h"
 
 #include <algorithm>
+#include <utility>
 #include <bitset>
 #include <functional>
 #include <math.h>
@@ -2415,6 +2416,12 @@ void hero::rotate_backpack_right()
     for (i32 slot = 0; slot < last; slot++)
         backpack[slot] = backpack[slot + 1];
     backpack[last] = temp;
+}
+
+void hero::swap_backpacks(hero& other)
+{
+    std::swap(backpack, other.backpack);
+    std::swap(backpack_count, other.backpack_count);
 }
 
 // The pieces must be equipped. Backpack items do not count.

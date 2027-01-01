@@ -26,6 +26,8 @@ graphics and sound come from there.
 - A [quest log with pictures](docs/porting.md#more-options) that shows each quest on the
   map
 - [Where an enemy can go](docs/porting.md#more-options), shown on the battlefield
+- [Buttons between two heroes](docs/porting.md#more-options) that give or swap armies and
+  artifacts at once
 - Scenario and saved game lists that open faster, and custom campaigns on Windows
 
 [More Options](docs/porting.md#more-options) in the game turns most of the new looks
