@@ -11,13 +11,13 @@
 
 namespace {
 
-const i32 WINDOW_HEIGHT = 490;
+const i32 WINDOW_HEIGHT = 519;
 const i32 UPPER_SECTION = 55;
 const i32 FIRST_CHECK = 84;
-const i32 ATMOSPHERE_SECTION = 176;
-const i32 ATMOSPHERE_ROW = 205;
-const i32 LOWER_SECTION = 247;
-const i32 FIRST_GROUP = 276;
+const i32 ATMOSPHERE_SECTION = 205;
+const i32 ATMOSPHERE_ROW = 234;
+const i32 LOWER_SECTION = 276;
+const i32 FIRST_GROUP = 305;
 
 struct TCheck {
     bool right;
@@ -37,6 +37,9 @@ const TCheck g_checks[] = {
     { false, 2, HOMM3_CODE("options.quest_pictures"),
       HOMM3_CODE("options.quest_pictures.help"),
       &TAdditions::questPictures },
+    { false, 3, HOMM3_CODE("options.castle_recruiting"),
+      HOMM3_CODE("options.castle_recruiting.help"),
+      &TAdditions::castleRecruiting },
     { true, 0, HOMM3_CODE("options.opening_movies"),
       HOMM3_CODE("options.opening_movies.help"), NULL },
     { true, 1, HOMM3_CODE("options.button_hints"),

@@ -391,6 +391,8 @@ public:
     virtual i32 WindowHandler(message& msg);
 };
 
+class TCastlePanel;
+
 // The fort shows two dwellings per row, each with a portrait, a growth
 // count and six statistics. The last row centers the seventh dwelling
 // unless the Dungeon's Portal of Summoning supplies an eighth.
@@ -426,8 +428,14 @@ public:
     TCastleWindow();
     virtual ~TCastleWindow();
     virtual i32 WindowHandler(message& msg);
+    // Recruits from all dwellings at once.
+    bool HasPanel() const { return m_panel != NULL; }
+    // The line under the creatures.
+    void SetLine(utf8::View text);
+    void ShowLine();
 
 private:
+    TCastlePanel* m_panel;
     // One animation per dwelling.
     iconWidget* SpriteWidget[ROW_SLOT_COUNT];
     type_building_id castleType;
@@ -441,6 +449,10 @@ class CTownNetMsgHandler;
 
 class townManager final : public baseManager {
 public:
+    // The fort's icon beside the town's name opens that window, and so does C.
+    bool CanOpenCastle() const;
+    void OpenCastle();
+
     void GetLHWidget(i32);
 
     town* currTown;

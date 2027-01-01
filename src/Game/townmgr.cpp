@@ -9,6 +9,7 @@
 #include "townmgr.h"
 #include "townmgr_globals.h"
 
+#include "additions.h"
 #include "advmgr.h"
 #include "adventuremapwindow.h"
 #include "ai_combat.h"
@@ -16,11 +17,13 @@
 #include "border.h"
 #include "button.h"
 #include "castle.h"
+#include "castlepanel.h"
 #include "creaturetype.h"
 #include "exec.h"
 #include "game.h"
 #include "global.h"
 #include "hero.h"
+#include "hintline.h"
 #include "iconwdgt.h"
 #include "inputmgr.h"
 #include "kb.h"
@@ -4177,26 +4180,7 @@ i32 townManager::Main(message& msg)
                 if (rightClick)
                     goto buildingPopup;
                 else {
-                    TCastleWindow* castleWin = new TCastleWindow;
-                    if (!castleWin)
-                        MemError();
-                    SetupWell(castleWin);
-                    castleWin->CastleBank =
-                        new TResourceDisplay(castleWin, true);
-                    castleWin->CastleBank->Update(true, false);
-                    castleWin->DrawWindow(true);
-                    glTimers[GLOBAL_ANIMATION_TIMER_SLOT] =
-                        GameTime::Get() + TOWN_DIALOG_ANIMATION_INTERVAL;
-                    if (pNetMsgHandler)
-                        pNetMsgHandler->SetResourceDisplay(
-                            castleWin->CastleBank);
-                    castleWin->DoModal(false);
-                    if (pNetMsgHandler)
-                        pNetMsgHandler->SetResourceDisplay(townBank);
-                    castleOpen = 0;
-                    delete castleWin->CastleBank;
-                    delete castleWin;
-                    RedrawTownScreen();
+                    OpenCastle();
                 }
                 break;
             case TAVERN_ID:
@@ -4504,7 +4488,11 @@ buildingPopup:
                 }
                 break;
             case TTownScreenWindow::CASTLE_ICON_ID:
-                if (rightClick) {
+                if (!rightClick) {
+                    // In the original a click does nothing.
+                    if (CanOpenCastle())
+                        OpenCastle();
+                } else {
                     if (currTown->HasBuilding(CASTLE_FORT_ID, false)) {
                         cTemp = GetBuildingInfo(currTown,
                                                      CASTLE_FORT_ID, true, true);
@@ -4676,6 +4664,10 @@ buildingPopup:
                     thisPlayer->towns[g_activeTownSlot]);
                 ChangeTown(true);
             }
+            break;
+        case KEYCODE_C:
+            if (CanOpenCastle())
+                OpenCastle();
             break;
         case KEYCODE_SPACE:
             // Retail bug: nothing checks who owns the two heroes. Press
@@ -5925,6 +5917,38 @@ void townManager::MoveHero(town* fromTown, town* toTown)
     toTown->GiveSpells(NULL);
 }
 
+bool townManager::CanOpenCastle() const
+{
+    return gAdditions.castleRecruiting && currTown
+        && (currTown->HasBuilding(CASTLE_FORT_ID, false)
+            || currTown->HasBuilding(CASTLE_CITADEL_ID, false)
+            || currTown->HasBuilding(CASTLE_CASTLE_ID, false));
+}
+
+void townManager::OpenCastle()
+{
+    TCastleWindow* castleWin = new TCastleWindow;
+    if (!castleWin)
+        MemError();
+    SetupWell(castleWin);
+    castleWin->CastleBank =
+        new TResourceDisplay(castleWin, true, false, castleWin->HasPanel());
+    castleWin->CastleBank->Update(true, false);
+    castleWin->DrawWindow(true);
+    glTimers[GLOBAL_ANIMATION_TIMER_SLOT] =
+        GameTime::Get() + TOWN_DIALOG_ANIMATION_INTERVAL;
+    if (pNetMsgHandler)
+        pNetMsgHandler->SetResourceDisplay(
+            castleWin->CastleBank);
+    castleWin->DoModal(false);
+    if (pNetMsgHandler)
+        pNetMsgHandler->SetResourceDisplay(townBank);
+    castleOpen = 0;
+    delete castleWin->CastleBank;
+    delete castleWin;
+    RedrawTownScreen();
+}
+
 // SetupWell fills these widgets by adding the dwelling's slot to each
 // base ID. TCastleWindow also uses the other groups for mouse input.
 enum EFortDisplayId {
@@ -5942,9 +5966,9 @@ enum EFortDisplayId {
 // row. When the Portal of Summoning has a creature available, it takes
 // the right half of that row and the seventh dwelling moves left.
 TCastleWindow::TCastleWindow()
-    : CAdvPopup(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0)
+    : CAdvPopup(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0), m_panel(NULL)
 {
-    Widgets.reserve(156);
+    Widgets.reserve(190);
 
     if (gpTownManager->currTown->townType == eTownDungeon
         && (gpTownManager->currTown->HasBuilding(const_portal_of_summoning, false))
@@ -6489,17 +6513,27 @@ TCastleWindow::TCastleWindow()
             (*GameText)[GENERAL_TEXT_TOWN_GROWTH_LABEL], "smalfont.fnt",
             font::PRIMARY, ROW_GROWTH_LABEL_ID + 6, font::LEFT_JUSTIFIED));
 
+    if (TCastlePanel::IsWanted())
+        m_panel = new TCastlePanel(*this);
+    const i32 lineWidth = m_panel ? TCastlePanel::LINE_WIDTH : 741;
     Widgets.push_back(new bitmapBorder(
-        3, 555, 741, 18, ROLLOVER_BACK_ID, "TStatBar.pcx", widget::BITMAP_BORDER));
-    Widgets.push_back(new textWidget(3, 555, 741, 18, NULL, "smalfont.fnt",
-        font::PRIMARY, ROLLOVER_TEXT_ID, font::CENTER_JUSTIFIED));
+        3, 555, lineWidth, 18, ROLLOVER_BACK_ID, "TStatBar.pcx", widget::BITMAP_BORDER));
+    const widget* const lineBack = Widgets.back();
+    textWidget* const line = new textWidget(3, 555, lineWidth, 18, NULL, "smalfont.fnt",
+        font::PRIMARY, ROLLOVER_TEXT_ID, font::CENTER_JUSTIFIED);
+    Widgets.push_back(line);
 
-    button* exitButton = new button(748, 556, 48, 40, DIALOG_RETURN_CLOSE,
-                                    "TPMage1.def",
-                                    button::eButtonNormal, button::eButtonSelected,
-                                    true, KEYCODE_ENTER);
-    exitButton->set_hotkey(KEYCODE_ESCAPE);
-    Widgets.push_back(exitButton);
+    if (m_panel) {
+        line->SetHints(hint_line::CASTLE_HINTS, lineBack);
+        m_panel->AddWidgets(Widgets);
+    } else {
+        button* exitButton = new button(748, 556, 48, 40, DIALOG_RETURN_CLOSE,
+                                        "TPMage1.def",
+                                        button::eButtonNormal, button::eButtonSelected,
+                                        true, KEYCODE_ENTER);
+        exitButton->set_hotkey(KEYCODE_ESCAPE);
+        Widgets.push_back(exitButton);
+    }
 
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {
         if (*it)
@@ -6513,6 +6547,18 @@ TCastleWindow::~TCastleWindow()
 {
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it)
         delete *it;
+    delete m_panel;
+}
+
+void TCastleWindow::SetLine(utf8::View text)
+{
+    BroadcastMessage(MESSAGE_WIDGET, widget::WIDGET_SET_TEXT, ROLLOVER_TEXT_ID, text);
+}
+
+void TCastleWindow::ShowLine()
+{
+    DrawWindow(false, ROLLOVER_BACK_ID, ROLLOVER_TEXT_ID);
+    gpWindowManager->UpdateScreen(10, 556, 726, 19);
 }
 
 // The six statistic labels each span eight creature slots. A dwelling
@@ -6589,6 +6635,8 @@ void TCastleWindow::Recruit(i32 i)
                 gpTownManager->currTown->population[dwelling]);
         BroadcastMessage(MESSAGE_WIDGET, widget::WIDGET_SET_TEXT,
                          i + ROW_AVAILABLE_ID, text);
+        if (m_panel)
+            m_panel->Refresh();
     }
 }
 
@@ -6598,6 +6646,9 @@ i32 TCastleWindow::WindowHandler(message& msg)
     i32 result = CAdvPopup::WindowHandler(msg);
     if (result)
         return result;
+
+    if (m_panel && m_panel->Handle(msg))
+        msg.id = MESSAGE_NONE;
 
     switch (msg.id) {
     case MESSAGE_WIDGET:
@@ -6696,6 +6747,8 @@ i32 TCastleWindow::WindowHandler(message& msg)
                 BroadcastMessage(MESSAGE_WIDGET, widget::WIDGET_SET_TEXT,
                                  ROW_AVAILABLE_ID + ROW_SUMMONING_OFFSET,
                                  text);
+                if (m_panel)
+                    m_panel->Refresh();
                 break;
 
             case TResourceDisplay::WOOD_ICON_ID:

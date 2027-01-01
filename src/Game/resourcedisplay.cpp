@@ -2,6 +2,8 @@
 #include <stdio.h>
 
 #include "resourcedisplay.h"
+#include "bitmap816.h"
+#include "winmgr.h"
 
 #include "border.h"
 #include "exec.h"
@@ -16,7 +18,41 @@
 
 // Each icon is part of the background. A transparent border beside the
 // amount receives clicks for that resource. The date follows all seven.
-TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small, bool is_wide)
+namespace {
+
+// The small bar without some columns where it is empty:
+//
+//     | wood 20   ] | ore 20   ] |  ...  | gold 1000 ]   [ day |
+//              xx          xx                         xx  x
+class TNarrowBar : public bitmapBorder {
+public:
+    TNarrowBar()
+        : bitmapBorder(0, 0, 738 - TResourceDisplay::NARROWER, 22, TResourceDisplay::BACKGROUND_ID,
+                       "kresbar.pcx", widget::BITMAP_BORDER)
+    {
+    }
+    virtual void Draw() const
+    {
+        static const struct {
+            i32 from, to;
+        } s_cuts[] = { { 63, 69 }, { 139, 145 }, { 215, 221 }, { 291, 297 }, { 367, 373 },
+                       { 443, 449 }, { 538, 548 }, { 554, 558 }, { 738, 738 } };
+        if (!borderBitmap)
+            return;
+        i32 from = 0;
+        i32 to = 0;
+        for (const auto& cut : s_cuts) {
+            borderBitmap->Draw(from, 0, cut.from - from, height, gpWindowManager->screenBitmap,
+                               parentWindow->x + x + to, parentWindow->y + y, true);
+            to += cut.from - from;
+            from = cut.to;
+        }
+    }
+};
+
+}
+
+TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small, bool is_wide, bool is_narrow)
     : IsSmall(is_small)
 {
     const i32 added = is_wide ? 2 * screenMargin() : 0;
@@ -25,7 +61,9 @@ TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small, bool is_wi
     } else {
         initialize(3 - added / 2, 575, 794 + added, 22, parent);
     }
-    if (IsSmall) {
+    if (is_narrow) {
+        BackgroundWidget = new TNarrowBar;
+    } else if (IsSmall) {
         BackgroundWidget = new bitmapBorder(
             0, 0, 738, 22, BACKGROUND_ID, "kresbar.pcx", widget::BITMAP_BORDER);
     } else {
@@ -49,7 +87,7 @@ TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small, bool is_wi
         textY = 3;
         textWidth = 50;
         textHeight = 18;
-        spacing = 76;
+        spacing = is_narrow ? 70 : 76;
         borderWidth = 26;
     } else {
         textX = 37;
@@ -79,7 +117,7 @@ TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small, bool is_wi
 
     if (IsSmall) {
         DayWidget = new textWidget(
-            555, 3, 178, 18, NULL, "smalfont.fnt", font::WHITE,
+            is_narrow ? 507 : 555, 3, 178, 18, NULL, "smalfont.fnt", font::WHITE,
             DAY_ID, font::CENTER_JUSTIFIED);
     } else {
         DayWidget = new textWidget(

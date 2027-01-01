@@ -47,7 +47,10 @@ public:
     };
 
     // The adventure map of a wide display has a bar as wide as the display.
-    TResourceDisplay(heroWindow* parent, bool is_small, bool is_wide = false);
+    // A narrow one is small and leaves NARROWER pixels at the right.
+    enum { NARROWER = 50 };
+    TResourceDisplay(heroWindow* parent, bool is_small, bool is_wide = false,
+                     bool is_narrow = false);
     virtual ~TResourceDisplay();
 
 private:

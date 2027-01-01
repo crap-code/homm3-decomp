@@ -127,6 +127,10 @@ const ScreenButton kScreenButtons[] = {
     { Screen::WorldView, { buttonTop, "U" } },    // underground and back
     { Screen::Town, { buttonL, "PageUp" } },      // the previous town
     { Screen::Town, { buttonR, "PageDown" } },    // the next town
+    { Screen::Town, { buttonSide, "C" } },        // the castle window
+    { Screen::Castle, { buttonL, "PageUp" } },    // fewer of a creature, as long as it is held
+    { Screen::Castle, { buttonR, "PageDown" } },  // more
+    { Screen::Castle, { buttonSide, "A" } },      // all or none; Top is tapOrHold's
     { Screen::Hero, { buttonL, "PageUp" } },      // the hero before
     { Screen::Hero, { buttonR, "PageDown" } },    // the next hero
     { Screen::Exchange, { buttonSide, "S" } },     // swap; L and R are tapOrHold's
@@ -811,6 +815,7 @@ void tapOrHold(float seconds, const Give& give)
         // What has the focus goes to the left or the right hero; everything.
         { Screen::Exchange, buttonL, "PageUp", "Home" },
         { Screen::Exchange, buttonR, "PageDown", "End" },
+        { Screen::Castle, buttonTop, "H", "R" },  // says how; recruits what is chosen
     };
     const Screen now = screen();
     for (Holding& at : s_holdings) {

@@ -25,6 +25,8 @@ namespace {
 const char* const PICTURE = "SysOpBck.pcx";
 const i32 PICTURE_HEIGHT = 487;
 const i32 BOTTOM_EDGE = 24;
+// With the ornaments of the lower corners.
+const i32 CORNER_HEIGHT = 50;
 
 }
 
@@ -56,6 +58,15 @@ void TOptionWindow::addBackground(const char* title)
     if (gpAdvManager && gpAdvManager->advWindow && gpGame)
         top->SetPlayerPaletteColors(gpGame->GetLocalPlayerGamePos());
     Widgets.push_back(top);
+    // In a window taller than the picture its plain sides go on, down to the corners.
+    if (height > PICTURE_HEIGHT) {
+        const i32 PLAIN_SIDES = 200;
+        const i32 from = PICTURE_HEIGHT - CORNER_HEIGHT;
+        const i32 corners = height - CORNER_HEIGHT;
+        Widgets.push_back(new TPicturePiece(0, from, WIDTH, corners - from, PICTURE, 0, PLAIN_SIDES));
+        Widgets.push_back(new TPicturePiece(0, corners, WIDTH, CORNER_HEIGHT - BOTTOM_EDGE, PICTURE,
+                                            0, from));
+    }
     Widgets.push_back(new TPicturePiece(0, edgeTop, WIDTH, BOTTOM_EDGE, PICTURE, 0,
                                         PICTURE_HEIGHT - BOTTOM_EDGE));
     const i32 TITLE_BOTTOM = 53;
