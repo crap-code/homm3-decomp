@@ -30,6 +30,7 @@ const TSetting g_settings[] = {
     { "Show Enemy Movement", &TAdditions::enemyReach, 1 },
     { "Button Hints", &TAdditions::buttonHints, 1 },
     { "Quest Log Pictures", &TAdditions::questPictures, 1 },
+    { "Exchange Buttons", &TAdditions::exchangeButtons, 1 },
     { "Rumble", &TAdditions::rumble, RUMBLE_FULL },
     { "Pointer Speed", &TAdditions::pointerSpeed, POINTER_SPEED_FAST }
 };
@@ -57,6 +58,7 @@ TAdditions DefaultAdditions()
     additions.enemyReach = 1;
     additions.buttonHints = 1;
     additions.questPictures = 1;
+    additions.exchangeButtons = 1;
     additions.rumble = RUMBLE_LIGHT;
     return additions;
 }

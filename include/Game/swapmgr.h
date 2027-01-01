@@ -5,6 +5,8 @@
 #include "basemgr.h"
 #include "hero.h"
 #include "window.h"
+#include "exchange.h"
+#include "exchangepanel.h"
 
 class Bitmap816;
 class bitmapBorder;
@@ -28,6 +30,17 @@ public:
     TSwapWindow(hero* heroes[]);
     virtual ~TSwapWindow();
     void UpdateArrows();
+
+    // The buttons that give and swap are there. In a network game the chat has
+    // their place.
+    bool HasPanel() const { return m_hasPanel; }
+    // Puts the signs of the gamepad's buttons on one group, or on none for
+    // GROUP_COUNT.
+    void ShowSigns(exchange::EGroup group);
+
+private:
+    bool m_hasPanel;
+    exchange::EGroup m_signs;
 };
 
 enum ESwapSelectSide {
@@ -65,6 +78,9 @@ enum ESwapWidgetId {
     kSwapChatEdit = 0x12c,
     kSwapChatText,
     kSwapReceiveFromAlly = 0x12e,
+    // Each group of buttons in turn (exchangepanel.h).
+    kSwapPanelFirst = 0x136,
+    kSwapPanelLast = kSwapPanelFirst + exchange::GROUP_COUNT * exchange::ACTION_COUNT - 1,
     kSwapTradeRequestDone = 0x7800,
 };
 
@@ -248,6 +264,34 @@ public:
     void ViewMon();
 private:
     void SetRolloverText(i32 codeY);
+
+    // --- The buttons that give and swap ---
+    // What the mouse or the focus is on, by its widget. The gamepad's buttons
+    // and the keys act on that.
+    i32 m_pointedAt;
+    exchange::EGroup m_group;
+
+    // What goes to the other hero.
+    struct TChoice {
+        enum EKind { NOTHING, STACK, WORN, IN_BACKPACK, IN_HAND };
+        EKind kind;
+        i32 side;
+        i32 slot;
+    };
+    // The stack that was clicked, or the artifact that the pointer carries.
+    TChoice Chosen(exchange::EGroup group) const;
+    TChoice PointedAt() const;
+    void PointTo(i32 id);
+    void ShowSigns();
+    void HandleExchangeKey(i32 key);
+    void HandlePanelClick(i32 id);
+    void Give(exchange::EGroup group, i32 side, const TChoice& choice);
+    void GiveAll(exchange::EGroup group, i32 side, const TChoice& kept);
+    void SwapAll(exchange::EGroup group);
+    void ShowExchange();
+    void OfferAssembly(i32 side, const exchange::TSlots& filled);
+    void SayNoRoom(i32 side, TArtifact artifact);
+    void SetPanelText(i32 id);
 public:
     void Update();
     void HandleHeroUpdateMsg(CNetMsg* pNetMsg);
@@ -255,6 +299,8 @@ public:
     void OnReceiveFromAlly();
     void OnGiveMeStuffMsg();
     bool CanModHero(i32 hero);
+    // Of an ally's hero the buttons take nothing.
+    bool CanTakeFrom(i32 side);
 };
 
 #endif

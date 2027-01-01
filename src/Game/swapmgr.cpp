@@ -3,6 +3,7 @@
 #include "gamepad.h"
 #include "swapmgr.h"
 
+#include "additions.h"
 #include "advmgr.h"
 #include "bitmap816.h"
 #include "border.h"
@@ -11,6 +12,7 @@
 #include "game.h"
 #include "hero.h"
 #include "herospec.h"
+#include "hintline.h"
 #include "iconwdgt.h"
 #include "inputmgr.h"
 #include "kb.h"
@@ -96,9 +98,11 @@ public:
 // icons, the direction of trade and the chat transcript.
 TSwapWindow::TSwapWindow(hero* heroes[])
     : heroWindow(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
-                 BACKDROP)
+                 BACKDROP),
+      m_hasPanel(gAdditions.exchangeButtons && !gbRemoteOn),
+      m_signs(exchange::GROUP_COUNT)
 {
-    Widgets.reserve(125);
+    Widgets.reserve(140);
 
     const char* backgroundName =
         gpGame->iGameType == GAME_TYPE_SOD ? "trade2.pcx" : "trade.pcx";
@@ -125,7 +129,9 @@ TSwapWindow::TSwapWindow(hero* heroes[])
             "trrecb.def");
         UpdateArrows();
     } else {
-        if (heroes[1]->playerOwner != gpGame->GetLocalPlayerGamePos()) {
+        if (m_hasPanel) {
+            Widgets.push_back(new exchange::TBarePatch(backgroundName));
+        } else if (heroes[1]->playerOwner != gpGame->GetLocalPlayerGamePos()) {
             Widgets.push_back(new bitmapBorder(
                 366, 250, 67, 271, 0,
                 "trarrowr.pcx", widget::BITMAP_BORDER));
@@ -680,9 +686,17 @@ TSwapWindow::TSwapWindow(hero* heroes[])
 
     Widgets.push_back(new bitmapBorder(
         4, 578, 724, 18, kSwapStatusBar, "TStatBar.pcx", widget::BITMAP_BORDER));
-    Widgets.push_back(new textWidget(
+    const widget* const lineBack = Widgets.back();
+    textWidget* const line = new textWidget(
         4, 578, 724, 18, NULL, "smalfont.fnt",
-        font::PRIMARY, kSwapStatusText, font::CENTER_JUSTIFIED));
+        font::PRIMARY, kSwapStatusText, font::CENTER_JUSTIFIED);
+    Widgets.push_back(line);
+    if (m_hasPanel) {
+        line->SetHints(hint_line::EXCHANGE_HINTS, lineBack);
+        m_chatEdit->SetHints(hint_line::EXCHANGE_HINTS);
+        exchange::AddPanel(Widgets, kSwapPanelFirst, g_swapManager->CanTakeFrom(kSwapSelectLeft),
+                           g_swapManager->CanTakeFrom(kSwapSelectRight));
+    }
     button* done = new button(
         732, 567, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT, kSwapTradeRequestDone,
         "iOkay.def", button::eButtonNormal, button::eButtonSelected, true, KEYCODE_ENTER);
@@ -742,6 +756,21 @@ void TSwapWindow::UpdateArrows()
             m_receiveButton->enable(false);
         }
     }
+}
+
+void TSwapWindow::ShowSigns(exchange::EGroup group)
+{
+    if (!m_hasPanel || group == m_signs)
+        return;
+    m_signs = group;
+    for (i32 id = kSwapPanelFirst; id <= kSwapPanelLast; ++id) {
+        if (exchange::TExchangeButton* const at =
+                dynamic_cast<exchange::TExchangeButton*>(GetWidget(id)))
+            at->ShowSign((id - kSwapPanelFirst) / exchange::ACTION_COUNT == group);
+    }
+    DrawWindow(false, kSwapPanelFirst, kSwapPanelLast);
+    gpWindowManager->UpdateScreen(x + exchange::PANEL_X, y + exchange::PANEL_Y,
+                                  exchange::PANEL_WIDTH, exchange::PANEL_HEIGHT);
 }
 
 class CSwapMgrNetMsgHandler : public CNetMsgHandler {
@@ -823,6 +852,8 @@ swapManager::swapManager(hero* leftHero, hero* rightHero)
     m_destinationArmySlot = -1;
     m_givingToAlly = true;
     m_humanPlayerTrade = false;
+    m_pointedAt = NO_WIDGET_ID;
+    m_group = exchange::ARMY;
     if (gbRemoteOn
         && leftHero->playerOwner != rightHero->playerOwner
         && gpGame->IsHuman(leftHero->playerOwner)
@@ -1473,8 +1504,14 @@ i32 swapManager::Main(message& msg)
 
     if (!exitFlag)
     {
+        ShowSigns();
         switch (msg.id)
         {
+        // As the key comes up, so that a held one does it once.
+        case MESSAGE_KEY_UP:
+            HandleExchangeKey(msg.codeX);
+            break;
+
         case MESSAGE_RIGHT_BUTTON_DOWN:
             if (rightMouse)
                 break;
@@ -1866,6 +1903,14 @@ i32 swapManager::Main(message& msg)
                         NormalDialog(cHeroScreen[HERO_TEXT_SPLIT_HELP],
                                      NORMAL_DIALOG_POPUP);
                     break;
+
+                default:
+                    if (rightMouse && msg.codeY >= kSwapPanelFirst
+                        && msg.codeY <= kSwapPanelLast) {
+                        SetPanelText(msg.codeY);
+                        NormalDialog(gText, NORMAL_DIALOG_POPUP);
+                    }
+                    break;
                 }
 
                 if (!rightMouse && msg.codeY != kSwapChatEdit)
@@ -1880,6 +1925,7 @@ i32 swapManager::Main(message& msg)
 
         case MESSAGE_MOUSE_MOVE:
             gpWindowManager->ConvertToHover(msg);
+            PointTo(msg.codeY);
             if (msg.codeY == gpWindowManager->lastHover)
                 return MESSAGE_DISPATCH_CONSUME;
             gpWindowManager->lastHover = msg.codeY;
@@ -2078,7 +2124,10 @@ void swapManager::SetRolloverText(i32 codeY)
     }
 
     default:
-        strcpy(gText, "");
+        if (codeY >= kSwapPanelFirst && codeY <= kSwapPanelLast)
+            SetPanelText(codeY);
+        else
+            strcpy(gText, "");
         break;
     }
 
@@ -2274,6 +2323,11 @@ void swapManager::OnWidgetDeselect(message& msg, i32& exitFlag)
         }
         exitFlag = 1;
         break;
+
+    default:
+        if (msg.codeY >= kSwapPanelFirst && msg.codeY <= kSwapPanelLast)
+            HandlePanelClick(msg.codeY);
+        break;
     }
 }
 
@@ -2339,4 +2393,254 @@ void swapManager::OnGiveMeStuffMsg()
     m_givingToAlly = true;
     m_parent->UpdateArrows();
     DrawSwapWin();
+}
+
+// --- The buttons that give and swap (exchangepanel.h) ---
+
+bool swapManager::CanTakeFrom(i32 side)
+{
+    return CanModHero(side) && m_heroes[side]->playerOwner == giCurPlayer;
+}
+
+swapManager::TChoice swapManager::Chosen(exchange::EGroup group) const
+{
+    if (group == exchange::ARTIFACTS) {
+        if (holding_artifact.type != eArtifactNone)
+            return { TChoice::IN_HAND, -1, -1 };
+    } else if (m_armySelectionPending == kSwapArmySourceSelected) {
+        return { TChoice::STACK, m_sourceHeroIndex, m_sourceArmySlot };
+    }
+    return { TChoice::NOTHING, -1, -1 };
+}
+
+swapManager::TChoice swapManager::PointedAt() const
+{
+    // The widgets of the left hero, and those of the right one behind them.
+    static const struct {
+        TChoice::EKind kind;
+        i32 first;
+        i32 count;
+    } s_places[] = {
+        { TChoice::STACK, kSwapRolloverLeftArmy0, armyGroup::ARMY_GROUP_SLOT_COUNT },
+        { TChoice::STACK, kSwapRolloverLeftArmyCount0, armyGroup::ARMY_GROUP_SLOT_COUNT },
+        { TChoice::WORN, kSwapRolloverLeftArtifact0, kNumArtifactSlots },
+        { TChoice::IN_BACKPACK, kSwapRolloverLeftBackpack0, g_swapBackpackSlots }
+    };
+    for (const auto& place : s_places) {
+        const i32 at = m_pointedAt - place.first;
+        if (at >= 0 && at < 2 * place.count)
+            return { place.kind, at / place.count, at % place.count };
+    }
+    return { TChoice::NOTHING, -1, -1 };
+}
+
+// Elsewhere the group stays the one it was.
+void swapManager::PointTo(i32 id)
+{
+    m_pointedAt = id;
+    const TChoice at = PointedAt();
+    if (id >= kSwapPanelFirst && id <= kSwapPanelLast)
+        m_group = static_cast<exchange::EGroup>((id - kSwapPanelFirst) / exchange::ACTION_COUNT);
+    else if (at.kind != TChoice::NOTHING)
+        m_group = at.kind == TChoice::STACK ? exchange::ARMY : exchange::ARTIFACTS;
+    ShowSigns();
+}
+
+void swapManager::ShowSigns()
+{
+    // While the pointer carries an artifact the armies do nothing.
+    if (holding_artifact.type != eArtifactNone)
+        m_group = exchange::ARTIFACTS;
+    m_parent->ShowSigns(hint_line::Wanted() ? m_group : exchange::GROUP_COUNT);
+}
+
+// A gamepad gives these (src/Platform/Controls.h):
+//
+//     Page Up, Page Down    what is pointed at goes to the left, to the right
+//     Home, End             everything does
+//     S                     swap
+void swapManager::HandleExchangeKey(i32 key)
+{
+    if (!m_parent->HasPanel() || m_parent->m_chatEdit->focus)
+        return;
+    const TChoice chosen = Chosen(m_group);
+    const TChoice choice = chosen.kind == TChoice::NOTHING ? PointedAt() : chosen;
+    switch (key) {
+    case KEYCODE_PAGE_UP:
+        Give(m_group, kSwapSelectLeft, choice);
+        break;
+    case KEYCODE_PAGE_DOWN:
+        Give(m_group, kSwapSelectRight, choice);
+        break;
+    case KEYCODE_HOME:
+        GiveAll(m_group, kSwapSelectLeft, choice);
+        break;
+    case KEYCODE_END:
+        GiveAll(m_group, kSwapSelectRight, choice);
+        break;
+    case KEYCODE_S:
+        SwapAll(m_group);
+        break;
+    }
+}
+
+// An arrow gives the stack that was clicked or the artifact in the hand, or
+// else everything.
+void swapManager::HandlePanelClick(i32 id)
+{
+    const exchange::EGroup group =
+        static_cast<exchange::EGroup>((id - kSwapPanelFirst) / exchange::ACTION_COUNT);
+    const i32 action = (id - kSwapPanelFirst) % exchange::ACTION_COUNT;
+    if (action == exchange::SWAP) {
+        SwapAll(group);
+        return;
+    }
+    const i32 side = action == exchange::TO_LEFT ? kSwapSelectLeft : kSwapSelectRight;
+    const TChoice choice = Chosen(group);
+    // A stack that is there already does not go back.
+    if (choice.kind == TChoice::NOTHING || choice.side == side)
+        GiveAll(group, side, choice);
+    else
+        Give(group, side, choice);
+}
+
+void swapManager::Give(exchange::EGroup group, i32 side, const TChoice& choice)
+{
+    const i32 from = 1 - side;
+    hero& to = *m_heroes[side];
+    exchange::TSlots filled;
+    bool moved = false;
+    if (choice.kind == TChoice::IN_HAND) {
+        if (!exchange::Place(holding_artifact, to, filled)) {
+            SayNoRoom(side, holding_artifact.type);
+            return;
+        }
+        holding_artifact.type = eArtifactNone;
+        gpMouseManager->SetPointer(mouseManager::DEFAULT_ARROW_POINTER,
+                                   mouseManager::DEFAULT_SET);
+        moved = true;
+    } else if (choice.kind == TChoice::NOTHING || choice.side != from || !CanTakeFrom(from)
+               || (group == exchange::ARMY) != (choice.kind == TChoice::STACK)) {
+        return;
+    } else if (choice.kind == TChoice::STACK) {
+        moved = exchange::GiveStack(m_heroes[from]->heroArmy, choice.slot, to.heroArmy);
+    } else {
+        const bool isWorn = choice.kind == TChoice::WORN;
+        const TArtifactSlot slot = static_cast<TArtifactSlot>(choice.slot);
+        const TArtifact artifact = isWorn ? m_heroes[from]->get_artifact(slot).type
+                                          : m_heroes[from]->get_backpack(choice.slot).type;
+        if (artifact == eArtifactNone)
+            return;
+        if (isWorn && !exchange::CanGive(slot)) {
+            NormalDialog((*GameText)[GENERAL_TEXT_ITEM_CANNOT_BE_TRADED], NORMAL_DIALOG_DEFAULT);
+            return;
+        }
+        moved = isWorn ? exchange::GiveWorn(*m_heroes[from], slot, to, filled)
+                       : exchange::GiveFromBackpack(*m_heroes[from], choice.slot, to, filled);
+        if (!moved) {
+            SayNoRoom(side, artifact);
+            return;
+        }
+    }
+    if (!moved)
+        return;
+    ShowExchange();
+    OfferAssembly(side, filled);
+}
+
+void swapManager::GiveAll(exchange::EGroup group, i32 side, const TChoice& kept)
+{
+    const i32 from = 1 - side;
+    if (!CanTakeFrom(from))
+        return;
+    if (group == exchange::ARMY) {
+        const bool keeps = kept.kind == TChoice::STACK && kept.side == from;
+        if (holding_artifact.type == eArtifactNone
+            && exchange::GiveArmy(m_heroes[from]->heroArmy, m_heroes[side]->heroArmy,
+                                  keeps ? kept.slot : -1))
+            ShowExchange();
+        return;
+    }
+    if (holding_artifact.type != eArtifactNone) {
+        Give(group, side, Chosen(group));
+        if (holding_artifact.type != eArtifactNone)
+            return;
+    }
+    exchange::TSlots filled;
+    exchange::GiveArtifacts(*m_heroes[from], *m_heroes[side], filled);
+    ShowExchange();
+    OfferAssembly(side, filled);
+}
+
+void swapManager::SwapAll(exchange::EGroup group)
+{
+    if (holding_artifact.type != eArtifactNone || !CanTakeFrom(kSwapSelectLeft)
+        || !CanTakeFrom(kSwapSelectRight))
+        return;
+    if (group == exchange::ARMY) {
+        exchange::SwapArmies(m_heroes[0]->heroArmy, m_heroes[1]->heroArmy);
+        ShowExchange();
+        return;
+    }
+    exchange::TSlots filled[2];
+    exchange::SwapArtifacts(*m_heroes[0], *m_heroes[1], filled[0], filled[1]);
+    ShowExchange();
+    OfferAssembly(kSwapSelectLeft, filled[0]);
+    OfferAssembly(kSwapSelectRight, filled[1]);
+}
+
+void swapManager::ShowExchange()
+{
+    Reset();
+    UpdateBackpack(kSwapSelectLeft);
+    UpdateBackpack(kSwapSelectRight);
+    Update();
+    DrawSwapWin();
+}
+
+// As after a click that puts an artifact on. What is put together takes its
+// parts out of their slots.
+void swapManager::OfferAssembly(i32 side, const exchange::TSlots& filled)
+{
+    if (gpGame->iGameType < GAME_TYPE_SOD || filled.none())
+        return;
+    for (i32 slot = const_first_artifact_slot; slot < kNumArtifactSlots; ++slot) {
+        if (filled[slot]
+            && m_heroes[side]->get_artifact(static_cast<TArtifactSlot>(slot)).type != eArtifactNone)
+            m_heroes[side]->offerCombinationArtifactAssembly(slot);
+    }
+    ShowExchange();
+}
+
+void swapManager::SayNoRoom(i32 side, TArtifact artifact)
+{
+    NormalDialog(m_heroes[side]->get_backpack_error(artifact).c_str(), NORMAL_DIALOG_DEFAULT);
+}
+
+// What a click on the button would do now.
+void swapManager::SetPanelText(i32 id)
+{
+    const exchange::EGroup group =
+        static_cast<exchange::EGroup>((id - kSwapPanelFirst) / exchange::ACTION_COUNT);
+    const i32 action = (id - kSwapPanelFirst) % exchange::ACTION_COUNT;
+    const bool isArmy = group == exchange::ARMY;
+    if (action == exchange::SWAP) {
+        strcpy(gText, isArmy ? language::Tr("exchange.swap.armies")
+                             : language::Tr("exchange.swap.artifacts"));
+        return;
+    }
+    const i32 side = action == exchange::TO_LEFT ? kSwapSelectLeft : kSwapSelectRight;
+    const char* const name = m_heroes[side]->get_name();
+    const TChoice choice = Chosen(group);
+    if (choice.kind == TChoice::IN_HAND)
+        language::FormatText(gText, language::Tr("exchange.give.one"),
+                             akArtifactTraits[holding_artifact.type].m_name, name);
+    else if (choice.kind == TChoice::STACK && choice.side != side)
+        language::FormatText(
+            gText, language::Tr("exchange.give.one"),
+            GetArmyName(m_heroes[choice.side]->heroArmy.armies[choice.slot]), name);
+    else
+        language::FormatText(
+            gText, isArmy ? language::Tr("exchange.give.army")
+                          : language::Tr("exchange.give.artifacts"), name);
 }
