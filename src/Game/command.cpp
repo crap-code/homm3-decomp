@@ -224,6 +224,7 @@ void combatManager::end_placement()
         currArmyGroup = COMBAT_DEFENDER;
         currArmyIndex = 0;
         turn_number = 0;
+        m_shownRound = 0;
         if (!IsQuickCombat())
             mainWindow->EndPlacementPhase();
         // Retail bug: This logs the next round before the first one has
@@ -977,6 +978,7 @@ void combatManager::ResetRound()
         return;
     }
 
+    ++m_shownRound;
     TurnOffHighlighter(true);
 
     any_action_taken = false;

@@ -26,6 +26,8 @@ const i32 PORTRAIT_HEIGHT = 64;
 const i32 ROW = 70;
 const i32 FIRST_ROW = 30;
 const i32 ROWS = 8;
+// The line above the next round takes the place of the last portrait.
+const i32 ROUND_HEIGHT = 18;
 const i32 BAND = 6;
 // A portrait and, on both sides, its frame of 1 and a band. A display of 16:10
 // has room for just that.
@@ -46,8 +48,23 @@ struct TShownTurn {
             && side == other.side && acts == other.acts && pointedAt == other.pointedAt;
     }
 };
-std::vector<TShownTurn> g_shownOrder;
-i32 g_shownSide = COMBAT_ATTACKER;  // whose turn the heading names
+struct TShownOrder {
+    std::vector<TShownTurn> turns;
+    i32 side;       // whose turn the heading names
+    i32 thisRound;  // so many turns come before the next round
+    i32 nextRound;  // its number, or 0 if none of its turns is shown
+    bool operator==(const TShownOrder& other) const
+    {
+        return turns == other.turns && side == other.side && thisRound == other.thisRound
+            && nextRound == other.nextRound;
+    }
+    i32 Top(size_t row) const
+    {
+        const i32 turn = static_cast<i32>(row);
+        return FIRST_ROW + turn * ROW + (nextRound && turn >= thisRound ? ROUND_HEIGHT : 0);
+    }
+};
+TShownOrder g_shownOrder;
 
 u16 shade(i32 red, i32 green, i32 blue)
 {
@@ -80,18 +97,37 @@ const char* headingOf(i32 side)
     return isLocal(side) ? language::Tr("battle.your_turn") : language::Tr("battle.enemy_turn");
 }
 
+//     ---- Round 2 ----
+void drawRound(Bitmap16Bit& canvas, i32 left, i32 y, i32 width, i32 round)
+{
+    const i32 GAP = 5;
+    char text[64];
+    snprintf(text, sizeof(text), language::Tr("battle.round"), round);
+    smallFont->DrawBoundedString(text, &canvas, left, y, width, 16, font::HEADING,
+                                 font::CENTER_JUSTIFIED);
+    const i32 line = (width - smallFont->LineWidth(text)) / 2 - GAP;
+    if (line <= 0)
+        return;
+    for (i32 x : { left, left + width - line }) {
+        canvas.FillRect(x, y + 6, line, 1, shade(255, 226, 140));
+        canvas.FillRect(x, y + 7, line, 1, shade(0, 0, 0));
+    }
+}
+
 // The sides stand as on the battlefield, each with its player's color:
 //
 //     Your Turn
 //     |[portrait]
 //     |[portrait]
 //           [portrait]|
+//     ---- Round 2 ----
 //     |[portrait]
 //
 // The frame is gold around the one that acts. The one under the pointer has the
 // light of the focus around it, in each of its turns.
-void drawOrder(const std::vector<TShownTurn>& order)
+void drawOrder(const TShownOrder& shown)
 {
+    const std::vector<TShownTurn>& order = shown.turns;
     // Between the picture's edge and the end of the display.
     const i32 room = screenMargin() - EDGE - ORDER_WIDTH;
     const i32 shift = room < LONGEST_SHIFT ? room : LONGEST_SHIFT;
@@ -99,12 +135,12 @@ void drawOrder(const std::vector<TShownTurn>& order)
     Painting painting(EDGE, 0, screenMargin() - EDGE, SCREEN_HEIGHT);
     Bitmap16Bit& canvas = painting.Canvas();
     const i32 first = painting.X() - EDGE + left;
-    smallFont->DrawBoundedString(headingOf(g_shownSide), &canvas, painting.X(), 10,
+    smallFont->DrawBoundedString(headingOf(shown.side), &canvas, painting.X(), 10,
                                  screenMargin() - EDGE, 16, font::HEADING,
                                  font::CENTER_JUSTIFIED);
     CSprite* const portraits = ResourceManager::GetSprite("twcrport.def");
     for (size_t i = 0; i < order.size(); ++i) {
-        const i32 y = FIRST_ROW + static_cast<i32>(i) * ROW;
+        const i32 y = shown.Top(i);
         const bool defends = order[i].side == COMBAT_DEFENDER;
         const i32 x = first + (defends ? shift : 0);
         portraits->DrawInterface(order[i].creature + 2, 0, 0, PORTRAIT_WIDTH, PORTRAIT_HEIGHT,
@@ -119,6 +155,9 @@ void drawOrder(const std::vector<TShownTurn>& order)
                                      PORTRAIT_WIDTH - 3, 16, font::WHITE, font::RIGHT_JUSTIFIED);
     }
     ResourceManager::Dispose(portraits);
+    if (shown.nextRound)
+        drawRound(canvas, first - BAND - 1, FIRST_ROW + shown.thisRound * ROW,
+                  ORDER_WIDTH + shift, shown.nextRound);
     // Over the portraits beside it, too.
     const platform::LitPicture lit = { canvas.GetMap(), canvas.GetPitch() / static_cast<i32>(sizeof(u16)),
                                        painting.X(), 0, painting.X() + screenMargin() - EDGE, SCREEN_HEIGHT };
@@ -126,22 +165,21 @@ void drawOrder(const std::vector<TShownTurn>& order)
         if (!order[i].pointedAt)
             continue;
         const i32 x = first + (order[i].side == COMBAT_DEFENDER ? shift : -BAND);
-        platform::drawLight(lit, x - 1, FIRST_ROW + static_cast<i32>(i) * ROW - 1,
+        platform::drawLight(lit, x - 1, shown.Top(i) - 1,
                             PORTRAIT_WIDTH + 2 + BAND, PORTRAIT_HEIGHT + 2);
     }
     painting.Show();
 }
 
-void show(const std::vector<TShownTurn>& order, i32 side)
+void show(const TShownOrder& order)
 {
-    if (order == g_shownOrder && side == g_shownSide)
+    if (order == g_shownOrder)
         return;
     g_shownOrder = order;
-    g_shownSide = side;
     if (!Fits(0))
         return;
     gpWindowManager->FrameMargins();
-    if (order.empty())
+    if (order.turns.empty())
         gpWindowManager->UpdateScreen(SCREEN_WIDTH, 0, screenMargin(), SCREEN_HEIGHT);
     else
         drawOrder(order);
@@ -181,34 +219,42 @@ void Clear()
 
 void ShowTurnOrder()
 {
-    std::vector<TShownTurn> order;
+    TShownOrder order = TShownOrder();
     const army* const acting = gpCombatManager->currArmyIndex < 0 ? NULL
         : &gpCombatManager->Armies[gpCombatManager->currArmyGroup][gpCombatManager->currArmyIndex];
-    const i32 side = acting ? acting->get_controlling_side() : gpCombatManager->currArmyGroup;
+    order.side = acting ? acting->get_controlling_side() : gpCombatManager->currArmyGroup;
     if (gAdditions.turnOrder && Fits(ORDER_WIDTH) && gpCombatManager->mainWindow
         && !gpCombatManager->IsQuickCombat() && !gpCombatManager->InPlacementPhase) {
-        for (const army* stack : gpCombatManager->TurnOrder(ROWS)) {
+        size_t thisRound;
+        std::vector<const army*> stacks = gpCombatManager->TurnOrder(ROWS, thisRound);
+        if (thisRound < stacks.size()) {
+            order.thisRound = static_cast<i32>(thisRound);
+            order.nextRound = gpCombatManager->m_shownRound + 1;
+            if (stacks.size() == static_cast<size_t>(ROWS))
+                stacks.pop_back();
+        }
+        for (const army* stack : stacks) {
             const TShownTurn turn = { stack, stack->armyType, stack->numTroops,
                                       stack->get_controlling_side(),
-                                      stack == acting && order.empty(),
+                                      stack == acting && order.turns.empty(),
                                       stack == gpCombatManager->HighlightedStack() };
-            order.push_back(turn);
+            order.turns.push_back(turn);
         }
     }
-    show(order, side);
+    show(order);
 }
 
 void MarkPointedAt()
 {
-    std::vector<TShownTurn> order = g_shownOrder;
-    for (TShownTurn& turn : order)
+    TShownOrder order = g_shownOrder;
+    for (TShownTurn& turn : order.turns)
         turn.pointedAt = turn.stack == gpCombatManager->HighlightedStack();
-    show(order, g_shownSide);
+    show(order);
 }
 
 void ForgetTurnOrder()
 {
-    g_shownOrder.clear();
+    g_shownOrder = TShownOrder();
 }
 
 }
