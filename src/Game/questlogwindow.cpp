@@ -34,6 +34,7 @@ TQuestLogWindow::TQuestLogWindow()
   : CAdvPopup(205, 32, 389, 535, SAVEBACK),
     m_firstVisibleQuest(0)
 {
+    SetShape("QuestLog.pcx");
     Widgets.reserve(20);
     Widgets.push_back(new bitmapBorder(
         0, 0, width, height, 0, "QuestLog.pcx", widget::BITMAP_BORDER));

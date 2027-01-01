@@ -331,7 +331,7 @@ void BackdropInBuffer::drawStep()
                 continue;
             }
             for (i32 x = left; x < right; ++x)
-                if (!w->ShowsBehind(x - rect.left, y - rect.top, saved[x - left]))
+                if (!w->ShowsBehind(x - rect.left, y - rect.top))
                     pixels[x - left] = saved[x - left];
         }
     }
@@ -368,7 +368,7 @@ void BackdropInBuffer::drawWhole()
                 continue;
             }
             for (i32 x = rect.left; x < rect.right; ++x)
-                if (!above->ShowsBehind(x - above->x, y - above->y, *screen->GetMap(x, y)))
+                if (!above->ShowsBehind(x - above->x, y - above->y))
                     row[x] = 1;
         }
     }
