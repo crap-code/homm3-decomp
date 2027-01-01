@@ -130,7 +130,9 @@ PadMaker makerOf(SDL_Gamepad* device)
 #else
     switch (SDL_GetGamepadButtonLabel(device, SDL_GAMEPAD_BUTTON_EAST)) {
     case SDL_GAMEPAD_BUTTON_LABEL_A: return PadMaker::Nintendo;
-    case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE: return PadMaker::PlayStation;
+    case SDL_GAMEPAD_BUTTON_LABEL_CIRCLE:
+        return SDL_GetGamepadType(device) == SDL_GAMEPAD_TYPE_PS5 ? PadMaker::PlayStation5
+                                                                  : PadMaker::PlayStation4;
     default: return PadMaker::Xbox;
     }
 #endif

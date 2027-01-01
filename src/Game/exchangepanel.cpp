@@ -84,6 +84,14 @@ void drawArrow(EAction action, Bitmap16Bit* to, i32 x, i32 y)
     }
 }
 
+// Of a gamepad.
+platform::Button buttonOf(EAction action)
+{
+    return action == TO_LEFT ? platform::Button::L
+        : action == TO_RIGHT ? platform::Button::R
+                             : platform::Button::Side;
+}
+
 i32 xOf(EAction action)
 {
     return action == TO_RIGHT ? PANEL_X + PANEL_WIDTH - ARROW_WIDTH : PANEL_X;
@@ -143,6 +151,9 @@ TExchangeButton::TExchangeButton(EGroup group, EAction action, i32 id)
                     action == SWAP ? SWAP_HEIGHT : ARROW_HEIGHT, id, ""),
       m_action(action), m_hasSign(false)
 {
+    hint_line::AddSign(this, buttonOf(action),
+                       action == SWAP ? hint_line::TAPPED : hint_line::CAN_BE_HELD,
+                       hint_line::SIGN_OF_ITS_OWN);
 }
 
 void TExchangeButton::Draw() const
@@ -158,17 +169,16 @@ void TExchangeButton::Draw() const
     const i32 aside = m_action == TO_LEFT ? 4 : m_action == TO_RIGHT ? -4 : 0;
     drawArrow(m_action, screen, left + (width - lengthOf(m_action)) / 2 + aside + shift,
               top + (height - GLYPH_HEIGHT) / 2 + shift);
-    if (!m_hasSign)
+    if (!hint_line::NoteSign(*this) || !m_hasSign)
         return;
     // At the outer side of the arrow.
     const i32 EDGE = 6;
-    const platform::Button button = m_action == TO_LEFT ? platform::Button::L
-        : m_action == TO_RIGHT                          ? platform::Button::R
-                                                        : platform::Button::Side;
+    const platform::Button button = buttonOf(m_action);
     const i32 signX = m_action == TO_RIGHT ? width - EDGE - hint_line::SignWidth(button) : EDGE;
     const i32 signY = m_action == SWAP ? (height - hint_line::SIGN_HEIGHT) / 2
                                        : height - EDGE - hint_line::SIGN_HEIGHT;
-    hint_line::DrawSign(button, screen, left + signX, top + signY);
+    hint_line::DrawSignOn(button, screen, left + signX, top + signY,
+                          m_action == SWAP ? hint_line::TAPPED : hint_line::CAN_BE_HELD);
 }
 
 void AddPanel(std::vector<widget*>& widgets, i32 firstID, bool canTakeLeft, bool canTakeRight)

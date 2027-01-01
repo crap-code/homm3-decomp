@@ -55,18 +55,33 @@ inline void (*shake)(float strength, i32 milliseconds) = nullptr;
 
 // The buttons by their place, and what is printed on them. The host tells whose
 // gamepad was used last.
-enum class Button { Use, Back, Side, Top, L, R, ZL, ZR, Start, Select };
-enum class PadMaker { Nintendo, Xbox, PlayStation };
+enum class Button { Use, Back, Side, Top, L, R, ZL, ZR, Start, Select, Up, Left, Right, Down };
+enum class PadMaker { Nintendo, Xbox, PlayStation4, PlayStation5 };
 inline PadMaker padMaker = PadMaker::Nintendo;
 inline const char* buttonName(Button button)
 {
-    static const char* const s_names[3][10] = {
-        { "A", "B", "Y", "X", "L", "R", "ZL", "ZR", "+", "-" },
-        { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View" },
-        { "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Options", "Create" },
+    static const char* const s_names[4][14] = {
+        { "A", "B", "Y", "X", "L", "R", "ZL", "ZR", "+", "-",
+          "Up", "Left", "Right", "Down" },
+        { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View",
+          "Up", "Left", "Right", "Down" },
+        { "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Options", "Share",
+          "Up", "Left", "Right", "Down" },
+        { "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Options", "Create",
+          "Up", "Left", "Right", "Down" },
     };
     return s_names[static_cast<i32>(padMaker)][static_cast<i32>(button)];
 }
+
+// A button that does another thing once it was held for a while, as long as it is
+// down and that thing has not come. The host sets it, and a replay has none.
+struct HeldButton {
+    bool isDown = false;
+    Button button = Button::Use;
+    float seconds = 0;  // so far
+    float needed = 1;
+};
+inline HeldButton heldButton;
 
 struct PointerSpot {
     // Names the small thing that a click would act on: a button, a slot, an

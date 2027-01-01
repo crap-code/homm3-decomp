@@ -172,6 +172,52 @@ void checkMaker(const char* name, Uint16 vendor, Uint16 product, bool useIsEast)
     check(pad.press(SDL_GAMEPAD_BUTTON_DPAD_UP) == "Up", std::string(name) + ": the cross gives arrow keys");
 }
 
+// The pictures of the signs follow these (src/Game/buttonsign.cpp).
+void checkSigns(const char* name, Uint16 vendor, Uint16 product, platform::PadMaker maker,
+                const char* side, const char* select)
+{
+    Virtual pad(name, vendor, product);
+    pad.press(SDL_GAMEPAD_BUTTON_START);
+    check(platform::padMaker == maker, std::string(name) + " has its own signs");
+    check(platform::buttonName(platform::Button::Side) == std::string(side)
+              && platform::buttonName(platform::Button::Select) == std::string(select),
+          std::string(name) + ": the buttons are named " + platform::buttonName(platform::Button::Side)
+              + " and " + platform::buttonName(platform::Button::Select));
+}
+
+// What the ring of a sign shows, and what comes when it is full.
+void checkHolding()
+{
+    const platform::HeldButton& held = platform::heldButton;
+    Virtual pad("PS5", 0x054c, 0x0ce6);
+    given();
+    platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Map; };
+    pass(10);
+    pad.button(SDL_GAMEPAD_BUTTON_NORTH, true);
+    pass(250);
+    check(held.isDown && held.button == platform::Button::Top, "a button that is held says so");
+    check(held.seconds > 0.15f && held.seconds < held.needed, "and for how long");
+    pad.button(SDL_GAMEPAD_BUTTON_NORTH, false);
+    pass(20);
+    check(!held.isDown, "let go, it is not held");
+    check(given() == "U", "let go early, it does what a tap does");
+    pad.button(SDL_GAMEPAD_BUTTON_NORTH, true);
+    pass(800);
+    check(!held.isDown && given() == "E", "held long enough, the turn ends, once");
+    pad.button(SDL_GAMEPAD_BUTTON_NORTH, false);
+    pass(20);
+    check(given().empty(), "and letting go does nothing more");
+    pad.button(SDL_GAMEPAD_BUTTON_NORTH, true);
+    pass(200);
+    platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Battle; };
+    pass(20);
+    check(!held.isDown, "another screen ends it");
+    pad.button(SDL_GAMEPAD_BUTTON_NORTH, false);
+    platform::screenShown = nullptr;
+    pass(20);
+    given();
+}
+
 void checkStates()
 {
     pass(20);
@@ -419,6 +465,11 @@ i32 main()
     checkMaker("PS4", 0x054c, 0x09cc, false);
     checkMaker("PS5", 0x054c, 0x0ce6, false);
     checkMaker("Switch Pro", 0x057e, 0x2009, true);
+    checkSigns("Xbox One", 0x045e, 0x02ea, platform::PadMaker::Xbox, "X", "View");
+    checkSigns("PS4", 0x054c, 0x09cc, platform::PadMaker::PlayStation4, "Square", "Share");
+    checkSigns("PS5", 0x054c, 0x0ce6, platform::PadMaker::PlayStation5, "Square", "Create");
+    checkSigns("Switch Pro", 0x057e, 0x2009, platform::PadMaker::Nintendo, "Y", "-");
+    checkHolding();
     checkTouchpad();
     checkMap();
     if (g_failures == 0)

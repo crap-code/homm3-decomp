@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "fixed_ints.h"
+#include "buttonsign.h"
 #include "csprite.h"
 #include "font.h"
 #include "inputmgr.h"
@@ -77,6 +78,8 @@ public:
     virtual void zBufferDraw(u16* zBuffer, i32 id) const;
     virtual void Draw() const;
     virtual void Dim() const;
+    // The gamepad's button that does the same, as a sign in the corner.
+    void SetSign(platform::Button same, hint_line::EHold hold = hint_line::TAPPED);
 
     virtual ~button();
 

@@ -620,14 +620,14 @@ class TShowOnMapButton : public button {
 public:
     TShowOnMapButton()
         : button(37, 476, 274, 20, TQuestPicturesWindow::SHOW_ID, "QLexit.def", 0, 0, false, KEYCODE_M),
-          m_sign(false)
+          m_sign(0)
     {
     }
 
     virtual void Draw() const
     {
         drawParchment(*this);
-        m_sign = hint_line::Wanted();
+        m_sign = signNow();
         if (status & WIDGET_DISABLED)
             return;
         Bitmap16Bit& canvas = *gpWindowManager->screenBitmap;
@@ -645,10 +645,18 @@ public:
     }
 
     // The player took the gamepad, or put it away.
-    bool IsOutdated() const { return m_sign != hint_line::Wanted(); }
+    bool IsOutdated() const { return m_sign != signNow(); }
 
 private:
-    mutable bool m_sign;
+    // 0 for none, and another number for each look.
+    static u32 signNow()
+    {
+        return hint_line::Wanted()
+            ? hint_line::SignLook(platform::Button::Use, hint_line::TAPPED) + 1
+            : 0;
+    }
+
+    mutable u32 m_sign;
 };
 
 TQuestPicturesWindow::TQuestPicturesWindow(const std::vector<i32>& quests, i32 player, bool canShow)

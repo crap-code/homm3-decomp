@@ -262,6 +262,7 @@ public:
                                                                     top, false);
         if (isDark())
             darken(*screen, left, top, width, height, 50);
+        hint_line::DrawCornerSign(*this, isDark());
     }
 
 protected:
@@ -360,6 +361,7 @@ public:
         : TSymbolButton(BUY_X, TCastlePanel::BUY_ID, "iBY6432.def", 8, 56, false, KEYCODE_ENTER),
           m_order(order), m_openedAt(GameTime::Get()), m_isOldPress(false)
     {
+        SetSign(platform::Button::Top, hint_line::MUST_BE_HELD);
     }
     virtual i32 Main(message& msg)
     {
@@ -395,8 +397,14 @@ public:
         : TPicturePiece(PRICE_X, LINE_Y, PRICE_WIDTH, LINE_HEIGHT, "TStatBar.pcx", PRICE_X - 3, 0),
           m_order(order), m_icons(ResourceManager::GetSprite("smalres.def"))
     {
+        hint_line::AddSign(this, platform::Button::Top, hint_line::MUST_BE_HELD,
+                           hint_line::SIGN_OF_ITS_OWN);
     }
-    virtual ~TPriceLine() { ResourceManager::Dispose(m_icons); }
+    virtual ~TPriceLine()
+    {
+        hint_line::RemoveSign(this);
+        ResourceManager::Dispose(m_icons);
+    }
     virtual i32 Main(message& msg)
     {
         return msg.id == MESSAGE_WIDGET ? TPicturePiece::Main(msg) : 0;
@@ -404,13 +412,15 @@ public:
     virtual void Draw() const
     {
         TPicturePiece::Draw();
+        const bool byPad = hint_line::NoteSign(*this);
         if (m_order.IsEmpty())
             return;
         i32 cost[NUM_RESOURCES];
         m_order.Cost(cost);
-        const bool byPad = hint_line::Wanted();
         const char* const text = language::Tr(byPad ? HOMM3_CODE("castle.hold") : HOMM3_CODE("castle.recruit"));
-        const i32 signWidth = byPad ? hint_line::SignWidth(platform::Button::Top) + GAP : 0;
+        // Else it is on the hand.
+        const bool hasSign = byPad && gAdditions.buttonHints != HINTS_ON_BUTTONS;
+        const i32 signWidth = hasSign ? hint_line::SignWidth(platform::Button::Top) + GAP : 0;
         i32 wide = signWidth + smallFont->get_string_width(text);
         char number[16];
         for (i32 i = 0; i < NUM_RESOURCES; ++i) {
@@ -420,8 +430,10 @@ public:
         Bitmap16Bit* const screen = gpWindowManager->screenBitmap;
         i32 at = parentWindow->x + x + width - 6 - wide;
         const i32 top = parentWindow->y + y;
-        if (byPad)
-            at = hint_line::DrawSign(platform::Button::Top, screen, at, top + 1) + GAP;
+        const hint_line::TSignBox box = { parentWindow->x + x, top, width, height };
+        if (hasSign)
+            at = hint_line::DrawSign(platform::Button::Top, screen, at, top + 1, hint_line::MUST_BE_HELD,
+                                     &box) + GAP;
         at = write(text, at, top, font::HEADING);
         // Gold first, as the prices of the original have it.
         for (i32 i = NUM_RESOURCES - 1; i >= 0; --i) {

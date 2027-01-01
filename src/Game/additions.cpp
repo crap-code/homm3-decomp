@@ -28,7 +28,7 @@ const TSetting g_settings[] = {
     { "Show Turn Order", &TAdditions::turnOrder, 1 },
     { "Show Estimated Kills", &TAdditions::killsInEstimate, 1 },
     { "Show Enemy Movement", &TAdditions::enemyReach, 1 },
-    { "Button Hints", &TAdditions::buttonHints, 1 },
+    { "Button Hints", &TAdditions::buttonHints, HINTS_ON_BUTTONS },
     { "Quest Log Pictures", &TAdditions::questPictures, 1 },
     { "Exchange Buttons", &TAdditions::exchangeButtons, 1 },
     { "Recruit in Castle", &TAdditions::castleRecruiting, 1 },
@@ -57,7 +57,7 @@ TAdditions DefaultAdditions()
     additions.autosaveStart = HOMM3_CONSOLE_DEFAULTS ? AUTOSAVE_AT_BOTH : AUTOSAVE_AT_END;
     additions.smoothBattle = HOMM3_SMOOTH_BATTLE;
     additions.enemyReach = 1;
-    additions.buttonHints = 1;
+    additions.buttonHints = HINTS_IN_LINE;
     additions.questPictures = 1;
     additions.exchangeButtons = 1;
     additions.castleRecruiting = 1;
