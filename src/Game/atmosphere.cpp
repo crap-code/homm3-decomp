@@ -11,7 +11,9 @@
 #include <vector>
 
 #include "Platform/File.h"
+#include "Platform/Folder.h"
 #include "Platform/Overlay.h"
+#include "Platform/Settings.h"
 
 #include "additions.h"
 #include "adventuremapwindow.h"
@@ -39,7 +41,11 @@ namespace atmosphere {
 
 namespace {
 
-const char FILE_NAME[] = ".\\atmosphere.ini";
+// Beside the game's other settings (Platform/Settings.h).
+const char SETTINGS_KEY[] =
+    "SOFTWARE\\New World Computing\\Heroes of Might and Magic\xae III\\1.0\\Atmosphere";
+// Where versions before had them. It is taken over once.
+const char OLD_FILE[] = ".\\atmosphere.ini";
 
 const AtmosphereConfig DEFAULTS = {
     1, 1, 1,
@@ -53,46 +59,45 @@ struct TSetting {
     const char* name;
     float AtmosphereConfig::*value;
     float largest;
-    const char* note;
 };
 
 const TSetting g_settings[] = {
-    { "on_map", &AtmosphereConfig::onMap, 1, "0 leaves the map as the original's" },
-    { "in_towns", &AtmosphereConfig::inTowns, 1, "the same for towns" },
-    { "in_battles", &AtmosphereConfig::inBattles, 1, "and for battles, but not for their spells" },
-    { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on the map and in towns" },
-    { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
-    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom in towns, and far behind a battle" },
-    { "particles", &AtmosphereConfig::particles, 3, "how many embers and motes, on the map and in towns" },
-    { "dim_screen", &AtmosphereConfig::dimScreen, 1, "how much of the dark goes away on a dim display" },
-    { "day_cycle", &AtmosphereConfig::dayCycle, 1, "the hour follows the heroes' movement; 0 for a fixed evening" },
-    { "battle_grade", &AtmosphereConfig::battleGrade, 2, "cool shadows and warm lights in battles" },
-    { "battle_particles", &AtmosphereConfig::battleParticles, 3, "how many embers and flakes in battles" },
-    { "battle_shadow", &AtmosphereConfig::battleShadow, 0.9f, "darkness of the stacks' shadows" },
-    { "shadow_height", &AtmosphereConfig::shadowHeight, 1, "their length for each pixel of height" },
-    { "shadow_lean", &AtmosphereConfig::shadowLean, 2, "and how far they lean to the side" },
-    { "contact_shadow", &AtmosphereConfig::contactShadow, 0.9f, "darkness under the feet" },
-    { "row_tint", &AtmosphereConfig::rowTint, 0.6f, "haze over the back rows" },
-    { "spell_light", &AtmosphereConfig::spellLight, 1, "glow, rims and swinging shadows" },
-    { "lightning", &AtmosphereConfig::lightning, 1, "0 plays the original's bolts" },
-    { "spells", &AtmosphereConfig::spells, 1, "0 plays the original's pictures of spells, missiles and stones" },
-    { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f, "how dark it gets around a struck stack" },
-    { "battle_hour", &AtmosphereConfig::battleHour, 1, "how much of the hour reaches battles" },
-    { "battle_light", &AtmosphereConfig::battleLight, 2, "torches of a besieged town, and lava" },
-    { "battle_rays", &AtmosphereConfig::battleRays, 2, "beams of the sun or the moon in battles" },
-    { "hit_stop", &AtmosphereConfig::hitStop, 200, "milliseconds that a blow stands still" },
-    { "shake", &AtmosphereConfig::shake, 24, "pixels" },
-    { "map_soft_edges", &AtmosphereConfig::mapSoftEdges, 1, "the same on the map" },
-    { "map_shadow", &AtmosphereConfig::mapShadow, 0.9f, "darkness of the objects' shadows" },
-    { "map_light", &AtmosphereConfig::mapLight, 2, "light at fires, lava, mines and towns" },
-    { "map_dusk", &AtmosphereConfig::mapDusk, 1, "evening over the map, if day_cycle is 0" },
-    { "map_clouds", &AtmosphereConfig::mapClouds, 0.5f, "darkness of the shadows of clouds" },
-    { "map_water", &AtmosphereConfig::mapWater, 2, "waves, depth, glitter and foam" },
-    { "map_smoke", &AtmosphereConfig::mapSmoke, 2, "volcanoes and the edge of the unknown" },
-    { "town_parallax", &AtmosphereConfig::townParallax, 2, "how far the buildings follow the pointer" },
-    { "town_dusk", &AtmosphereConfig::townDusk, 1, "evening over the town, if day_cycle is 0" },
-    { "town_light", &AtmosphereConfig::townLight, 2, "windows and torches" },
-    { "town_rays", &AtmosphereConfig::townRays, 0.5f, "beams of the sun" }
+    { "on_map", &AtmosphereConfig::onMap, 1 },
+    { "in_towns", &AtmosphereConfig::inTowns, 1 },
+    { "in_battles", &AtmosphereConfig::inBattles, 1 },
+    { "grade", &AtmosphereConfig::grade, 2 },
+    { "vignette", &AtmosphereConfig::vignette, 1 },
+    { "soft_edges", &AtmosphereConfig::softEdges, 1 },
+    { "particles", &AtmosphereConfig::particles, 3 },
+    { "dim_screen", &AtmosphereConfig::dimScreen, 1 },
+    { "day_cycle", &AtmosphereConfig::dayCycle, 1 },
+    { "battle_grade", &AtmosphereConfig::battleGrade, 2 },
+    { "battle_particles", &AtmosphereConfig::battleParticles, 3 },
+    { "battle_shadow", &AtmosphereConfig::battleShadow, 0.9f },
+    { "shadow_height", &AtmosphereConfig::shadowHeight, 1 },
+    { "shadow_lean", &AtmosphereConfig::shadowLean, 2 },
+    { "contact_shadow", &AtmosphereConfig::contactShadow, 0.9f },
+    { "row_tint", &AtmosphereConfig::rowTint, 0.6f },
+    { "spell_light", &AtmosphereConfig::spellLight, 1 },
+    { "lightning", &AtmosphereConfig::lightning, 1 },
+    { "spells", &AtmosphereConfig::spells, 1 },
+    { "strike_dim", &AtmosphereConfig::strikeDim, 0.9f },
+    { "battle_hour", &AtmosphereConfig::battleHour, 1 },
+    { "battle_light", &AtmosphereConfig::battleLight, 2 },
+    { "battle_rays", &AtmosphereConfig::battleRays, 2 },
+    { "hit_stop", &AtmosphereConfig::hitStop, 200 },
+    { "shake", &AtmosphereConfig::shake, 24 },
+    { "map_soft_edges", &AtmosphereConfig::mapSoftEdges, 1 },
+    { "map_shadow", &AtmosphereConfig::mapShadow, 0.9f },
+    { "map_light", &AtmosphereConfig::mapLight, 2 },
+    { "map_dusk", &AtmosphereConfig::mapDusk, 1 },
+    { "map_clouds", &AtmosphereConfig::mapClouds, 0.5f },
+    { "map_water", &AtmosphereConfig::mapWater, 2 },
+    { "map_smoke", &AtmosphereConfig::mapSmoke, 2 },
+    { "town_parallax", &AtmosphereConfig::townParallax, 2 },
+    { "town_dusk", &AtmosphereConfig::townDusk, 1 },
+    { "town_light", &AtmosphereConfig::townLight, 2 },
+    { "town_rays", &AtmosphereConfig::townRays, 0.5f }
 };
 
 // The strengths of a group at the lowest and the highest level. In the middle
@@ -136,9 +141,10 @@ const TGroupSetting g_groupSettings[] = {
     { GROUP_SPELL_IMPACT, &AtmosphereConfig::shake, 2, 9 }
 };
 
-// All that the player chose, as the file has it.
+// All that the player chose, as the settings have it.
 AtmosphereConfig g_chosen = DEFAULTS;
-// The file does not have it yet.
+bool g_isRead = false;
+// The settings do not have it yet.
 bool g_unsaved = false;
 
 // The map and towns are not lit at all then (ScreenShown), and only what is
@@ -176,7 +182,7 @@ void setLevel(AtmosphereConfig& chosen, EGroup group, i32 level)
 
 bool isAt(EGroup group, i32 level)
 {
-    // The file has the digits that a player would write.
+    // The settings have the digits that a player would write.
     for (const TGroupSetting& setting : g_groupSettings)
         if (setting.group == group
             && fabs(g_chosen.*setting.value - strengthAt(setting, level)) > 0.0005)
@@ -190,19 +196,25 @@ float AtmosphereConfig::*switchOf(EAtmosphereView place)
         : place == ATMOSPHERE_TOWN ? &AtmosphereConfig::inTowns : &AtmosphereConfig::inBattles;
 }
 
-void writeFile()
+// False if they could not be saved.
+bool saveAll()
 {
-    FILE* const file = platform::openFile(FILE_NAME, "w");
-    if (!file)
-        return;
-    fprintf(file, "; The light, depth and weather of \"Atmosphere\" in More Options.\n"
-                  "; 0 turns an effect off. Read again with every new screen; remove the\n"
-                  "; file to begin anew.\n");
-    for (const TSetting& setting : g_settings)
-        fprintf(file, "%-16s = %-6g ; %s, up to %g\n", setting.name,
-                static_cast<double>(g_chosen.*setting.value), setting.note,
-                static_cast<double>(setting.largest));
-    fclose(file);
+    platform::Settings key;
+    if (!platform::createSettings(SETTINGS_KEY, &key))
+        return false;
+    for (const TSetting& setting : g_settings) {
+        char text[32];
+        const i32 length = snprintf(text, sizeof(text), "%g",
+                                    static_cast<double>(g_chosen.*setting.value));
+        platform::writeText(key, setting.name, text, length);
+    }
+    return platform::closeSettings(key);
+}
+
+void take(AtmosphereConfig& read, const TSetting& setting, float value)
+{
+    if (value >= 0)
+        read.*setting.value = std::min(value, setting.largest);
 }
 
 // A file of before the rays has the other lights only: they get the level of
@@ -225,36 +237,57 @@ void addRays(AtmosphereConfig& read)
     }
 }
 
-void readFile()
+bool readOldFile(AtmosphereConfig& read)
 {
-    if (g_unsaved)
-        return;
-    // Opening a file may show the last picture: the strengths change at once.
-    AtmosphereConfig read = DEFAULTS;
-    FILE* const file = platform::openFile(FILE_NAME, "r");
-    if (!file) {
-        choose(read);
-        writeFile();
-        return;
-    }
+    FILE* const file = platform::openFile(OLD_FILE, "r");
+    if (!file)
+        return false;
     bool hasRays = false;
     char line[256];
     while (fgets(line, sizeof(line), file)) {
         char name[64];
         float value;
-        if (sscanf(line, " %63[a-z_] = %f", name, &value) != 2 || !(value >= 0))
+        if (sscanf(line, " %63[a-z_] = %f", name, &value) != 2)
             continue;
         for (const TSetting& setting : g_settings) {
             if (strcmp(setting.name, name))
                 continue;
-            read.*setting.value = std::min(value, setting.largest);
+            take(read, setting, value);
             hasRays = hasRays || setting.value == &AtmosphereConfig::battleRays;
         }
     }
     fclose(file);
     if (!hasRays)
         addRays(read);
+    return true;
+}
+
+void readAll()
+{
+    if (g_isRead)
+        return;
+    g_isRead = true;
+    // Opening a file may show the last picture: the strengths change at once.
+    AtmosphereConfig read = DEFAULTS;
+    platform::Settings key;
+    if (platform::openSettingsToRead(SETTINGS_KEY, &key)) {
+        for (const TSetting& setting : g_settings) {
+            char text[32];
+            u32 size = sizeof(text);
+            float value;
+            if (platform::settingIsText(key, setting.name)
+                && platform::readSetting(key, setting.name, text, &size)
+                && sscanf(text, "%f", &value) == 1)
+                take(read, setting, value);
+        }
+        platform::closeSettings(key);
+        choose(read);
+        return;
+    }
+    const bool isOld = readOldFile(read);
     choose(read);
+    if (saveAll() && isOld)
+        platform::deleteFile(OLD_FILE);
 }
 
 // The painter may be called at any time, in the middle of the game's work. It
@@ -515,7 +548,7 @@ AtmosphereConfig config = DEFAULTS;
 
 void ReadSettings()
 {
-    readFile();
+    readAll();
 }
 
 void SaveSettings()
@@ -523,7 +556,7 @@ void SaveSettings()
     if (!g_unsaved)
         return;
     g_unsaved = false;
-    writeFile();
+    saveAll();
 }
 
 i32 Level(EGroup group)
@@ -648,9 +681,8 @@ void ScreenShown(const RECT& area)
         for (const auto& panel : window.m_creatureSubWindows)
             shown.alone = shown.alone && !(panel && panel->IsShown());
     }
-    const bool another = shown.place != ATMOSPHERE_NONE && shown.place != g_shown.place;
-    if (another)
-        readFile();
+    if (shown.place != ATMOSPHERE_NONE)
+        readAll();
     // A battle without it still has its spells.
     shown.view = shown.place == ATMOSPHERE_BATTLE || In(shown.place) ? shown.place : ATMOSPHERE_NONE;
     g_shown = shown;

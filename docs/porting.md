@@ -681,7 +681,7 @@ or the format of a saved game.
 | --- | --- | --- |
 | Wide Screen | `Wide Screen` | `HOMM3_WIDE_SCREEN` |
 | Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
-| Atmosphere: Off, Subtle, Normal, Vivid, Custom | `Atmosphere`, and the strengths in `atmosphere.ini` | Normal with `HOMM3_ATMOSPHERE` |
+| Atmosphere: Off, Subtle, Normal, Vivid, Custom | `Atmosphere`, and the strengths in the section `Atmosphere` | Normal with `HOMM3_ATMOSPHERE` |
 | Opening Movies | `Show Intro`, the original's | always |
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
 | Adventure Map: Smooth Movement Free | `Free Map Scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
@@ -713,16 +713,59 @@ player's folder has its name, date and picture.
 pictures, and its Custom window
 ([atmospherewindow.h](../include/Game/atmospherewindow.h)) sets how much. The sprites stay as sharp as they are; there is no third dimension
 and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
-and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
-and the file is read again with every new screen. The presets and the groups of
-the Custom window, each Off, 1, 2 or 3, write the strengths there; where the
-file has others, Custom is lit and no level of that group. The check boxes there
-are `on_map`, `in_towns` and `in_battles`: a place at 0 looks as the original's,
-and Custom is lit then too. The spells of a battle do not follow `in_battles`:
-their pictures (`spells`, `lightning`), their light (`spell_light`, `strike_dim`)
-and their impact (`shake`, `hit_stop`) are groups of their own, and the pictures
-have no levels. `town_parallax`,
+and the player's `settings.toml` has them in the table `[atmosphere]`, as
+`map_light = 1.3`. They are read once, when the
+first place is shown: start the game again after editing them, and remove the
+table to begin anew. The presets and the groups of
+the Custom window, each Off, 1, 2 or 3, write the strengths there when the
+window closes; where there are others, Custom is lit and no level of that
+group. The check boxes there are `on_map`, `in_towns` and `in_battles`: a place
+at 0 looks as the original's, and Custom is lit then too. The spells of a battle
+do not follow `in_battles`: their pictures (`spells`, `lightning`), their light
+(`spell_light`, `strike_dim`) and their impact (`shake`, `hit_stop`) are groups
+of their own, and the pictures have no levels. `town_parallax`,
 `shadow_height`, `shadow_lean` and `dim_screen` are in no group; the first is 0.
+
+0 turns an effect off:
+
+| Strength | Normal | Most | |
+| --- | --- | --- | --- |
+| `on_map` | 1 | 1 | 0 leaves the map as the original's |
+| `in_towns` | 1 | 1 | the same for towns |
+| `in_battles` | 1 | 1 | and for battles, but not for their spells |
+| `grade` | 1 | 2 | cool shadows and warm lights, on the map and in towns |
+| `vignette` | 0.2 | 1 | how dark the corners are |
+| `soft_edges` | 0.8 | 1 | out of focus at the top and the bottom in towns, and far behind a battle |
+| `particles` | 1 | 3 | how many embers and motes, on the map and in towns |
+| `dim_screen` | 1 | 1 | how much of the dark goes away on a dim display |
+| `day_cycle` | 0.8 | 1 | the hour follows the heroes' movement; 0 for a fixed evening |
+| `battle_grade` | 1.3 | 2 | cool shadows and warm lights in battles |
+| `battle_particles` | 1.5 | 3 | how many embers and flakes in battles |
+| `battle_shadow` | 0.55 | 0.9 | darkness of the stacks' shadows |
+| `shadow_height` | 0.32 | 1 | their length for each pixel of height |
+| `shadow_lean` | 0.62 | 2 | and how far they lean to the side |
+| `contact_shadow` | 0.35 | 0.9 | darkness under the feet |
+| `row_tint` | 0.14 | 0.6 | haze over the back rows |
+| `spell_light` | 1 | 1 | glow, rims and swinging shadows |
+| `lightning` | 1 | 1 | 0 plays the original's bolts |
+| `spells` | 1 | 1 | 0 plays the original's pictures of spells, missiles and stones |
+| `strike_dim` | 0.46 | 0.9 | how dark it gets around a struck stack |
+| `battle_hour` | 0.8 | 1 | how much of the hour reaches battles |
+| `battle_light` | 1 | 2 | torches of a besieged town, and lava |
+| `battle_rays` | 0.7 | 2 | beams of the sun or the moon in battles |
+| `hit_stop` | 33 | 200 | milliseconds that a blow stands still |
+| `shake` | 6 | 24 | pixels |
+| `map_soft_edges` | 1 | 1 | the same on the map |
+| `map_shadow` | 0.45 | 0.9 | darkness of the objects' shadows |
+| `map_light` | 1.3 | 2 | light at fires, lava, mines and towns |
+| `map_dusk` | 0.3 | 1 | evening over the map, if day_cycle is 0 |
+| `map_clouds` | 0.1 | 0.5 | darkness of the shadows of clouds |
+| `map_water` | 1 | 2 | waves, depth, glitter and foam |
+| `map_smoke` | 1 | 2 | volcanoes and the edge of the unknown |
+| `town_parallax` | 0 | 2 | how far the buildings follow the pointer |
+| `town_dusk` | 0.35 | 1 | evening over the town, if day_cycle is 0 |
+| `town_light` | 1.3 | 2 | windows and torches |
+| `town_rays` | 0.08 | 0.5 | beams of the sun |
 
 The hour follows the movement that the player's heroes have used
 ([dayhour.h](../include/Game/dayhour.h)): morning, day, gold, sunset, and night
