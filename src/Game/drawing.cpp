@@ -22,6 +22,7 @@
 #include "misc.h"
 #include "palette.h"
 #include "additions.h"
+#include "enemyreach.h"
 #include "language.h"
 #include "sidepanel.h"
 #include "prefs.h"
@@ -374,6 +375,8 @@ void combatManager::CombatMessage(i32 command)
         if (currentArmy->Is(creatureShootingArmy) && currentArmy->sMonInfo.numShots == 0
                 && targetArmy)
             text = (*GameText)[GENERAL_TEXT_COMBAT_NO_SHOTS_LEFT];
+        else if (const army* enemy = gAdditions.enemyReach ? EnemyAt(lastCellIndex) : NULL)
+            enemy_reach::Describe(*enemy, text);
         else
             text = "";
         break;
@@ -543,6 +546,30 @@ void combatManager::SetupGridForArmy(const army* thisArmy)
     }
 }
 
+const army* combatManager::EnemyAt(i32 hex) const
+{
+    if (!ValidHex(hex) || !cell[hex].HasArmy())
+        return NULL;
+    const army* const stack = cell[hex].get_army();
+    return stack->get_controlling_side() != currControl && !stack->Is(creatureSiegeWeapon)
+        ? stack : NULL;
+}
+
+void combatManager::ShowEnemyReach(i32 hex)
+{
+    if (IsQuickCombat() || bBattleOver || gbProcessingCombatAction)
+        return;
+    u8 marks[COMBAT_GRID_CELLS] = {};
+    if (gAdditions.enemyReach && !is_computer_action() && IsLocalHuman[currControl])
+        if (const army* enemy = EnemyAt(hex))
+            enemy_reach::Find(*enemy, currControl, marks);
+    if (memcmp(marks, m_enemyReach, sizeof(marks)) == 0)
+        return;
+    memcpy(m_enemyReach, marks, sizeof(marks));
+    if (UpdateGrid(0, 0))
+        DrawFrame();
+}
+
 // Shade the hexes again below the mouse's marks.
 i32 combatManager::UpdateGrid(i32 bPostGridIsClean, i32 bSetupGrid)
 {
@@ -590,12 +617,19 @@ i32 combatManager::UpdateGridMarks(i32 bPostGridIsClean, i32 bSetupGrid)
     if (bPostGridIsClean)
         bGridWasShowing = 0;
 
-    if (!gConfig.iCombatGridLevel && !InPlacementPhase
-            && !gConfig.bCombatShowEntireGrid && !DebugShowBlockedHexes)
-        return 0;
-
     i32 i;
     u8 update = 0;
+    const bool shades = gConfig.iCombatGridLevel || InPlacementPhase;
+    bool newReach = false;
+    bool oldReach = false;
+    for (i = 0; i < COMBAT_GRID_CELLS; i++) {
+        newReach |= m_enemyReach[i] != 0;
+        oldReach |= m_lastEnemyReach[i] != 0;
+    }
+
+    if (!shades && !newReach && !oldReach
+            && !gConfig.bCombatShowEntireGrid && !DebugShowBlockedHexes)
+        return 0;
 
     if (DebugShowBlockedHexes) {
         for (i = 0; i < COMBAT_GRID_CELLS; i++) {
@@ -608,19 +642,19 @@ i32 combatManager::UpdateGridMarks(i32 bPostGridIsClean, i32 bSetupGrid)
         }
     }
 
-    if (gConfig.iCombatGridLevel || InPlacementPhase) {
+    if (shades || newReach || oldReach) {
         bool newGrid = false;
         bool oldGrid = false;
-        bool changed = false;
+        bool changed = memcmp(m_lastEnemyReach, m_enemyReach, sizeof(m_enemyReach)) != 0;
         for (i = 0; i < COMBAT_GRID_CELLS; i++) {
-            if (iLastDrawGridShade[i] != iCurDrawGridShade[i]) {
+            if (shades && iLastDrawGridShade[i] != iCurDrawGridShade[i]) {
                 changed = true;
                 break;
             }
         }
 
         for (i = 0; i < COMBAT_GRID_CELLS; i++) {
-            if (iCurDrawGridShade[i]) {
+            if (shades && iCurDrawGridShade[i]) {
                 newGrid = true;
                 break;
             }
@@ -637,12 +671,13 @@ i32 combatManager::UpdateGridMarks(i32 bPostGridIsClean, i32 bSetupGrid)
             if (!changed)
                 return 0;
 
-            if (oldGrid) {
+            if (oldGrid || oldReach) {
                 SLimitData UpdateLimits =
                     heroWindowManager::NullLimits;
                 for (i = 0; i < COMBAT_GRID_CELLS; i++) {
                     if (iLastDrawGridShade[i] != iCurDrawGridShade[i]
-                            || iCurDrawGridShade[i]) {
+                            || iCurDrawGridShade[i]
+                            || m_lastEnemyReach[i] || m_enemyReach[i]) {
                         UpdateLimits.Include(cell[i].limits());
                     }
                 }
@@ -684,6 +719,12 @@ i32 combatManager::UpdateGridMarks(i32 bPostGridIsClean, i32 bSetupGrid)
         bGridWasShowing = 1;
     }
 
+    if (newReach) {
+        enemy_reach::Draw(*SaveScreenPostGrid, m_enemyReach, *CombatCellShaded);
+        update = 1;
+    }
+
+    memcpy(m_lastEnemyReach, m_enemyReach, sizeof(m_lastEnemyReach));
     memcpy(iLastDrawGridShade, iCurDrawGridShade, sizeof(iLastDrawGridShade));
     return update;
 }
@@ -2258,6 +2299,8 @@ void combatManager::DrawReference(Bitmap16Bit* target, army* flier, i32 x, i32 y
     const i32 save_grid_showing = bGridWasShowing;
     u8 save_shade[COMBAT_GRID_CELLS];
     memcpy(save_shade, iLastDrawGridShade, sizeof(save_shade));
+    u8 save_reach[COMBAT_GRID_CELLS];
+    memcpy(save_reach, m_lastEnemyReach, sizeof(save_reach));
 
     SaveScreenPreGrid = &pre_grid;
     SaveScreenPostGrid = &post_grid;
@@ -2283,4 +2326,5 @@ void combatManager::DrawReference(Bitmap16Bit* target, army* flier, i32 x, i32 y
     SaveScreenPostGrid = save_post;
     bGridWasShowing = save_grid_showing;
     memcpy(iLastDrawGridShade, save_shade, sizeof(save_shade));
+    memcpy(m_lastEnemyReach, save_reach, sizeof(save_reach));
 }

@@ -7,6 +7,7 @@
 
 #include "cmbtmgr.h"
 
+#include "additions.h"
 #include "advmgr.h"
 #include "bitmap816.h"
 #include "combatoptionswindow.h"
@@ -751,6 +752,8 @@ i32 combatManager::Open(i32 newPriority)
 
     memset(iLastDrawGridShade, 0, COMBAT_GRID_CELLS);
     memset(iCurDrawGridShade, 0, COMBAT_GRID_CELLS);
+    memset(m_lastEnemyReach, 0, COMBAT_GRID_CELLS);
+    memset(m_enemyReach, 0, COMBAT_GRID_CELLS);
 
     bBackgroundDrawn = 0;
     giCycleType = iCombatCycleType;
@@ -3088,6 +3091,8 @@ void combatManager::CombatSystemOptions()
     TCombatOptionsWindow CSPanel;
     CSPanel.DoModal();
     bBackgroundDrawn = 0;
+    if (!gAdditions.enemyReach)
+        memset(m_enemyReach, 0, sizeof(m_enemyReach));
     UpdateGrid(0, 1);
     DrawFrame();
 }

@@ -197,6 +197,9 @@ void combatManager::InitiateSpell(SpellID spellToCast, TSpellCasterType creature
     if (spellToCast == eSpellNone)
         return;
 
+    // The pointer now chooses the spell's target.
+    ShowEnemyReach(INVALID_HEX_INDEX);
+
     giNextAction = COMBAT_ACTION_NONE;
     giNextActionExtra = -1;
     giNextActionGridIndex = INVALID_HEX_INDEX;

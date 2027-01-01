@@ -28,7 +28,7 @@ const char* const PICTURE = "comopbck.pcx";
 const i32 WINDOW_WIDTH = 481;
 const i32 PICTURE_HEIGHT = 431;
 // What the window is taller than its picture.
-const i32 ADDED_HEIGHT = 50;
+const i32 ADDED_HEIGHT = 62;
 const i32 WINDOW_HEIGHT = PICTURE_HEIGHT + ADDED_HEIGHT;
 // The columns of check boxes.
 const i32 LEFT_CHECKS = 24;
@@ -51,7 +51,9 @@ const TAdditionCheck g_additions[] = {
     { LEFT_CHECKS, FIRST_LEFT_CHECK + 5 * CHECK_STEP, HOMM3_CODE("options.turn_order"),
       HOMM3_CODE("options.turn_order.help"), &TAdditions::turnOrder },
     { RIGHT_CHECKS, KILLS_CHECK, HOMM3_CODE("options.kills"),
-      HOMM3_CODE("options.kills.help"), &TAdditions::killsInEstimate }
+      HOMM3_CODE("options.kills.help"), &TAdditions::killsInEstimate },
+    { RIGHT_CHECKS, KILLS_CHECK + CHECK_STEP, HOMM3_CODE("options.enemy_reach"),
+      HOMM3_CODE("options.enemy_reach.help"), &TAdditions::enemyReach }
 };
 const i32 ADDITION_COUNT = sizeof(g_additions) / sizeof(g_additions[0]);
 static_assert(ADDITION_COUNT == TCombatOptionsWindow::ADDITION_END_ID
@@ -102,7 +104,7 @@ void addBackground(std::vector<widget*>& widgets, i32 player)
     for (i32 i = 0; i < 6; ++i)
         widgets.push_back(new TPicturePiece(LEFT_CHECKS + 1, FIRST_LEFT_CHECK + i * CHECK_STEP + 1,
             32, 24, PICTURE, LEFT_CHECKS + 1, FIRST_LEFT_CHECK + 1));
-    for (i32 i = 0; i < 3; ++i)
+    for (i32 i = -1; i < 3; ++i)
         widgets.push_back(new TPicturePiece(RIGHT_CHECKS + 1, KILLS_CHECK - i * CHECK_STEP + 1,
             32, 24, PICTURE, RIGHT_CHECKS + 1, KILLS_CHECK - 2 * CHECK_STEP + 1));
 }
@@ -665,7 +667,8 @@ i32 TCombatOptionsWindow::CombatOptionsWindowHandler(message& msg)
 
                 case TCombatOptionsWindow::SMOOTH_BATTLE_ID:
                 case TCombatOptionsWindow::TURN_ORDER_ID:
-                case TCombatOptionsWindow::KILLS_IN_ESTIMATE_ID: {
+                case TCombatOptionsWindow::KILLS_IN_ESTIMATE_ID:
+                case TCombatOptionsWindow::ENEMY_REACH_ID: {
                     TAdditions wanted = gAdditions;
                     wanted.*g_additions[msg.codeY
                         - TCombatOptionsWindow::ADDITION_FIRST_ID].value ^= 1;
