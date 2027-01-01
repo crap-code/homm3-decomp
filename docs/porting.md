@@ -681,6 +681,7 @@ or the format of a saved game.
 | --- | --- | --- |
 | Wide Screen | `Wide Screen` | `HOMM3_WIDE_SCREEN` |
 | Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
+| Quest Log Pictures | `Quest Log Pictures` | always |
 | Atmosphere: Off, Subtle, Normal, Vivid, Custom | `Atmosphere`, and the strengths in the section `Atmosphere` | Normal with `HOMM3_ATMOSPHERE` |
 | Opening Movies | `Show Intro`, the original's | always |
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
@@ -694,6 +695,17 @@ or the format of a saved game.
 Original Game turns all of it off, for battles too, and the Default of each
 window brings back what a new player gets there. [additions.h](../include/Game/additions.h) holds the settings.
 `HOMM3_FIX_BUGS` stays an option of the build.
+
+With Quest Log Pictures each quest in the log has a picture of its hut or guard
+and of what is asked for, and the days that are left
+([questpictures.h](../include/Game/questpictures.h)). If one of the player's
+heroes can finish the quest now, the row has that hero's portrait and the word
+Ready, and what is asked for shines. Of several heroes it is the one who gets there
+first, with the days of the way, in red if that is too late. It is the route of a
+click on the map: it knows only what the player has explored and ends at boats,
+monsters and gates, and where there is none the row says only Ready. Show on the Map, or M, moves the map to the
+hut and lights its outline for a moment. The log knows no more than before: only
+quests that the player has heard, and never where a monster stands.
 
 More Options and the window of its Custom button have no picture of their own
 ([optionwindow.h](../include/Game/optionwindow.h)), and Combat Options is
@@ -1820,6 +1832,7 @@ Names such as Smooth Movement are choices in [More Options](#more-options).
 | Autosave | as a turn ends | the same; with Both, also as a turn begins, after the events of the day, as another file | a turn can be played again |
 | Saving a game | writes over the old file, and says that it saved even if the disk is full | writes `NAME.new`, reads it again and puts it in the old one's place; else says that it could not save | a crash, an empty battery or a full card costs no saved game; the file is the same, byte for byte |
 | Main menu | five entries | a panel beside them on a wide screen goes on with the last game | fewer steps |
+| Quest log | 16 lines of text at a time, cut at the edge | with Quest Log Pictures five quests with pictures, the days left, the hero who can finish each, and its place on the map | nobody has to remember each hut; off, it is the original's |
 | Message line with nothing to say | empty | names the buttons while a gamepad leads | gamepads |
 | Shadows of windows | a hard strip of 8 pixels to the right and below | the same; with Soft Shadows, off by default, a soft shadow that reaches 29 pixels to the right and below and 5 to the left and above | windows stand out from the map; pixels only |
 | Width of the adventure map and world view (not in the browser) | 19 columns, 800 pixels | as wide as the display's shape, up to 1400 pixels ([The width of the screen](#the-width-of-the-screen)) | wide displays; the rules still use the 19 |

@@ -55,6 +55,7 @@
 #include "prefs.h"
 #include "puzzlewindow.h"
 #include "questlogwindow.h"
+#include "questpictures.h"
 #include "quickherowindow.h"
 #include "quickinfowindow.h"
 #include "quicktownwindow.h"
@@ -3587,6 +3588,7 @@ void advManager::CompleteDraw(i32 start_x, i32 start_y, i32 z, bool bForceDraw, 
     map_light::MapDrawn();
     MarkUnknown();
     KeepMapPicture();
+    quest_mark::Draw();
 
     DrawAdventureMapGems();
 
@@ -7786,6 +7788,7 @@ bool advManager::SlideMap()
     grabMapPicture(mapLeft, mapTop);
     map_light::MapDrawn();
     MarkUnknown();
+    quest_mark::Draw();
 
     DrawAdventureMapGems();
     PollSound();
@@ -7875,6 +7878,21 @@ void advManager::GlideTo(type_point point)
             PollSound();
         } while (GameTime::ElapsedSince(pictureTime) < kGlidePicture);
     } while (elapsed < duration);
+}
+
+void advManager::ShowObject(i32 object, const char* text)
+{
+    const type_point point = map->Objects[object].get_trigger();
+    if (ScrollsByPixel())
+        GlideTo(point);
+    DemobilizeCurrHero();
+    AlignMap();
+    map_origin = type_point(point.x - mapViewTileX(), point.y - HERO_VIEW_TILE_Y, point.z);
+    advWindow->SetElevationToggleImage(map_origin.z);
+    quest_mark::Begin(object);
+    RedrawAdvScreen();
+    DrawRolloverText(text);
+    SetEnvironmentOrigin(get_map_center(), 1);
 }
 
 bool advManager::GlidesFromLastTurn(type_point origin)
