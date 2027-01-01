@@ -255,7 +255,7 @@ gzFile platform::openWholeGzFile(utf8::View path, const char* mode)
     return part;
 }
 
-bool platform::closeWholeGzFile(gzFile part, const char* path, bool isWhole)
+bool platform::closeWholeGzFile(gzFile part, utf8::View path, bool isWhole)
 {
     const std::string file = placeOf(path);
     const z_off_t size = gztell(part);

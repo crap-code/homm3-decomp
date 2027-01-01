@@ -138,6 +138,8 @@ const TGroupSetting g_groupSettings[] = {
 
 // All that the player chose, as the file has it.
 AtmosphereConfig g_chosen = DEFAULTS;
+// The file does not have it yet.
+bool g_unsaved = false;
 
 // The map and towns are not lit at all then (ScreenShown), and only what is
 // drawn into their pictures has to go. In a battle the spells go on.
@@ -225,6 +227,8 @@ void addRays(AtmosphereConfig& read)
 
 void readFile()
 {
+    if (g_unsaved)
+        return;
     // Opening a file may show the last picture: the strengths change at once.
     AtmosphereConfig read = DEFAULTS;
     FILE* const file = platform::openFile(FILE_NAME, "r");
@@ -514,6 +518,14 @@ void ReadSettings()
     readFile();
 }
 
+void SaveSettings()
+{
+    if (!g_unsaved)
+        return;
+    g_unsaved = false;
+    writeFile();
+}
+
 i32 Level(EGroup group)
 {
     for (i32 level = LEVEL_OFF; level < LEVEL_COUNT; ++level)
@@ -541,7 +553,7 @@ void SetLevel(EGroup group, i32 level)
     AtmosphereConfig chosen = g_chosen;
     setLevel(chosen, group, level);
     choose(chosen);
-    writeFile();
+    g_unsaved = true;
     Changed();
 }
 
@@ -551,7 +563,7 @@ void SetPreset(i32 level)
     for (i32 group = 0; group < GROUP_COUNT; ++group)
         setLevel(chosen, static_cast<EGroup>(group), level);
     choose(chosen);
-    writeFile();
+    g_unsaved = true;
     Changed();
 }
 
@@ -565,7 +577,7 @@ void SetIn(EAtmosphereView place, bool on)
     AtmosphereConfig chosen = g_chosen;
     chosen.*switchOf(place) = on ? 1.0f : 0.0f;
     choose(chosen);
-    writeFile();
+    g_unsaved = true;
     Changed();
 }
 
