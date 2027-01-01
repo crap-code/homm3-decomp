@@ -42,6 +42,23 @@ struct TQuestGoal {
     bool countBelow = false;
     // A thin dark line around a picture that is a rectangle.
     bool framed = false;
+
+    // The picture as large as its place in the row lets it be. It is kept, and
+    // its light with it, for each step of the slider draws it again.
+    const TItemPicture& Fitted(i32 width, i32 height) const
+    {
+        if (fitted.IsEmpty() || width != fittedWidth || height != fittedHeight) {
+            fitted = picture.Within(width, height);
+            fittedWidth = width;
+            fittedHeight = height;
+        }
+        return fitted;
+    }
+
+private:
+    mutable TItemPicture fitted;
+    mutable i32 fittedWidth = 0;
+    mutable i32 fittedHeight = 0;
 };
 
 const i32 NO_ROUTE = -1;
@@ -544,7 +561,7 @@ private:
             i32 x = right;
             for (i32 i = count - 1; i >= 0; --i) {
                 const TQuestGoal& goal = m_entry->goals[i];
-                const TItemPicture picture = goal.picture.Within(size, size);
+                const TItemPicture& picture = goal.Fitted(size, size);
                 x -= picture.Width();
                 const i32 y = top + (ROW_HEIGHT - picture.Height()) / 2 - (goal.countBelow ? 6 : 0);
                 drawGoal(canvas, goal, picture, x, y);
@@ -568,7 +585,7 @@ private:
             const i32 cell = std::min(38, room / inRow);
             const TQuestGoal& goal = m_entry->goals[i];
             const i32 CELL_HEIGHT = 27;
-            const TItemPicture picture = goal.picture.Within(cell - 3, CELL_HEIGHT);
+            const TItemPicture& picture = goal.Fitted(cell - 3, CELL_HEIGHT);
             const i32 cellX = right - cell * (inRow - (isLower ? i - upper : i));
             drawGoal(canvas, goal, picture, cellX + (cell - picture.Width()) / 2,
                      top + (isLower ? 33 : 2) + (CELL_HEIGHT - picture.Height()) / 2);
