@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <string>
 #include "platform.h"
 
 #include "soundmgr.h"
@@ -824,8 +825,44 @@ void SaveMP3Position()
     platform::leaveCriticalSection(&gpSoundManager->section_MP3_name_change);
 }
 
+// What StartMP3After was asked for; no name means nothing.
+static SAMPLE2 g_sampleBeforeMusic;
+static std::string g_dueMusic;
+static u32 g_dueMusicTime;
+
+void soundManager::StartMP3After(SAMPLE2 sample2, const char* filename, i32 iMilliWait)
+{
+    ForgetDueMP3();
+    g_sampleBeforeMusic = sample2;
+    g_dueMusic = filename;
+    g_dueMusicTime = GameTime::Get() + iMilliWait;
+}
+
+void soundManager::StartDueMP3()
+{
+    // Without the focus the sample rests too.
+    if (g_dueMusic.empty() || !gbForegroundApp)
+        return;
+    if (DigitalReport(g_sampleBeforeMusic.playSample, SAMPLE_INFO_PLAYING)
+        && !GameTime::IsPast(g_dueMusicTime))
+        return;
+    const std::string music = g_dueMusic;
+    ForgetDueMP3();
+    // The other samples belong to what goes on meanwhile.
+    StartMP3(music.c_str(), MILES_LOOP_FOREVER, false);
+}
+
+void soundManager::ForgetDueMP3()
+{
+    if (g_dueMusic.empty())
+        return;
+    g_dueMusic.clear();
+    ClearMemSample(g_sampleBeforeMusic);
+}
+
 void soundManager::StartMP3(const char* filename, i32 loopCount, bool bStopSamples)
 {
+    ForgetDueMP3();
     if (gbNoSound)
         return;
     if (!ds)

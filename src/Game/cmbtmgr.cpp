@@ -812,13 +812,13 @@ i32 combatManager::Open(i32 newPriority)
         gpMouseManager->SetPointer(CBT_ARROW_POINTER, mouseManager::COMBAT_SET);
         gpMouseManager->ShowPointer(false);
         gpWindowManager->FadeScreen(FADE_FROM_BLACK, DEFAULT_FADE_SPEED, false);
-        WaitEndSample(sample2, 10000);
 
         char tempName[100];
         sprintf(tempName,
                 "combat%02d",
                 SRandom(1, 4));
-        gpSoundManager->StartMP3(tempName);
+        // The original waited here for the opening sound, 4 to 7 seconds.
+        gpSoundManager->StartMP3After(sample2, tempName, 10000);
     }
 
     glTimers[GLOBAL_COMBAT_CYCLE_TIMER_SLOT] = GameTime::Get();
@@ -851,6 +851,7 @@ i32 combatManager::Open(i32 newPriority)
 
 void combatManager::Close()
 {
+    gpSoundManager->ForgetDueMP3();
     if (!IsQuickCombat())
         gpWindowManager->FadeScreen(FADE_TO_BLACK, DEFAULT_FADE_SPEED, true);
 
