@@ -1,6 +1,7 @@
 #include "spellforms.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <tuple>
 using std::vector;

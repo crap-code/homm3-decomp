@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "bitmap16.h"
 #include "mousemgr.h"
