@@ -2,6 +2,9 @@
 
 #include "questlogwindow.h"
 
+#include "additions.h"
+#include "adventuremapwindow.h"
+#include "advmgr.h"
 #include "border.h"
 #include "button.h"
 #include "game.h"
@@ -10,6 +13,7 @@
 #include "kb.h"
 #include "message.h"
 #include "mousemgr.h"
+#include "questpictures.h"
 #include "seerhut.h"
 #include "slider.h"
 #include "terrain.h"
@@ -131,6 +135,24 @@ i32 TQuestLogWindow::WindowHandler(message& msg)
     return TrueFalseDialogHandler(msg);
 }
 
+// The map can show a place when nothing but the log lies over it, in the player's
+// own turn.
+static void showPictures(const std::vector<i32>& quests, i32 player)
+{
+    const bool overMap = gpAdvManager && gpAdvManager->advWindow
+        && gpWindowManager->IsTopWindow(gpAdvManager->advWindow) && gpCurPlayer->IsLocalHuman();
+    i32 object;
+    std::string text;
+    {
+        TQuestPicturesWindow log(quests, player, overMap);
+        log.DoModal(false);
+        object = log.ObjectToShow();
+        text = log.ChosenText();
+    }
+    if (object >= 0)
+        gpAdvManager->ShowObject(object, text.c_str());
+}
+
 // Collect the player's visible quests in map order, huts before guards.
 // For a map with three huts and two guards the entry numbers are
 //
@@ -147,22 +169,29 @@ void DoQuestLog(i32 player)
     gpMouseManager->SetPointer(mouseManager::DEFAULT_ARROW_POINTER,
                                mouseManager::DEFAULT_SET);
 
-    g_questLogWnd = new TQuestLogWindow;
-    if (!g_questLogWnd)
-        MemError();
-
+    std::vector<i32> quests;
     i32 numberSeerHuts = gpGame->worldMap.SeerHutList.size();
     for (i = 0; i < numberSeerHuts; ++i) {
         TSeerHut& hut = gpGame->worldMap.SeerHutList[i];
         if (hut.has_log_text() && hut.has_quest(player))
-            g_questLogWnd->m_questLogList.push_back(i);
+            quests.push_back(i);
     }
 
     for (i = 0; i < gpGame->worldMap.m_questGuardList.size(); ++i) {
         type_quest_guard& guard = gpGame->worldMap.m_questGuardList[i];
         if (guard.has_log_text() && guard.has_quest(player))
-            g_questLogWnd->m_questLogList.push_back(i + numberSeerHuts);
+            quests.push_back(i + numberSeerHuts);
     }
+
+    if (gAdditions.questPictures) {
+        showPictures(quests, player);
+        return;
+    }
+
+    g_questLogWnd = new TQuestLogWindow;
+    if (!g_questLogWnd)
+        MemError();
+    g_questLogWnd->m_questLogList = quests;
 
     msg.id = MESSAGE_WIDGET;
     msg.codeX = widget::WIDGET_SET_SLIDER_RESOLUTION;

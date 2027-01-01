@@ -28,6 +28,7 @@ const TSetting g_settings[] = {
     { "Show Turn Order", &TAdditions::turnOrder, 1 },
     { "Show Estimated Kills", &TAdditions::killsInEstimate, 1 },
     { "Button Hints", &TAdditions::buttonHints, 1 },
+    { "Quest Log Pictures", &TAdditions::questPictures, 1 },
     { "Rumble", &TAdditions::rumble, RUMBLE_FULL },
     { "Pointer Speed", &TAdditions::pointerSpeed, POINTER_SPEED_FAST }
 };
@@ -53,6 +54,7 @@ TAdditions DefaultAdditions()
     additions.autosaveStart = HOMM3_CONSOLE_DEFAULTS ? AUTOSAVE_AT_BOTH : AUTOSAVE_AT_END;
     additions.smoothBattle = HOMM3_SMOOTH_BATTLE;
     additions.buttonHints = 1;
+    additions.questPictures = 1;
     additions.rumble = RUMBLE_LIGHT;
     return additions;
 }

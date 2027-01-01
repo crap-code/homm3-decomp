@@ -964,6 +964,10 @@ public:
     // Moves the map until the square is in the middle, before a hero or a town
     // there is chosen. Does nothing where the player does not look at the map.
     void GlideTo(type_point point);
+    // Brings an object of the map to the middle and lights its outline for a
+    // moment (questpictures.h), with a text in the message line. The chosen hero
+    // stays chosen.
+    void ShowObject(i32 object, const char* text);
     // Whether the map may still stand where the player left it as their turn
     // begins, to glide from there.
     bool GlidesFromLastTurn(type_point origin);

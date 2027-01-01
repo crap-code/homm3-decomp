@@ -61,6 +61,8 @@ target_sources(Heroes3 PRIVATE
   dayhour.cpp
   hintline.cpp
   lastgame.cpp
+  itempicture.cpp
+  questpictures.cpp
   optionparts.cpp
   optionwindow.cpp
   moreoptionswindow.cpp

@@ -31,7 +31,8 @@ public:
 };
 
 // Open the log for a player, including the owner of the hero being
-// inspected on the hero screen.
+// inspected on the hero screen. With "Quest Log Pictures" it is that of
+// questpictures.h.
 void DoQuestLog(i32 player);
 
 #endif
