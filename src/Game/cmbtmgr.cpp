@@ -769,6 +769,7 @@ i32 combatManager::Open(i32 newPriority)
         InPlacementPhase = false;
 
     turn_number = 0;
+    m_shownRound = 1;
     currControl = COMBAT_DEFENDER;
     currArmyGroup = COMBAT_DEFENDER;
     currArmyIndex = 0;
@@ -1712,9 +1713,10 @@ bool combatManager::moves_first(
 //     this round            this round, those that waited    next round
 //     fastest first         slowest first                    fastest first
 //     (skipped once it is over)
-std::vector<const army*> combatManager::TurnOrder(size_t count) const
+std::vector<const army*> combatManager::TurnOrder(size_t count, size_t& thisRound) const
 {
     std::vector<const army*> order;
+    thisRound = 0;
     if (currArmyIndex < 0 || bBattleOver)
         return order;
     const army* const current = &Armies[currArmyGroup][currArmyIndex];
@@ -1722,6 +1724,7 @@ std::vector<const army*> combatManager::TurnOrder(size_t count) const
     // A tower has no portrait, also when it is the one that shoots.
     if (!current->Is(creatureDead) && current->armyType != eCreatureArrowTower)
         order.push_back(current);
+    thisRound = order.size();
 
     enum { REST, WAITED, NEXT_ROUND, PARTS };
     for (i32 part = in_second_phase ? WAITED : REST; part < PARTS; ++part) {
@@ -1753,6 +1756,8 @@ std::vector<const army*> combatManager::TurnOrder(size_t count) const
                 ? COMBAT_DEFENDER : stacks[best]->group;
             if (stacks[best]->armyType != eCreatureArrowTower)
                 order.push_back(stacks[best]);
+            if (part != NEXT_ROUND)
+                thisRound = order.size();
             if (order.size() >= count)
                 return order;
             stacks.erase(stacks.begin() + static_cast<std::ptrdiff_t>(best));

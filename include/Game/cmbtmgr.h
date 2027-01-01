@@ -600,6 +600,9 @@ public:
     // During placement the movement search uses a speed limit of 99.
     bool InPlacementPhase;
     i32 turn_number;
+    // The round that is shown to the player. turn_number is one behind it
+    // in a battle without placement.
+    i32 m_shownRound;
     // Attacker's Tactics level minus defender's. The sign determines
     // which side places its stacks.
     i32 BattleTacticsAdvantage;
@@ -1186,8 +1189,9 @@ public:
     bool moves_first(const army* incumbent, const army* candidate);
     // The stacks that act next, as far as it is known now: the one that acts,
     // the rest of this round, and the next one. Morale can change it. Computes
-    // only, and changes nothing.
-    std::vector<const army*> TurnOrder(size_t count) const;
+    // only, and changes nothing. thisRound gets how many of them come before the
+    // next round.
+    std::vector<const army*> TurnOrder(size_t count, size_t& thisRound) const;
     virtual i32 Main(message& msg);
     i32 ProcessCombatMsg(message& msg);
     i32 ProcessNextAction(message& msg, bool automaticTurn);
