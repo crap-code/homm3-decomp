@@ -10,6 +10,7 @@
 #include "includes.h"
 
 #include "bitmap16.h"
+#include "bitmap816.h"
 #include "kb.h"
 #include "message.h"
 #include "mousemgr.h"
@@ -223,6 +224,20 @@ i32 heroWindow::Open(i32 newPriority, bool update)
     return 0;
 }
 
+void heroWindow::SetShape(const char* picture)
+{
+    Bitmap816* const shape = ResourceManager::GetBitmap816(picture);
+    if (!shape)
+        return;
+    if (shape->GetWidth() == width && shape->GetHeight() == height) {
+        m_behind.resize(static_cast<size_t>(width) * height);
+        for (i32 row = 0; row < height; ++row)
+            for (i32 column = 0; column < width; ++column)
+                m_behind[row * width + column] = *shape->GetMap(column, row) == 0;  // the clear color
+    }
+    ResourceManager::Dispose(shape);
+}
+
 void heroWindow::Close(bool update)
 {
     if ((type & SAVEBACK) && (status & VISIBLE))
@@ -393,8 +408,22 @@ void heroWindow::MarkLayer() const
         if (!(status & VISIBLE))
             layers::NoPlace();
     } else if (!(type & WIDE_MAP)) {
-        const RECT area = { x, y, x + width, y + height };
-        layers::InterfaceDrawn(area);
+        if (!HasShape()) {
+            const RECT area = { x, y, x + width, y + height };
+            layers::InterfaceDrawn(area);
+            return;
+        }
+        for (i32 row = 0; row < height; ++row) {
+            for (i32 column = 0; column < width; ++column) {
+                if (ShowsBehind(column, row))
+                    continue;
+                const i32 first = column;
+                while (column < width && !ShowsBehind(column, row))
+                    ++column;
+                const RECT area = { x + first, y + row, x + column, y + row + 1 };
+                layers::InterfaceDrawn(area);
+            }
+        }
     }
 }
 

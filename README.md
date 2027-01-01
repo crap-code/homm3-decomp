@@ -23,6 +23,9 @@ graphics and sound come from there.
   that move by the pixel
 - [Atmosphere](docs/porting.md#atmosphere): light, shadows, weather, the hour of the
   day and newly drawn spells, over the original's pictures
+- A [quest log with pictures](docs/porting.md#more-options) that shows each quest on the
+  map
+- [Where an enemy can go](docs/porting.md#more-options), shown on the battlefield
 - [Buttons between two heroes](docs/porting.md#more-options) that give or swap armies and
   artifacts at once
 - Scenario and saved game lists that open faster, and custom campaigns on Windows
