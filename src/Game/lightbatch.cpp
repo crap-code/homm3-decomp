@@ -21,6 +21,30 @@ void TLightBatch::Begin(platform::OverlayPainter& painter, float left)
     m_painter = &painter;
     m_left = left;
     m_points = m_corners = 0;
+    ++m_begun;
+}
+
+bool TLightBatch::BeginStamp(i32 index, float side)
+{
+    Flush();
+    if (!m_painter->beginStamp(index, side))
+        return false;
+    m_leftOutside = m_left;
+    m_left = 0;
+    return true;
+}
+
+void TLightBatch::EndStamp()
+{
+    Flush();
+    m_painter->endStamp();
+    m_left = m_leftOutside;
+}
+
+void TLightBatch::Stamp(i32 index, float left, float top, float side)
+{
+    Flush();
+    m_painter->stamp(index, left + m_left, top, side);
 }
 
 void TLightBatch::Flush()
