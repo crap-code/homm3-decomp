@@ -87,6 +87,7 @@ target_sources(Heroes3 PRIVATE
   campaignmusic.cpp
   campaignwindow.cpp
   castle.cpp
+  castlepanel.cpp
   cmbtmgr.cpp
   combatcontrolsubwindow.cpp
   combatoptionswindow.cpp
@@ -156,6 +157,7 @@ target_sources(Heroes3 PRIVATE
   quickinfowindow.cpp
   quicktownwindow.cpp
   recruit.cpp
+  recruitorder.cpp
   redrawcheck.cpp
   redrawcombats.cpp
   remote.cpp

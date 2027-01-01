@@ -344,6 +344,14 @@ void checkMap()
     check(hold(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == "Home", "held, L gives everything, once");
     check(hold(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) == "End", "and so does R");
     check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "S", "X swaps between two heroes");
+    platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Town; };
+    check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "C", "X opens a town's castle window");
+    platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Castle; };
+    check(pad.press(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) == "PageUp", "where L takes fewer of a creature");
+    check(pad.press(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) == "PageDown", "and R more");
+    check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "A", "X takes all of it or none");
+    check(pad.press(SDL_GAMEPAD_BUTTON_NORTH) == "H", "a short press of Y recruits nothing");
+    check(hold(SDL_GAMEPAD_BUTTON_NORTH) == "R", "but held it does, once");
 
     platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Menu; };
     check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "G", "X goes on with the last game in the main menu");

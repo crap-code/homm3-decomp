@@ -348,9 +348,9 @@ Xbox gamepad; on Nintendo's the button at the right is A too.
 | cross | moves the focus of a window, or makes its choice as the arrow keys do, goes from hex to hex in battle, moves View World. On the map up is the kingdom overview, left the quest log, right the adventure options, and down lets the hero sleep or wakes it |
 | A | clicks, or presses what has the focus |
 | B | goes back: closes or cancels a window |
-| X | the spell book; in the main menu, goes on with the last game; between two heroes, swaps |
-| Y | on the map and in View World, underground and back; held on the map, ends the turn. In battle the spell of a Faerie Dragon, in the spell book the other kind of spells. Deletes the chosen saved game |
-| LB, RB | the next hero and the next town; held, they open the chosen one. In a town or a hero's window the one before and the next one, in the spell book a page. In battle wait and defend. In View World the scale. Between two heroes they give what has the focus to the left or the right one; held, the whole army or all artifacts |
+| X | the spell book; in the main menu, goes on with the last game; between two heroes, swaps. In a town the castle window, and there all of a creature or none |
+| Y | on the map and in View World, underground and back; held on the map, ends the turn. In battle the spell of a Faerie Dragon, in the spell book the other kind of spells. Held in the castle window, recruits what is chosen. Deletes the chosen saved game |
+| LB, RB | the next hero and the next town; held, they open the chosen one. In a town or a hero's window the one before and the next one, in the spell book a page. In battle wait and defend. In View World the scale. Between two heroes they give what has the focus to the left or the right one; held, the whole army or all artifacts. In the castle window fewer and more of a creature, on and on while held |
 | LT | the right button: hold it for the description |
 | RT | on the map, the hero goes on; elsewhere the left button at the pointer |
 | Menu | the options, on the map, in battle and in the main menu; held on the map, saves the game. The puzzle map in View World; elsewhere Return |
@@ -363,7 +363,7 @@ The mouse and the keys work beside it, and the one used last leads.
 
 While a gamepad leads, an empty message line names the main buttons
 ([hintline.h](../include/Game/hintline.h)): on the map and in View World, in a
-town, a hero's window, between two heroes, the kingdom overview, the spell book and in battle. It
+town and its castle window, a hero's window, between two heroes, the kingdom overview, the spell book and in battle. It
 leaves out a button that does nothing at the moment, and waits until the line
 was empty for a third of a second, as the game often clears it only to write it
 again. A gamepad shakes at a hit in battle,
@@ -678,6 +678,7 @@ or the format of a saved game.
 | Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
 | Quest Log Pictures | `Quest Log Pictures` | always |
 | Exchange Buttons | `Exchange Buttons` | always |
+| Recruit in Castle | `Recruit in Castle` | always |
 | Atmosphere: Off, Subtle, Normal, Vivid, Custom | `Atmosphere`, and the strengths in the section `Atmosphere` | Normal with `HOMM3_ATMOSPHERE` |
 | Opening Movies | `Show Intro`, the original's | always |
 | Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
@@ -731,6 +732,21 @@ click ([exchange.h](../include/Game/exchange.h)):
   from them.
 
 In a network game the chat has that place, and there are no such buttons.
+
+With Recruit in Castle the castle window recruits from all dwellings at once
+([castlepanel.h](../include/Game/castlepanel.h)). A click on the fort's icon in the town
+opens it too, and so does C. Each dwelling with creatures has a number between two arrows
+for fewer and more, which go on and faster while they are held. The window opens with a
+choice: the strongest creatures first, as many as the treasury can pay. The line under
+them says what it costs, the hand with the coins recruits it, and the sign beside it closes
+the window. Page Up and Page Down do what the arrows do for the creature that the pointer
+or the focus is on, A chooses all of it or none, and R or Return recruits. A click on a creature
+still opens the original's window for it, which has the basic creature too. All of it does only what the
+player could do dwelling by dwelling ([recruitorder.h](../include/Game/recruitorder.h)):
+
+- Creatures go to the garrison, with their kind or to a free slot, and else the same way
+  to the player's visiting hero.
+- Nothing can be chosen that cannot be paid or has no room, all others together.
 
 More Options and the window of its Custom button have no picture of their own
 ([optionwindow.h](../include/Game/optionwindow.h)), and Combat Options is
@@ -1859,6 +1875,7 @@ Names such as Smooth Movement are choices in [More Options](#more-options).
 | Main menu | five entries | a panel beside them on a wide screen goes on with the last game | fewer steps |
 | Quest log | 16 lines of text at a time, cut at the edge | with Quest Log Pictures five quests with pictures, the days left, the hero who can finish each, and its place on the map | nobody has to remember each hut; off, it is the original's |
 | Two heroes meet | stack by stack and item by item | the same; with Exchange Buttons also all at once, and Swap | fewer steps; each is a move that the original allows |
+| Castle window of a town | shows the creatures, and a click recruits one kind; the fort's icon does nothing | the same; with Recruit in Castle all kinds at once, and the fort's icon opens it | fewer steps; each is one that the original allows |
 | Message line with nothing to say | empty | names the buttons while a gamepad leads | gamepads |
 | Shadows of windows | a hard strip of 8 pixels to the right and below | the same; with Soft Shadows, off by default, a soft shadow that reaches 29 pixels to the right and below and 5 to the left and above | windows stand out from the map; pixels only |
 | Width of the adventure map and world view (not in the browser) | 19 columns, 800 pixels | as wide as the display's shape, up to 1400 pixels ([The width of the screen](#the-width-of-the-screen)) | wide displays; the rules still use the 19 |

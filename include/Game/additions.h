@@ -28,6 +28,7 @@ struct TAdditions {
     i32 buttonHints;      // "Button Hints"
     i32 questPictures;    // "Quest Log Pictures" (questpictures.h)
     i32 exchangeButtons;  // "Exchange Buttons" (exchangepanel.h)
+    i32 castleRecruiting; // "Recruit in Castle" (castlepanel.h)
     i32 rumble;           // "Rumble": RUMBLE_OFF to RUMBLE_FULL
     i32 pointerSpeed;     // "Pointer Speed": POINTER_SPEED_SLOW to _FAST
 };

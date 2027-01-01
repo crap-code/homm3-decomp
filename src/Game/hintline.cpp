@@ -52,6 +52,7 @@ const THint g_world[] = {
     { Button::Back, HOMM3_CODE("hint.close") }
 };
 const THint g_town[] = {
+    { Button::Side, HOMM3_CODE("hint.recruit") },
     { Button::L, HOMM3_CODE("hint.previous_town") },
     { Button::R, HOMM3_CODE("hint.next_town") },
     { Button::ZL, HOMM3_CODE("hint.info") },
@@ -87,6 +88,13 @@ const THint g_exchange[] = {
     { Button::R, HOMM3_CODE("hint.give_right") },
     { Button::Side, HOMM3_CODE("exchange.swap") },
     { Button::ZL, HOMM3_CODE("hint.info") },
+    { Button::Back, HOMM3_CODE("hint.close") }
+};
+const THint g_castle[] = {
+    { Button::L, HOMM3_CODE("hint.fewer") },
+    { Button::R, HOMM3_CODE("hint.more") },
+    { Button::Side, HOMM3_CODE("hint.all_or_none") },
+    { Button::Use, HOMM3_CODE("hint.details") },
     { Button::Back, HOMM3_CODE("hint.close") }
 };
 
@@ -159,7 +167,10 @@ bool isOfUse(EHints which, Button button)
         if (isShoulder)
             return platform::scaleKey && platform::scaleKey(step);
         return button != Button::Top || gpGame->worldMap.GetNumLevels() > 1;
-    case TOWN_HINTS: return !isShoulder || hasTownBeside(step);
+    case TOWN_HINTS:
+        if (button == Button::Side)
+            return gpTownManager->CanOpenCastle();
+        return !isShoulder || hasTownBeside(step);
     case HERO_HINTS: return !isShoulder || HasHeroBeside(step);
     case SPELLBOOK_HINTS: {
         const TSpellbookWindow* const book = dynamic_cast<const TSpellbookWindow*>(topWindow());
@@ -212,6 +223,7 @@ std::vector<THint> hintsOf(EHints which)
         break;
     case SPELLBOOK_HINTS: first = g_spellbook; count = std::size(g_spellbook); break;
     case EXCHANGE_HINTS: first = g_exchange; count = std::size(g_exchange); break;
+    case CASTLE_HINTS: first = g_castle; count = std::size(g_castle); break;
     case NO_HINTS: break;
     }
     std::vector<THint> hints;

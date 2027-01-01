@@ -264,6 +264,9 @@ platform::Screen PLATFORM_CALL screenNow()
     const TSwapWindow* const exchange = dynamic_cast<const TSwapWindow*>(top);
     if (exchange && exchange->HasPanel())
         return Screen::Exchange;
+    const TCastleWindow* const castle = dynamic_cast<const TCastleWindow*>(top);
+    if (castle && castle->HasPanel())
+        return Screen::Castle;
     return dynamic_cast<const TViewWorldWindow*>(top) ? Screen::WorldView : Screen::Other;
 }
 
