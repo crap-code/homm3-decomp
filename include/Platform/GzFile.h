@@ -22,6 +22,18 @@ struct FileStart {
 // of it, which on a slow card is most of the time.
 gzFile PLATFORM_CALL openGzFile(const char* path, FileStart* start);
 
+// The same as writeWholeFile (Folder.h) for a saved game: a crash, an empty
+// battery or a full disk in the middle leaves the old one as it was.
+//
+//     open     Save1.GM1        Save1.GM1.new  is written
+//     close    Save1.GM1  <---  Save1.GM1.new  once it was read again
+//
+// The path is the same for both, and the current folder too.
+gzFile PLATFORM_CALL openWholeGzFile(const char* path, const char* mode);
+// isWhole is false if the caller could not write all. False with errno set if
+// the old file is still there.
+bool PLATFORM_CALL closeWholeGzFile(gzFile file, const char* path, bool isWhole);
+
 }
 
 #endif

@@ -10,6 +10,7 @@ set(HOMM3_PLATFORM_LIBRARIES SDL3::SDL3 Ffmpeg)
 set(HOMM3_PLATFORM_SOURCES
   Switch/Overlay.cpp
   Switch/Profile.cpp
+  Switch/Replace.cpp
   Switch/System.cpp
   Sdl3/PixelArt.cpp
   Desktop/Flow.cpp

@@ -7,6 +7,7 @@
 #include "Overlay.h"
 #include "Platform/ScreenKeyboard.h"
 #include "Profile.h"
+#include "Replace.h"
 
 #include <SDL3/SDL.h>
 #include <switch.h>
@@ -244,6 +245,8 @@ int __wrap_main(int argc, char** argv)
                   "Start it again and choose one.");
         return 1;
     }
+    platform::console::bringBackFiles(*player);
+    platform::console::bringBackFiles(*player + "/Games");
     setenv("HOMM3_USER_DATA", player->c_str(), 1);
     return __real_main(argc, argv);
 }
@@ -284,10 +287,7 @@ int __wrap_atexit(void (*function)())
 int __real_rename(const char* from, const char* to);
 int __wrap_rename(const char* from, const char* to)
 {
-    struct stat status;
-    if (stat(from, &status) == 0)
-        std::remove(to);
-    return __real_rename(from, to);
+    return platform::console::replaceFile(from, to, __real_rename);
 }
 
 // SDL has no message box on the console.

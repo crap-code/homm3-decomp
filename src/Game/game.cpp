@@ -3001,12 +3001,16 @@ bool game::SaveGame(const char* filename, bool bDetermineSuffix,
     if (!compressIt)
         compression = "wb0+";
 
+    // The original wrote over the old game and took a failed write for a
+    // success. Here the old one stays until the new one is whole.
+    bool saved = false;
     try {
-        TGzFile outfile(cBuf, compression);
-        // Retail bug: An open failure is reported, but a failed write
-        // returned by Save still counts as a successful save.
-        Save(&outfile);
+        TWholeGzFile outfile(cBuf, compression);
+        const bool isWhole = Save(&outfile) >= 0;
+        saved = outfile.Finish(isWhole);
     } catch (const TGzFile::TOpenFailure&) {
+    }
+    if (!saved) {
         NormalDialog(
             format_string(
                 (*GameText)[GENERAL_TEXT_SAVE_GAME_FAILED_FORMAT],

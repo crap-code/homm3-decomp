@@ -1,6 +1,7 @@
 // Folder.h over the game's two roots (../Files.h).
 #include "Platform/Folder.h"
 #include "Platform/File.h"
+#include "Platform/GzFile.h"
 
 #include "../Files.h"
 #include "../Host.h"
@@ -157,43 +158,118 @@ bool platform::holdFile(const char* path)
     return system::holdFile(files::forWriting(path));
 }
 
-bool platform::writeWholeFile(const char* path, const std::string& data)
+namespace {
+
+// Where a whole file goes: the player's own, also through a link.
+std::string placeOf(const char* path)
 {
     namespace fs = std::filesystem;
-    std::string file = files::forWriting(path);
+    const std::string file = platform::files::forWriting(path);
     std::error_code error;
-    if (!fileIsInstalled(path)) {
-        const fs::path linked = fs::canonical(file, error);
-        if (!error)
-            file = linked.string();
-    }
-    const fs::file_status old = fs::status(file, error);
-    const std::string part = file + ".new";
-    error.clear();
-    const auto takeErrno = [&error] { error = std::error_code(errno, std::generic_category()); };
-    if (std::FILE* out = std::fopen(part.c_str(), "wb")) {
-        if (std::fwrite(data.data(), 1, data.size(), out) != data.size())
-            takeErrno();
-        if (std::fclose(out) != 0 && !error)
-            takeErrno();
-        // Not std::rename, which replaces no file on Windows.
-        if (!error)
-            fs::rename(part, file, error);
-        if (error) {
-            std::remove(part.c_str());
-        } else if (fs::exists(old)) {
-            // Not every file system has permissions to set.
-            std::error_code ignored;
-            fs::permissions(file, old.permissions(), ignored);
-        }
-    } else {
-        takeErrno();
-    }
+    if (platform::fileIsInstalled(path))
+        return file;
+    const fs::path linked = fs::canonical(file, error);
+    return error ? file : linked.string();
+}
+
+// The new file's name until it is whole.
+std::string partOf(const std::string& file)
+{
+    return file + ".new";
+}
+
+std::error_code lastError()
+{
+    return std::error_code(errno ? errno : EIO, std::generic_category());
+}
+
+// The part takes the place and the permissions of the file, or goes if there
+// was an error. False with errno set then, and the old file is as it was.
+bool finish(const std::string& file, std::error_code error)
+{
+    namespace fs = std::filesystem;
+    const std::string part = partOf(file);
+    std::error_code ignored;
+    const fs::file_status old = fs::status(file, ignored);
+    // Not std::rename, which replaces no file on Windows.
+    if (!error)
+        fs::rename(part, file, error);
     if (error) {
-        host::report("file", "cannot write %s: %s", file.c_str(), error.message().c_str());
+        std::remove(part.c_str());
+        platform::host::report("file", "cannot write %s: %s", file.c_str(), error.message().c_str());
         errno = error.default_error_condition().value();
+        return false;
     }
-    return !error;
+    // Not every file system has permissions to set.
+    if (fs::exists(old))
+        fs::permissions(file, old.permissions(), ignored);
+    return true;
+}
+
+// Whether as many bytes as were written can be read again. The checksum is not
+// asked: the original's is wrong for some games (docs/optional-fixes.md).
+bool holds(const std::string& packed, z_off_t size)
+{
+    gzFile file = gzopen(packed.c_str(), "rb");
+    if (!file)
+        return false;
+    std::vector<char> bytes(1 << 16);
+    z_off_t found = 0;
+    i32 count;
+    while ((count = gzread(file, bytes.data(), static_cast<unsigned>(bytes.size()))) > 0)
+        found += count;
+    gzclose(file);
+    return found == size;
+}
+
+}
+
+bool platform::writeWholeFile(const char* path, const std::string& data)
+{
+    const std::string file = placeOf(path);
+    std::error_code error;
+    errno = 0;
+    if (std::FILE* out = std::fopen(partOf(file).c_str(), "wb")) {
+        if (std::fwrite(data.data(), 1, data.size(), out) != data.size())
+            error = lastError();
+        if (std::fclose(out) != 0 && !error)
+            error = lastError();
+    } else {
+        error = lastError();
+    }
+    return finish(file, error);
+}
+
+gzFile platform::openWholeGzFile(const char* path, const char* mode)
+{
+    const std::string file = placeOf(path);
+    // One that may not be changed is not replaced either.
+    if (access(file.c_str(), F_OK) == 0) {
+        std::FILE* old = std::fopen(file.c_str(), "r+b");
+        if (!old) {
+            host::report("file", "write %s: %s", file.c_str(), std::strerror(errno));
+            return nullptr;
+        }
+        std::fclose(old);
+    }
+    gzFile part = gzopen(partOf(file).c_str(), mode);
+    if (!part)
+        host::report("file", "write %s: %s", file.c_str(), std::strerror(errno));
+    return part;
+}
+
+bool platform::closeWholeGzFile(gzFile part, const char* path, bool isWhole)
+{
+    const std::string file = placeOf(path);
+    const z_off_t size = gztell(part);
+    // Else it says why the caller could not.
+    if (isWhole)
+        errno = 0;
+    const bool closed = gzclose(part) == Z_OK;
+    std::error_code error;
+    if (!closed || !isWhole || !holds(partOf(file), size))
+        error = lastError();
+    return finish(file, error);
 }
 
 // The space for the player's folder, in clusters of 32 KB as FAT had them.

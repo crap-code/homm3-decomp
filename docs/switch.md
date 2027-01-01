@@ -18,6 +18,10 @@ The user is the one the console asked for as it started the program, or the only
 one it has; else the system's window asks. A user who is deleted and made again
 gets a new folder.
 
+The console renames no file over another. While a new file takes the place of a
+saved game the old one is `NAME.before` for a moment, and the next start brings it
+back if the program ended just then.
+
 Start it from the homebrew menu opened over a game (hold R), not from the album.
 
 The touch screen works [as elsewhere](porting.md#touch-screens). A touch on black

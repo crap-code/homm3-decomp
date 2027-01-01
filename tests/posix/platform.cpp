@@ -5,6 +5,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifndef _WIN32
+#include <signal.h>
+#include <sys/resource.h>
+#endif
 
 #include <filesystem>
 #include <fstream>
@@ -193,6 +197,68 @@ void checkPaths()
               "a saved game is read back");
     }
     check(!platform::openGzFile((root + "\\DATA\\none.gm1").c_str(), "rb"), "no such saved game");
+
+    // A saved game that takes the old one's place only when it is whole.
+    const std::string game = root + "\\DATA\\Whole.gm1";
+    const std::string onHost = root + "/Data/Whole.gm1";
+    const auto save = [&game](const char* text, bool isWhole) {
+        gzFile written = platform::openWholeGzFile(game.c_str(), "wb6+");
+        return written && gzwrite(written, const_cast<char*>(text), 4) == 4
+            && platform::closeWholeGzFile(written, game.c_str(), isWhole);
+    };
+    const auto holds = [&game](const char* text) {
+        char loaded[8] = { 0 };
+        gzFile read = platform::openGzFile(game.c_str(), "rb");
+        const bool same = read && gzread(read, loaded, sizeof(loaded)) == 4 && strcmp(loaded, text) == 0;
+        if (read)
+            gzclose(read);
+        return same;
+    };
+    check(save("one", true) && holds("one"), "a whole saved game");
+    check(save("two", true) && holds("two"), "another in its place");
+    check(!save("bad", false) && holds("two"), "the old game stays if the new one is not whole");
+    check(access((onHost + ".new").c_str(), F_OK) != 0, "nothing is left beside the saved game");
+    // What was written is not what the disk has.
+    gzFile cut = platform::openWholeGzFile(game.c_str(), "wb6+");
+    std::vector<char> noise(300000);
+    u32 seed = 1;
+    for (char& value : noise)
+        value = static_cast<char>((seed = seed * 1103515245 + 12345) >> 16);
+    check(cut && gzwrite(cut, noise.data(), static_cast<unsigned>(noise.size())) == static_cast<int>(noise.size()),
+          "a large game");
+    std::error_code swapped;
+    std::filesystem::remove(onHost + ".new", swapped);
+    if (!swapped) {
+        std::ofstream(onHost + ".new") << "short";
+        check(!platform::closeWholeGzFile(cut, game.c_str(), true) && holds("two"),
+              "the old game stays if the new one cannot be read");
+    } else {
+        gzclose(cut);
+    }
+#ifndef _WIN32
+    // A full disk, as far as the program can tell.
+    struct rlimit before;
+    getrlimit(RLIMIT_FSIZE, &before);
+    const auto oldHandler = signal(SIGXFSZ, SIG_IGN);
+    gzFile full = platform::openWholeGzFile(game.c_str(), "wb6+");
+    struct rlimit little = before;
+    little.rlim_cur = 100000;
+    setrlimit(RLIMIT_FSIZE, &little);
+    if (full)
+        gzwrite(full, noise.data(), static_cast<unsigned>(noise.size()));
+    const bool reported = full && !platform::closeWholeGzFile(full, game.c_str(), true);
+    setrlimit(RLIMIT_FSIZE, &before);
+    signal(SIGXFSZ, oldHandler);
+    check(reported && holds("two") && access((onHost + ".new").c_str(), F_OK) != 0,
+          "the old game stays if the disk is full");
+#endif
+    std::filesystem::permissions(onHost, perms::owner_read);
+    // The superuser writes it all the same.
+    if (std::FILE* open = std::fopen(onHost.c_str(), "r+b"))
+        std::fclose(open);
+    else
+        check(!platform::openWholeGzFile(game.c_str(), "wb6+"), "a game that is read-only stays");
+    std::filesystem::permissions(onHost, perms::owner_read | perms::owner_write);
 
     // With its drive, where the host has them: "/C:/tmp/homm3-paths-1".
     std::string hostRoot = std::filesystem::absolute(root).generic_string();
