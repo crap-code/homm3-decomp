@@ -113,6 +113,17 @@ public:
     void UpdateWindow() const;
     // Whether the screen behind it goes dark with soft shadows.
     bool HasBackdrop() const;
+    // Some windows are no rectangle: the quest log is a torn piece of parchment.
+    // Where one is missing in its rectangle, the screen behind it shows:
+    //
+    //     map map map map
+    //     map/~~~~~~~\map     the corners are the map's, with its light
+    //     map|  log  |map     and its backdrop
+    bool HasShape() const { return !m_behind.empty(); }
+    // A point of the rectangle, from its corner.
+    bool ShowsBehind(i32 column, i32 row) const { return HasShape() && m_behind[row * width + column]; }
+    // The same while this color is there: a widget may be drawn on it later.
+    bool ShowsBehind(i32 column, i32 row, u16 color) const;
     void Sleep(bool sleep);
     // The window manager skips sleeping windows.
     bool IsAsleep() const { return m_sleepCount > 0; }
@@ -163,6 +174,10 @@ protected:
 private:
     Bitmap16Bit* background;
     layers::TKept m_keptLayer;
+    // For each pixel of the rectangle whether the screen behind shows there. Empty
+    // for a window that fills its rectangle.
+    std::vector<u8> m_behind;
+    void FindShape();
 
 public:
     i32 m_sleepCount;

@@ -218,9 +218,63 @@ i32 heroWindow::Open(i32 newPriority, bool update)
         }
     } else {
         DrawWindow(update);
+        FindShape();
+        if (HasShape() && update && !(type & BACKDROP))
+            UpdateWindow();
     }
     status = VISIBLE;
     return 0;
+}
+
+bool heroWindow::ShowsBehind(i32 column, i32 row, u16 color) const
+{
+    return ShowsBehind(column, row) && *background->GetMap(column, row) == color;
+}
+
+// What the window has not drawn on has the color that was there before. It counts
+// from the edges inward only, so that a black field on a black map is no hole.
+void heroWindow::FindShape()
+{
+    m_behind.clear();
+    if (!(type & SAVEBACK) || type & DROP_SHADOW || !background || IsFullScreen() || x < 0 || y < 0
+        || x + width > SCREEN_WIDTH || y + height > SCREEN_HEIGHT)
+        return;
+    std::vector<u8> behind(static_cast<size_t>(width) * height, 0);
+    std::vector<i32> found;
+    const Bitmap16Bit* const screen = gpWindowManager->screenBitmap;
+    const auto test = [&](i32 column, i32 row) {
+        if (column < 0 || row < 0 || column >= width || row >= height)
+            return;
+        u8& mark = behind[row * width + column];
+        if (mark || *screen->GetMap(x + column, y + row) != *background->GetMap(column, row))
+            return;
+        mark = 1;
+        found.push_back(row * width + column);
+    };
+    for (i32 column = 0; column < width; ++column) {
+        test(column, 0);
+        test(column, height - 1);
+    }
+    for (i32 row = 0; row < height; ++row) {
+        test(0, row);
+        test(width - 1, row);
+    }
+    for (size_t next = 0; next < found.size(); ++next) {
+        const i32 column = found[next] % width;
+        const i32 row = found[next] / width;
+        test(column - 1, row);
+        test(column + 1, row);
+        test(column, row - 1);
+        test(column, row + 1);
+    }
+    // The edge of a rectangle may have a few pixels of the same color by chance.
+    const size_t LEAST_PART = 200;
+    if (found.size() < behind.size() / LEAST_PART)
+        return;
+    m_behind.swap(behind);
+    // The whole rectangle was marked as the window's.
+    m_keptLayer.Restore();
+    MarkLayer();
 }
 
 void heroWindow::Close(bool update)
@@ -393,8 +447,22 @@ void heroWindow::MarkLayer() const
         if (!(status & VISIBLE))
             layers::NoPlace();
     } else if (!(type & WIDE_MAP)) {
-        const RECT area = { x, y, x + width, y + height };
-        layers::InterfaceDrawn(area);
+        if (!HasShape()) {
+            const RECT area = { x, y, x + width, y + height };
+            layers::InterfaceDrawn(area);
+            return;
+        }
+        for (i32 row = 0; row < height; ++row) {
+            for (i32 column = 0; column < width; ++column) {
+                if (ShowsBehind(column, row))
+                    continue;
+                const i32 first = column;
+                while (column < width && !ShowsBehind(column, row))
+                    ++column;
+                const RECT area = { x + first, y + row, x + column, y + row + 1 };
+                layers::InterfaceDrawn(area);
+            }
+        }
     }
 }
 
