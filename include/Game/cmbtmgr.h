@@ -453,6 +453,9 @@ public:
     // Grid updates compare old and new shading to repaint changed cells.
     u8 iLastDrawGridShade[COMBAT_GRID_CELLS];
     u8 iCurDrawGridShade[COMBAT_GRID_CELLS];
+    // The same for the enemy under the pointer (enemyreach.h).
+    u8 m_lastEnemyReach[COMBAT_GRID_CELLS];
+    u8 m_enemyReach[COMBAT_GRID_CELLS];
     hexcell cell[COMBAT_GRID_CELLS];
     // PlaceAllObstacles uses the base terrain unless special terrain applies.
     i32 combatTerrain;
@@ -770,6 +773,10 @@ public:
     void SetupGridForArmy(const army* thisArmy);
     i32 UpdateGrid(i32 bPostGridIsClean, i32 bSetupGrid);
     i32 UpdateGridMarks(i32 bPostGridIsClean, i32 bSetupGrid);
+    // The stack there, if the player on turn has a reason to fear it.
+    const army* EnemyAt(i32 hex) const;
+    // Mark where the enemy on this hex can go, or nothing without an enemy.
+    void ShowEnemyReach(i32 hex);
     void ComposeBackground();
     void DrawBackground();
     void DrawScene();

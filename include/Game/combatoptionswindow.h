@@ -76,10 +76,11 @@ public:
         SMOOTH_BATTLE_ID = ADDITION_FIRST_ID,
         TURN_ORDER_ID,
         KILLS_IN_ESTIMATE_ID,
+        ENEMY_REACH_ID,
         ADDITION_END_ID
     };
 
-    enum { NWIDGETS = 72 };
+    enum { NWIDGETS = 75 };
 
     // gConfig.iCombatViewArmy selects the panel shown over a stack.
     enum ECreatureInfoLevel {

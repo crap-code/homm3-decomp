@@ -813,8 +813,9 @@ void searchArray::mark_teleport(const army* current_army, ECombatSide current_gr
 }
 
 // The controlling side decides who can cross the drawbridge.
-// The owning side determines whether the stack can see quicksand.
-void searchArray::set_moat(const army* current_army)
+// The owning side, or the viewer if there is one, determines which quicksand
+// is known.
+void searchArray::set_moat(const army* current_army, i32 viewer)
 {
     memset(bIsMoatSlowed, 0, COMBAT_GRID_CELLS);
     if (current_army->Is(creatureFlyingArmy)
@@ -839,7 +840,8 @@ void searchArray::set_moat(const army* current_army)
         if (combatCell->attributes & hexcell::IS_QUICKSAND) {
             const combatManager::TObstacle* obstacle =
                 &gpCombatManager->Obstacles[combatCell->obstacleIndex];
-            if (obstacle->IsVisible(current_army->get_owning_side()))
+            if (obstacle->IsVisible(viewer == COMBAT_PATH_OWN_VIEW
+                                        ? current_army->get_owning_side() : viewer))
                 bIsMoatSlowed[cell] = true;
         }
     }
@@ -915,14 +917,15 @@ static bool shouldAvoidMoat(const army* mover, i32 side)
 bool searchArray::FindCombatPath(const army* current_army,
                                           i32 current_group, i32 destination,
                                           bool in_placement_phase,
-                                          i32 limit, i32 base_speed)
+                                          i32 limit, i32 base_speed, i32 viewer)
 {
     i32 clearHex;
 
     if (current_army == NULL)
         return false;
 
-    const bool avoidMoat = shouldAvoidMoat(current_army, current_group);
+    const bool avoidMoat = viewer == COMBAT_PATH_OWN_VIEW
+        && shouldAvoidMoat(current_army, current_group);
 
     for (clearHex = 0; clearHex < COMBAT_GRID_CELLS; clearHex++) {
         gpCombatManager->cell[clearHex].bValidMove = false;
@@ -942,7 +945,7 @@ bool searchArray::FindCombatPath(const army* current_army,
     i32 start_hex = current_army->gridIndex;
     if (cellData == NULL)
         Init();
-    set_moat(current_army);
+    set_moat(current_army, viewer);
 
     i32 best_dist = 800;
     i32 end_hex = combatManager::INVALID_HEX_INDEX;

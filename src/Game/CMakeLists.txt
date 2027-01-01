@@ -107,6 +107,7 @@ target_sources(Heroes3 PRIVATE
   ../ResourceManager/drawprobe.cpp
   event_record.cpp
   events.cpp
+  enemyreach.cpp
   exec.cpp
   findpath.cpp
   fly.cpp
