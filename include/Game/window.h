@@ -125,8 +125,6 @@ public:
     bool HasShape() const { return !m_behind.empty(); }
     // A point of the rectangle, from its corner.
     bool ShowsBehind(i32 column, i32 row) const { return HasShape() && m_behind[row * width + column]; }
-    // The same while this color is there: a widget may be drawn on it later.
-    bool ShowsBehind(i32 column, i32 row, u16 color) const;
     void Sleep(bool sleep);
     // The window manager skips sleeping windows.
     bool IsAsleep() const { return m_sleepCount > 0; }
@@ -151,6 +149,9 @@ public:
     void DrawReference();
 
 protected:
+    // The window has the outline of its background picture, which is as large. No
+    // widget may stand where that is clear.
+    void SetShape(const char* picture);
     void delete_widgets();
     virtual void AddWidgetsToMessageStream();
 
@@ -180,7 +181,6 @@ private:
     // For each pixel of the rectangle whether the screen behind shows there. Empty
     // for a window that fills its rectangle.
     std::vector<u8> m_behind;
-    void FindShape();
 
 public:
     i32 m_sleepCount;

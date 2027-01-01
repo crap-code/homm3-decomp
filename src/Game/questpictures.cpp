@@ -655,6 +655,7 @@ TQuestPicturesWindow::TQuestPicturesWindow(const std::vector<i32>& quests, i32 p
     : CAdvPopup(205, 32, 389, 535, SAVEBACK), m_show(new TShowOnMapButton), m_first(0), m_chosen(0),
       m_toShow(-1)
 {
+    SetShape(PARCHMENT);
     for (i32 number : quests)
         m_entries.push_back(entryOf(number));
 
