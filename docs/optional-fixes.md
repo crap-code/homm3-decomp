@@ -106,6 +106,7 @@ or sent to a peer.
 | Rivers | Generate a map where a river [reaches neither a lake nor the sea](../src/Editor/rmg.cpp). | Can follow a tile it never reached off the map and crash. | Leaves the river out. |
 | River mouths | Generate a map with [water at its east edge](../src/Editor/rmg.cpp). | Looks one tile past the edge, at the start of the next row. | Stops at the edge. |
 | Starting zones | Choose a number of players for which a template has [too few starting zones with an owner](../src/Editor/rmg.cpp), such as 2SM2i(2) with four. | Counts zones without an owner too. A player can get no town, or the first template is used. | Counts each owner once and picks another template. |
+| Guards of monoliths | Generate maps until a monolith stands [above ground that belongs to no zone](../src/Editor/rmg.cpp). | Reads before the list of zones for its guard and crashes. | That monolith has no guard. |
 | Roads | Generate a map without any place for a [road](../src/Editor/rmg.cpp) to go. | Reads targets from an empty list. | Draws no roads. |
 
 ## Saved games

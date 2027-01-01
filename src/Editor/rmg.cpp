@@ -6264,6 +6264,11 @@ void type_random_map_generator::make_monster(i32 value, type_3d_point position)
 {
     type_map_square* item = get_terrain_ptr(position);
     i32 zoneIndex = item->get_zone_number();
+#if HOMM3_FIX_BUGS
+    // Ground of no zone gets no guard.
+    if (zoneIndex < 0)
+        return;
+#endif
     type_map_zone* zone = m_zones[zoneIndex];
     if (item->get_object_count() > 0)
         return;
@@ -6970,7 +6975,7 @@ void type_random_map_generator::createMonolithConnection(
         // bottom-right cell, not by the cell a hero enters. Where the two
         // differ the guard stands beside the way in, and if the ground
         // there belongs to no zone, make_monster reads before the zone list
-        // and the game crashes.
+        // and the game crashes. With HOMM3_FIX_BUGS there is no guard then.
         source->add_connection(object->get_location());
         if (connection->m_placeBorderObjects
             && placeMonolithBorderGuard(object->get_location(), destination))
