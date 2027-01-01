@@ -32,13 +32,21 @@ inline u32 lightColor(u32 rgb, float alpha)
 // Another texture or another way to blend sends what there is.
 class TLightBatch {
 public:
-    TLightBatch() : m_painter(NULL), m_left(0), m_texture(LIGHT_PLAIN),
-                    m_blend(platform::overlayAdds), m_points(0), m_corners(0) {}
+    TLightBatch() : m_painter(NULL), m_left(0), m_leftOutside(0), m_texture(LIGHT_PLAIN),
+                    m_blend(platform::overlayAdds), m_points(0), m_corners(0),
+                    m_begun(0) {}
 
     // Game places count from the game's own screen, right of the margin.
     void Begin(platform::OverlayPainter& painter, float left);
     void Flush();
     void Use(i32 texture, platform::OverlayBlend blend);
+    // Another number after each Begin: a stamp lasts only until the next.
+    u32 Begun() const { return m_begun; }
+    // What is painted between the two goes into a stamp (Platform/Overlay.h),
+    // with its corner at 0, 0.
+    bool BeginStamp(i32 index, float side);
+    void EndStamp();
+    void Stamp(i32 index, float left, float top, float side);
 
     void Glow(float x, float y, float radiusX, float radiusY, u32 color);
     void Turned(float x, float y, float halfWidth, float halfHeight, float angle, u32 color);
@@ -55,10 +63,12 @@ private:
 
     platform::OverlayPainter* m_painter;
     float m_left;
+    float m_leftOutside;  // while a stamp is painted
     i32 m_texture;
     platform::OverlayBlend m_blend;
     i32 m_points;
     i32 m_corners;
+    u32 m_begun;
     platform::OverlayPoint m_point[POINTS];
     i32 m_corner[CORNERS];
 };

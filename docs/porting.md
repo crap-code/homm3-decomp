@@ -756,6 +756,12 @@ map's frame. What a window hides is not lit at all.
 | [maplight.cpp](../src/Game/maplight.cpp) | longer and softer shadows, pools of light, waves on the water, clouds, smoke; nothing of squares the player has not seen. The shadows are kept in blocks of the map, and made anew where other objects stand |
 | [townlight.cpp](../src/Game/townlight.cpp) | layers that follow the pointer, windows, sun beams, what is in the air |
 
+A mass spell shows the same solid thing on up to seven stacks: for Mirth an eagle
+of ten thousand triangles. It is painted once for each picture, into a texture of
+twice the display's resolution, and stamped on every stack (`TStage::Alike`, and
+`beginStamp` in [Overlay.h](../include/Platform/Overlay.h)). On the Switch that
+raised Mirth from 20 pictures a second to 47.
+
 What a spell paints behind a stack goes over the whole picture first. Then the
 stack's own pixels are put back, from the outline it had when the frame was drawn:
 

@@ -85,7 +85,7 @@ class TStage {
 public:
     TStage(TLightBatch& batch, float strength, bool behind, const TCharm& charm)
         : batch(batch), strength(strength), behind(behind), t(charm.t), H(charm.height), R(charm.radius),
-          side(charm.side), seed(charm.seed), m_x(charm.x), m_feet(charm.feet) {}
+          side(charm.side), seed(charm.seed), m_charm(charm), m_x(charm.x), m_feet(charm.feet) {}
 
     TLightBatch& batch;
     const float strength;
@@ -254,19 +254,61 @@ public:
         batch.Strip(px, py, 3, half, 1.5f, lightColor(rgb, alpha * strength));
     }
     void Solid(const TForm& form, const TPose& pose, const TLook& look = TLook()) const;
+    // For solid things with their middle at this place that look the same on
+    // every stack of a mass spell but for their size. Mirth has 30000 corners on
+    // one stack: they are painted for the first, and stamped on all of them.
+    // reach is how far the things go from the middle, in sizes.
+    void Alike(V3 at, float size, float reach, const std::function<void(const TStage&)>& paint) const;
 
 private:
     TStage(const TStage&);
     TStage& operator=(const TStage&);
+    const TCharm m_charm;
     const float m_x;
     const float m_feet;
 };
+
+void TStage::Alike(V3 at, float size, float reach, const std::function<void(const TStage&)>& paint) const
+{
+    if (!Here(at.z))
+        return;
+    struct TMade { i32 effect; float t, side, strength, size; };
+    static TMade made[platform::OVERLAY_STAMPS];
+    static i32 count = 0;
+    static u32 begun = 0;
+    if (begun != batch.Begun()) {
+        begun = batch.Begun();
+        count = 0;
+    }
+    // The stacks of one spell begin within a few milliseconds.
+    const auto fits = [&](const TMade& it) {
+        return it.effect == m_charm.effect && std::abs(it.t - t) < 0.02f && it.side == side
+            && it.strength == strength && size <= it.size * 1.1f && size >= it.size * 0.7f;
+    };
+    const float half = size * reach;
+    i32 found = 0;
+    while (found < count && !fits(made[found]))
+        ++found;
+    if (found == count) {
+        if (count == platform::OVERLAY_STAMPS || !batch.BeginStamp(count, half * 2)) {
+            paint(*this);
+            return;
+        }
+        TCharm inside = m_charm;
+        inside.x = half - at.x;
+        inside.feet = half + at.y * UP - at.z * DOWN;
+        paint(TStage(batch, strength, behind, inside));
+        batch.EndStamp();
+        made[count++] = { m_charm.effect, t, side, strength, size };
+    }
+    batch.Stamp(found, X(at) - half, Y(at) - half, half * 2);
+}
 
 void TStage::Solid(const TForm& form, const TPose& pose, const TLook& look) const
 {
     if (look.alpha <= 0 || (!look.parted && !Here(pose.at.z)))
         return;
-    struct TSeen { float x, y; V3 at; u32 color; };
+    struct TSeen { float x, y; V3 at; u32 color; bool lit; };
     // They keep their room.
     static std::vector<TSeen> seen;
     static std::vector<std::pair<float, i32>> order;
@@ -277,9 +319,12 @@ void TStage::Solid(const TForm& form, const TPose& pose, const TLook& look) cons
     const float alpha = look.alpha * strength;
     seen.resize(form.corners.size());
     for (size_t i = 0; i < form.corners.size(); ++i) {
+        const V3 at = pose.Place(form.corners[i].at);
+        seen[i] = { X(at), Y(at), at, 0, false };
+    }
+    const auto light = [&](size_t i) {
         const TForm::TCorner& corner = form.corners[i];
         const V3 n = unit(pose.Turn(corner.normal));
-        const V3 at = pose.Place(corner.at);
         const float diffuse = std::max<float>(0, dot(n, lamp));
         const float facing = std::max<float>(0, dot(n, view));
         u32 own = corner.rgb;
@@ -293,18 +338,23 @@ void TStage::Solid(const TForm& form, const TPose& pose, const TLook& look) cons
         const float up = n.y * UP - n.z * DOWN * 0.3f;
         const float sky = ease(up * 1.8f + 0.25f) * 1.15f + 0.45f * ease(-up * 2.2f - 0.5f);
         const float matt = 0.36f + 0.80f * diffuse;
-        const float light = lerp(matt, 0.28f + 0.55f * diffuse + 0.62f * sky, corner.metal * 0.75f);
-        const float shine = corner.metal * 0.95f * powf(std::max<float>(0, dot(n, half)), 26)
-            + 0.22f * powf(1 - facing, 3);
+        const float lit = lerp(matt, 0.28f + 0.55f * diffuse + 0.62f * sky, corner.metal * 0.75f);
+        // To the power of 26 and of 3, without the time that powf takes.
+        const float mirror = std::max<float>(0, dot(n, half));
+        const float mirror2 = mirror * mirror;
+        const float mirror8 = mirror2 * mirror2 * mirror2 * mirror2;
+        const float rim = 1 - facing;
+        const float shine = corner.metal * 0.95f * (mirror8 * mirror8 * mirror8 * mirror2) + 0.22f * (rim * rim * rim);
         u32 rgb = 0;
         for (i32 k = 0; k < 24; k += 8) {
             const float base = static_cast<float>((own >> k) & 255) * static_cast<float>((look.tint >> k) & 255) / 255;
-            const float value = base * light + 255 * shine
+            const float value = base * lit + 255 * shine
                 + static_cast<float>((look.glow >> k) & 255) * look.glowing;
             rgb |= static_cast<u32>(std::min<float>(255.0f, value)) << k;
         }
-        seen[i] = { X(at), Y(at), at, lightColor(rgb, alpha * clear) };
-    }
+        seen[i].color = lightColor(rgb, alpha * clear);
+        seen[i].lit = true;
+    };
     order.clear();
     shown.assign(form.sides.size(), 0);
     for (size_t s = 0; s < form.sides.size(); ++s) {
@@ -325,6 +375,10 @@ void TStage::Solid(const TForm& form, const TPose& pose, const TLook& look) cons
         if (look.parted && !Here(middle.z))
             continue;
         order.push_back({ dot(middle, view), static_cast<i32>(s) });
+        // Half of the corners are on the far side, and need no light.
+        for (i32 corner : it.corner)
+            if (!seen[static_cast<size_t>(corner)].lit)
+                light(static_cast<size_t>(corner));
     }
     std::sort(order.begin(), order.end());
     batch.Use(LIGHT_PLAIN, platform::overlayBlends);
@@ -494,7 +548,7 @@ void shield(const TStage& on, i32 kind)
     look.alpha = shown;
     look.glow = lights[kind];
     look.glowing = 0.30f * clamp01(1 - on.t * 6) + 0.25f * part(on.t, 0.90f, 1.05f);
-    on.Solid(shieldForm(kind), pose, look);
+    on.Alike(at, size, 1.35f, [&](const TStage& one) { one.Solid(shieldForm(kind), pose, look); });
     if (kind == 1 && !on.behind) {
         // A whirl hides all of it but the head of the griffin.
         for (i32 i = 0; i < 84; ++i) {
@@ -833,8 +887,10 @@ void tailWind(const TStage& on)
         const float start = chance(0, 2 * PI) + on.t * lerp(26, 13, k);
         const float length = chance(1.6f, 3.4f);
         const float a = shown * std::min<float>(1.0f, 2.2f * sinf(powf(k, 0.6f) * PI)) * chance(0.6f, 1);
+        // So many pieces that none is a fifth of a pixel off the curve.
+        const i32 pieces = std::min<float>(16, std::max<float>(8, ceilf(length * sqrtf(r / 1.6f))));
         const u32 rgb = blendRgb(0x7c8894, WHITE, chance());
-        on.Band([&](float s) { return axis(k) + around(start + length * s, r, tall * (k + 0.05f * s)); }, 16,
+        on.Band([&](float s) { return axis(k) + around(start + length * s, r, tall * (k + 0.05f * s)); }, pieces,
                 chance(2.5f, 6.5f), rgb, [&](float s) { return a * sinf(s * PI); }, i % 4 == 0);
     }
     for (i32 i = 0; i < 16; ++i) {
@@ -954,7 +1010,8 @@ void bless(const TStage& on)
     look.glow = 0xffe8a0;
     look.glowing = 0.10f + 0.12f * tilt;
     on.Dot(at, size * 2.2f, 0xffd060, 0.35f * shown);
-    on.Solid(chalice(), pop(on.t * 2.4f, size).Y(on.t * 2.2f).X(0.12f).Z(-on.side * 1.15f * tilt).To(at), look);
+    const TPose pose = pop(on.t * 2.4f, size).Y(on.t * 2.2f).X(0.12f).Z(-on.side * 1.15f * tilt).To(at);
+    on.Alike(at, size, 1.5f, [&](const TStage& one) { one.Solid(chalice(), pose, look); });
     // Light runs over the lip and down on the stack.
     const float pour = tilt;
     if (pour > 0) {
@@ -1000,23 +1057,25 @@ void eagle(const TStage& on, bool glad)
     look.glowing = 0.10f * (1 - night);
     // The original's looks aside, against the way of the stack.
     const float turn = 0.12f * sinf(on.t * 5);
-    for (i32 i = 0; i < 2; ++i) {
-        const float s = i ? -1.0f : 1.0f;
-        for (i32 joint = 0; joint < 2; ++joint) {
-            TPose wing;
-            if (joint == 0)
-                wing.Z(hand).To(EAGLE_WRIST);
-            wing.Z(arm).To({ 0.10f, 0.17f, -0.03f });
-            // Mirrored, and turned with the body.
-            wing.a.x *= s; wing.b.x *= s; wing.c.x *= s; wing.at.x *= s;
-            wing.Y(turn).X(-0.05f);
-            wing.Size(size);
-            wing.at = wing.at * size;
-            on.Solid(joint == 0 ? eagleHand() : eagleWing(), wing.To(at), look);
+    on.Alike(at, size, 1.4f, [&](const TStage& one) {
+        for (i32 i = 0; i < 2; ++i) {
+            const float s = i ? -1.0f : 1.0f;
+            for (i32 joint = 0; joint < 2; ++joint) {
+                TPose wing;
+                if (joint == 0)
+                    wing.Z(hand).To(EAGLE_WRIST);
+                wing.Z(arm).To({ 0.10f, 0.17f, -0.03f });
+                // Mirrored, and turned with the body.
+                wing.a.x *= s; wing.b.x *= s; wing.c.x *= s; wing.at.x *= s;
+                wing.Y(turn).X(-0.05f);
+                wing.Size(size);
+                wing.at = wing.at * size;
+                one.Solid(joint == 0 ? eagleHand() : eagleWing(), wing.To(at), look);
+            }
         }
-    }
-    TPose body = TPose().Size(size).Size3(on.side, 1, 1);
-    on.Solid(eagleBody(), body.Y(turn).X(-0.05f - 0.1f * night).To(at), look);
+        TPose body = TPose().Size(size).Size3(on.side, 1, 1);
+        one.Solid(eagleBody(), body.Y(turn).X(-0.05f - 0.1f * night).To(at), look);
+    });
     if (glad) {
         starfall(on, 90, on.H * 0.98f, 0, on.R * 0.72f, 0xffe850, shown * part(on.t, 0.12f, 0.35f), 15, 0.8f);
         return;
@@ -1178,7 +1237,8 @@ void curse(const TStage& on)
     TPose pose = pop(on.t * 2.4f, size).Y(-on.side * 0.35f).Z(-on.side * (0.95f + 0.22f * sinf(on.t * 9)));
     TLook look;
     look.alpha = shown;
-    on.Solid(mace(), pose.To(at), look);
+    pose.To(at);
+    on.Alike(at, size, 2.1f, [&](const TStage& one) { one.Solid(mace(), pose, look); });
     const V3 head = pose.Place({ 0, 0.26f, 0 });
     for (i32 i = -1; i <= 1; i += 2)
         on.Dot(pose.Place({ static_cast<float>(i) * 0.10f, 0.24f, 0.28f }) + V3{ 0, 0, 3 }, 6, 0xff2010, shown * (0.6f + 0.4f * beat));

@@ -17,7 +17,14 @@ SDL_Rect rectOf(const RECT& area)
 
 SDL_FColor colorOf(u32 color)
 {
-    const auto part = [color](i32 shift) { return static_cast<float>((color >> shift) & 0xff) / 255.0f; };
+    // Spells ask for tens of thousands in a frame.
+    static const std::array<float, 256> shares = [] {
+        std::array<float, 256> made;
+        for (std::size_t i = 0; i < made.size(); ++i)
+            made[i] = static_cast<float>(i) / 255.0f;
+        return made;
+    }();
+    const auto part = [color](i32 shift) { return shares[(color >> shift) & 0xff]; };
     return { part(16), part(8), part(0), part(24) };
 }
 
@@ -46,6 +53,8 @@ SdlPainter::~SdlPainter()
     for (SDL_Texture* texture : m_textures)
         SDL_DestroyTexture(texture);
     for (SDL_Texture* texture : m_soft)
+        SDL_DestroyTexture(texture);
+    for (SDL_Texture* texture : m_stamps)
         SDL_DestroyTexture(texture);
 }
 
@@ -165,6 +174,62 @@ void SdlPainter::pictureAgain(const RECT* areas, i32 count, float share)
     }
     if (!m_parts.empty())
         check(m_showPicture(m_parts.data(), static_cast<i32>(m_parts.size()), share));
+}
+
+namespace {
+
+const int kStampSide = 512;
+
+// Pixels of the display for one of the game's.
+float displayScale(SDL_Renderer* renderer, i32 width)
+{
+    SDL_FRect shown;
+    if (!SDL_GetRenderLogicalPresentationRect(renderer, &shown) || shown.w <= 0)
+        return 1;
+    return shown.w / static_cast<float>(width);
+}
+
+}
+
+// Twice the display's pixels, so that it stays sharp wherever between them it
+// is put.
+bool SdlPainter::beginStamp(i32 index, float side)
+{
+    if (side <= 0)
+        return false;
+    SDL_Texture*& made = m_stamps[static_cast<std::size_t>(index)];
+    if (!made) {
+        made = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET,
+                                 kStampSide, kStampSide);
+        if (!made)
+            return false;
+        SDL_SetTextureScaleMode(made, SDL_SCALEMODE_LINEAR);
+        // What was blended over nothing has its alpha in its color already.
+        SDL_SetTextureBlendMode(made, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+    }
+    const float scale = std::min(2 * displayScale(m_renderer, m_width), kStampSide / side);
+    if (!SDL_SetRenderTarget(m_renderer, made))
+        return false;
+    m_stampPixels[static_cast<std::size_t>(index)] = side * scale;
+    Uint8 color[4];
+    SDL_GetRenderDrawColor(m_renderer, &color[0], &color[1], &color[2], &color[3]);
+    check(SDL_SetRenderDrawColor(m_renderer, 0, 0, 0, 0) && SDL_RenderClear(m_renderer)
+          && SDL_SetRenderDrawColor(m_renderer, color[0], color[1], color[2], color[3])
+          && SDL_SetRenderScale(m_renderer, scale, scale));
+    return true;
+}
+
+void SdlPainter::endStamp()
+{
+    check(SDL_SetRenderTarget(m_renderer, nullptr));
+}
+
+void SdlPainter::stamp(i32 index, float left, float top, float side)
+{
+    const float pixels = m_stampPixels[static_cast<std::size_t>(index)];
+    const SDL_FRect from = { 0, 0, pixels, pixels };
+    const SDL_FRect to = { left, top, side, side };
+    check(SDL_RenderTexture(m_renderer, m_stamps[static_cast<std::size_t>(index)], &from, &to));
 }
 
 }

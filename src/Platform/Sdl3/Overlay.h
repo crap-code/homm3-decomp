@@ -37,6 +37,9 @@ public:
     void blur(const RECT& area, float atTop, float atBottom) override;
     const u16* picture() const override { return m_pixels; }
     void pictureAgain(const RECT* areas, i32 count, float share) override;
+    bool beginStamp(i32 index, float side) override;
+    void endStamp() override;
+    void stamp(i32 index, float left, float top, float side) override;
 
 private:
     void check(bool done);
@@ -50,6 +53,8 @@ private:
     std::array<SDL_Texture*, OVERLAY_TEXTURES> m_textures {};
     std::array<SDL_Texture*, 4> m_soft{};  // the areas to blur
     std::size_t m_blurs = 0;               // of this frame
+    std::array<SDL_Texture*, OVERLAY_STAMPS> m_stamps{};
+    std::array<float, OVERLAY_STAMPS> m_stampPixels{};  // the side of the part in use
     // They keep their room.
     std::vector<SDL_Vertex> m_vertices;
     std::vector<SDL_Rect> m_parts;

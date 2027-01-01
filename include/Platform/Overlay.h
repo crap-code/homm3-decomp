@@ -32,7 +32,7 @@ enum OverlayBlend {
     overlayMultiplies  // under = under * (color + 1 - alpha), so up to twice as light
 };
 
-enum { overlayNoTexture = -1, OVERLAY_TEXTURES = 13 };
+enum { overlayNoTexture = -1, OVERLAY_TEXTURES = 13, OVERLAY_STAMPS = 4 };
 
 class OverlayPainter {
 public:
@@ -53,6 +53,16 @@ public:
     // It over all that was painted, in these areas; share is 1 for nothing else
     // to be seen there.
     virtual void pictureAgain(const RECT* areas, i32 count, float share) = 0;
+    // A stamp is painted once and then put in many places of the same frame:
+    //
+    //     beginStamp ---> triangles, in a square with these sides ---> endStamp
+    //     stamp, stamp, stamp
+    //
+    // It is clear at first, and only triangles that blend may go into it. False
+    // if there is none; then nothing has begun.
+    virtual bool beginStamp(i32 index, float side) = 0;
+    virtual void endStamp() = 0;
+    virtual void stamp(i32 index, float left, float top, float side) = 0;
 };
 
 class Overlay {
