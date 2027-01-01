@@ -257,6 +257,7 @@ void PollSound()
     if (gbInPollSound)
         return;
     gbInPollSound = 1;
+    gpSoundManager->StartDueMP3();
     gpMouseManager->CheckUpdate();
     if (GameTime::IsPast(glTimers[GLOBAL_COLOR_CYCLE_TIMER_SLOT])) {
         if (giCycleType == COLOR_CYCLE_COMBAT || giCycleType == COLOR_CYCLE_FAST)

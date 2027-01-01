@@ -105,6 +105,12 @@ public:
     i32 MusicPlaying();
     void StartMP3(utf8::View filename, i32 loopCount = MILES_LOOP_FOREVER,
                   bool bStopSamples = true);
+    // Starts this track once the sample ends, or after this many milliseconds,
+    // while the game goes on. The sample is released then. Any other track that
+    // starts meanwhile takes its place and ends the sample.
+    void StartMP3After(SAMPLE2 sample2, utf8::View filename, i32 iMilliWait);
+    void StartDueMP3();   // PollSound does
+    void ForgetDueMP3();
     void StopMP3();
     void ResumeStream();
     void ResumeSamples();
