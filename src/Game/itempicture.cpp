@@ -32,6 +32,31 @@ const u8 kLight[TItemPicture::GLOW] = { 31, 19, 14, 10, 6, 4, 2 };
 // Less than this is a shadow, or the soft edge of one.
 const i32 kSolid = 200;
 
+// Spreads the dots of this value by two to each side and corner, first along the
+// rows and then along the columns.
+void spread(std::vector<u8>& shape, i32 wide, i32 high, u8 value)
+{
+    const i32 REACH = 2;
+    std::vector<u8> across = shape;
+    for (i32 y = 0; y < high; ++y)
+        for (i32 x = 0; x < wide; ++x)
+            if (shape[y * wide + x] == value)
+                for (i32 to = std::max(0, x - REACH); to <= std::min(wide - 1, x + REACH); ++to)
+                    across[y * wide + to] = value;
+    shape = across;
+    for (i32 y = 0; y < high; ++y)
+        for (i32 x = 0; x < wide; ++x)
+            if (across[y * wide + x] == value)
+                for (i32 to = std::max(0, y - REACH); to <= std::min(high - 1, y + REACH); ++to)
+                    shape[to * wide + x] = value;
+}
+
+void closeGaps(std::vector<u8>& shape, i32 wide, i32 high)
+{
+    spread(shape, wide, high, 1);
+    spread(shape, wide, high, 0);
+}
+
 }
 
 TItemPicture TItemPicture::between(const Bitmap16Bit& black, const Bitmap16Bit& white)
@@ -195,36 +220,40 @@ void TItemPicture::findGlow() const
 {
     const i32 wide = m_width + 2 * GLOW;
     const i32 high = m_height + 2 * GLOW;
-    const auto grown = [&](const std::vector<u8>& from, bool corners, u8 wanted) {
-        std::vector<u8> to = from;
-        for (i32 y = 0; y < high; ++y) {
-            for (i32 x = 0; x < wide; ++x) {
-                for (i32 dy = -1; dy <= 1; ++dy) {
-                    for (i32 dx = -1; dx <= 1; ++dx) {
-                        if ((dx && dy && !corners) || x + dx < 0 || x + dx >= wide || y + dy < 0
-                            || y + dy >= high)
-                            continue;
-                        if (from[(y + dy) * wide + x + dx] == wanted)
-                            to[y * wide + x] = wanted;
-                    }
-                }
-            }
-        }
-        return to;
-    };
     std::vector<u8> shape(static_cast<size_t>(wide) * high);
     for (i32 y = 0; y < m_height; ++y)
         for (i32 x = 0; x < m_width; ++x)
             shape[(y + GLOW) * wide + x + GLOW] = at(x, y).solid >= kSolid;
-    shape = grown(grown(shape, true, 1), true, 1);
-    shape = grown(grown(shape, true, 0), true, 0);
+    closeGaps(shape, wide, high);
+
     m_glow.assign(shape.size(), 0);
+    // Only what the last round added can reach something new.
+    std::vector<i32> edge;
+    std::vector<i32> next;
+    for (i32 dot = 0; dot < wide * high; ++dot)
+        if (shape[dot])
+            edge.push_back(dot);
     for (i32 step = 0; step < GLOW; ++step) {
-        const std::vector<u8> next = grown(shape, step == 0 || step % 2 == 1, 1);
-        for (size_t i = 0; i < next.size(); ++i)
-            if (next[i] && !shape[i])
-                m_glow[i] = kLight[step];
-        shape = next;
+        const bool corners = step == 0 || step % 2 == 1;
+        next.clear();
+        for (const i32 dot : edge) {
+            const i32 x = dot % wide;
+            const i32 y = dot / wide;
+            for (i32 dy = -1; dy <= 1; ++dy) {
+                for (i32 dx = -1; dx <= 1; ++dx) {
+                    if ((dx && dy && !corners) || x + dx < 0 || x + dx >= wide || y + dy < 0
+                        || y + dy >= high)
+                        continue;
+                    const i32 reached = dot + dy * wide + dx;
+                    if (shape[reached])
+                        continue;
+                    shape[reached] = 1;
+                    m_glow[reached] = kLight[step];
+                    next.push_back(reached);
+                }
+            }
+        }
+        edge.swap(next);
     }
 }
 
