@@ -15,6 +15,7 @@
 #include "campaign.h"
 #include "campaignbrief.h"
 #include "campaignwindow.h"
+#include "castlepanel.h"
 #include "castle.h"
 #include "cmbtmgr.h"
 #include "combatoptionswindow.h"
@@ -516,7 +517,8 @@ bool onlyInforms(const heroWindow& window, const widget* found)
         return true;
     // What grows each week, the hall and the fort beside the town's name.
     if (dynamic_cast<const TTownScreenWindow*>(&window))
-        return found->id < TTownScreenWindow::TOWN_0_ID || found->id > TTownScreenWindow::TOWN_2_ID;
+        return !(found->id == TTownScreenWindow::CASTLE_ICON_ID && gpTownManager->CanOpenCastle())
+            && (found->id < TTownScreenWindow::TOWN_0_ID || found->id > TTownScreenWindow::TOWN_2_ID);
     // Mines and dwellings on the map, and what grows each week in a town.
     if (dynamic_cast<const TOverviewWindow*>(&window)) {
         const i32 id = (found->id - OVERVIEW_ROW_FIRST_ID) % OVERVIEW_ROW_STRIDE;
@@ -558,10 +560,10 @@ bool isPlace(const heroWindow& window, const widget* found)
             || within(GIVE_RECIPIENT_SLOT_0_ID, GIVE_RECIPIENT_SLOT_6_ID)
             || within(MARKET_ARTIFACT_SLOT_00_ID, MARKET_ARTIFACT_SLOT_22_ID)
             || within(MARKET_CREATURE_SLOT_0_ID, MARKET_CREATURE_SLOT_6_ID);
-    // The eighth dwelling, of a Portal of Summoning, takes no clicks.
+    // With the eighth dwelling, of a Portal of Summoning.
     if (dynamic_cast<const TCastleWindow*>(&window))
         return within(TCastleWindow::ROW_FRAME_ID,
-                      TCastleWindow::ROW_FRAME_ID + TCastleWindow::ROW_SUMMONING_OFFSET - 1);
+                      TCastleWindow::ROW_FRAME_ID + TCastleWindow::ROW_SUMMONING_OFFSET);
     if (dynamic_cast<const type_garrison_base_window*>(&window))
         return within(STRIP_TOP_SELECTOR_ID, STRIP_TOP_SELECTOR_ID + 6)
             || within(STRIP_BOTTOM_SELECTOR_ID, STRIP_BOTTOM_SELECTOR_ID + 6)
@@ -599,6 +601,10 @@ bool takesFocus(const heroWindow& window, const widget* found)
 {
     if (!usable(found) || found->id == NO_WIDGET_ID || isEdge(window, found) || isDeal(window, found)
         || isDifficulty(window, found))
+        return false;
+    // The arrows of a creature in the castle window. Its keys do the same.
+    if (dynamic_cast<const TCastleWindow*>(&window) && found->id >= TCastlePanel::FIRST_ARROW_ID
+        && found->id <= TCastlePanel::LAST_ARROW_ID)
         return false;
     if (isPlace(window, found)) {
         const widget* clicked = clickedWidget(window, window.x + found->x + found->width / 2,

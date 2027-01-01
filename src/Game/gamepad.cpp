@@ -260,6 +260,9 @@ platform::Screen PLATFORM_CALL screenNow()
         return Screen::Spellbook;
     if (dynamic_cast<const TOverviewWindow*>(top))
         return Screen::Overview;
+    const TCastleWindow* const castle = dynamic_cast<const TCastleWindow*>(top);
+    if (castle && castle->HasPanel())
+        return Screen::Castle;
     return dynamic_cast<const TViewWorldWindow*>(top) ? Screen::WorldView : Screen::Other;
 }
 

@@ -26,7 +26,8 @@ enum EHints {
     HERO_HINTS,
     OVERVIEW_HINTS,
     BATTLE_HINTS,
-    SPELLBOOK_HINTS
+    SPELLBOOK_HINTS,
+    CASTLE_HINTS
 };
 
 // What a line showed when it was drawn last.

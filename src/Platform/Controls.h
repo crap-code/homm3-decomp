@@ -42,18 +42,21 @@
 //                       underground and back; held on the map, E: ends the
 //                       turn. In battle F, the spell of a Faerie Dragon. In the
 //                       spell book the other kind of spells. In the lists of
-//                       saved games Delete, for the chosen one
+//                       saved games Delete, for the chosen one. In a town's
+//                       castle window held, R: recruits what is chosen
 //     Back              Escape, which closes or cancels every window. Nothing
 //                       on the adventure map
 //     Start             O, the options, on the map and in battle, and closes
 //                       them again; held on the map, S: saves the game. P, the
 //                       puzzle map, in the world view. Else Return
-//     Side              C, the spell book
+//     Side              C, the spell book. In a town C, the castle window,
+//                       where it is A: all of a creature, or none
 //     L, R              H and T, the next hero and the next town; held, they
 //                       open the one that is chosen. In a town the one before
 //                       and the next one, and so in a hero's window; in the
 //                       spell book the pages. In battle W and D, wait and
-//                       defend. In the world view the scale
+//                       defend. In the world view the scale. In the castle
+//                       window Page Up and Page Down, fewer and more
 //     press left stick  on the adventure map Space: the hero visits the place
 //                       it stands on once more. Else Backspace
 //     press right stick Tab, for the chat line and its codes

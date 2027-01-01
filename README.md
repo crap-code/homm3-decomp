@@ -23,6 +23,8 @@ graphics and sound come from there.
   that move by the pixel
 - [Atmosphere](docs/porting.md#atmosphere): light, shadows, weather, the hour of the
   day and newly drawn spells, over the original's pictures
+- [Recruiting from all dwellings at once](docs/porting.md#more-options) in the castle
+  window of a town
 - Scenario and saved game lists that open faster, and custom campaigns on Windows
 
 [More Options](docs/porting.md#more-options) in the game turns most of the new looks

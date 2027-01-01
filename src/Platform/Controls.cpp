@@ -127,6 +127,10 @@ const ScreenButton kScreenButtons[] = {
     { Screen::WorldView, { buttonTop, "U" } },    // underground and back
     { Screen::Town, { buttonL, "PageUp" } },      // the previous town
     { Screen::Town, { buttonR, "PageDown" } },    // the next town
+    { Screen::Town, { buttonSide, "C" } },        // the castle window
+    { Screen::Castle, { buttonL, "PageUp" } },    // fewer of a creature, as long as it is held
+    { Screen::Castle, { buttonR, "PageDown" } },  // more
+    { Screen::Castle, { buttonSide, "A" } },      // all or none; Top is tapOrHold's
     { Screen::Hero, { buttonL, "PageUp" } },      // the hero before
     { Screen::Hero, { buttonR, "PageDown" } },    // the next hero
     { Screen::Saves, { buttonTop, "Delete", kDeleteFile } },  // the game asks first
@@ -788,12 +792,13 @@ void pressKeys(const Give& give)
     }
 }
 
-// On the map: held for a while they do what a slip should not, or what is
-// needed less often. A press counts that began on the map and stays there.
+// Held for a while these do what a slip should not, or what is needed less
+// often. A press counts that began on that screen and stays there.
 //
 //     down -- up                          tap
 //     down ---- 0.6 s ---- hold, once ---- up
 struct Holding {
+    Screen screen;
     u32 button;
     const char* tap;
     const char* hold;
@@ -804,16 +809,17 @@ const float kHoldSeconds = 0.6f;
 void tapOrHold(float seconds, const Give& give)
 {
     static Holding s_holdings[] = {
-        { buttonTop, "U", "E" },    // underground and back; ends the turn
-        { buttonStart, "O", "S" },  // the options; saves the game
+        { Screen::Map, buttonTop, "U", "E" },    // underground and back; ends the turn
+        { Screen::Map, buttonStart, "O", "S" },  // the options; saves the game
+        { Screen::Castle, buttonTop, "H", "R" },  // says how; recruits what is chosen
     };
-    const bool map = screen() == Screen::Map;
+    const Screen now = screen();
     for (Holding& at : s_holdings) {
         if (g_pad.down() & at.button)
             at.left = kHoldSeconds;
         if (at.left <= 0)
             continue;
-        if (!map) {
+        if (now != at.screen) {
             at.left = 0;
         } else if (!(g_pad.now.buttons & at.button)) {
             at.left = 0;
