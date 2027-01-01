@@ -1,6 +1,7 @@
 #include "optionwindow.h"
 
 #include "advmgr.h"
+#include "atmosphere.h"
 #include "border.h"
 #include "button.h"
 #include "font.h"
@@ -171,8 +172,10 @@ void TOptionWindow::DoModal()
 {
     m_changed = false;
     heroWindow::DoModal(false);
-    if (m_changed)
+    if (m_changed) {
+        atmosphere::SaveSettings();
         WritePrefs();
+    }
 }
 
 i32 TOptionWindow::WindowHandler(message& msg)

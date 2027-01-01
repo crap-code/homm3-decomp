@@ -93,12 +93,15 @@ enum EGroup {
 };
 enum { LEVEL_OTHER = -1, LEVEL_OFF, LEVEL_SUBTLE, LEVEL_NORMAL, LEVEL_VIVID, LEVEL_COUNT };
 
-// Reads the file, which the player may have changed.
+// Reads the file, which the player may have changed, unless there are choices
+// to save.
 void ReadSettings();
+// Writes the file, if something was chosen.
+void SaveSettings();
 // LEVEL_OTHER if the strengths are those of no level. A preset needs all places.
 i32 Level(EGroup group);
 i32 Preset();
-// They write the file, and the light changes at once.
+// The light changes at once, and the file with SaveSettings.
 void SetLevel(EGroup group, i32 level);
 // The places stay as they are.
 void SetPreset(i32 level);

@@ -196,6 +196,8 @@ is a host path and is only matched for case, as the resource tests do.
 `HOMM3_USER_DATA` names the player's folder; it defaults to
 `$XDG_DATA_HOME/homm3`, that is `~/.local/share/homm3`. The registry is
 the file `registry.reg` there, in REGEDIT4 text.
+What is written reaches it once, when the settings are closed, and only if
+something changed: on the Switch each access to the card takes long.
 
 ### The game's threads
 
@@ -708,9 +710,9 @@ pictures, and its Custom window
 and no camera. [atmosphere.h](../include/Game/atmosphere.h) has every strength,
 and `atmosphere.ini` in the player's folder sets them: 0 turns an effect off,
 and the file is read again with every new screen. The presets and the groups of
-the Custom window, each Off, 1, 2 or 3, write the strengths there; where the
-file has others, Custom is lit and no level of that group. The check boxes there
-are `on_map`, `in_towns` and `in_battles`: a place at 0 looks as the original's,
+the Custom window, each Off, 1, 2 or 3, write the strengths there when the
+window closes; where the file has others, Custom is lit and no level of that
+group. The check boxes there are `on_map`, `in_towns` and `in_battles`: a place at 0 looks as the original's,
 and Custom is lit then too. The spells of a battle do not follow `in_battles`:
 their pictures (`spells`, `lightning`), their light (`spell_light`, `strike_dim`)
 and their impact (`shake`, `hit_stop`) are groups of their own, and the pictures
