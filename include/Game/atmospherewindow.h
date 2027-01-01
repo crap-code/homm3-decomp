@@ -6,7 +6,7 @@
 
 // How strong each part of the atmosphere is, Off, 1, 2 or 3, in which places
 // there is any, and how spells look (atmosphere.h). No level is lit where
-// atmosphere.ini has another strength. More Options opens it.
+// the settings have another strength. More Options opens it.
 class TAtmosphereWindow : public TOptionWindow {
 public:
     TAtmosphereWindow();

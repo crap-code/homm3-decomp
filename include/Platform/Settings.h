@@ -18,8 +18,8 @@ bool PLATFORM_CALL openSettingsToRead(const char* path, Settings* settings);
 
 // Opens the settings under path, making the key if there is none.
 bool PLATFORM_CALL createSettings(const char* path, Settings* settings);
-// Saves what was written.
-void PLATFORM_CALL closeSettings(Settings settings);
+// Saves what was written. False if that failed.
+bool PLATFORM_CALL closeSettings(Settings settings);
 
 // Reads a number (four bytes) or a text into data. size is the room there
 // and becomes the setting's size. False, with data unchanged, if there is

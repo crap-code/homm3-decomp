@@ -111,7 +111,8 @@ bool unquote(const std::string& line, std::string::size_type& at, std::string& o
     return false;
 }
 
-void save(const Keys& keys)
+// False, with a report, if the file could not be written.
+bool save(const Keys& keys)
 {
     // Written beside the old file and renamed over it, so that a run that
     // ends here leaves the settings it had.
@@ -158,6 +159,7 @@ void save(const Keys& keys)
         std::filesystem::rename(next, filePath(), error);
     if (error)
         platform::host::report("settings", "cannot write %s: %s", filePath().c_str(), error.message().c_str());
+    return !error;
 }
 
 // A number of the file in hexadecimal; false when text is not one.
@@ -285,11 +287,11 @@ void store(platform::Settings settings, const char* name, const Value& value)
     settings->written[folded(name)] = std::make_pair(std::string(name), value);
 }
 
-// Puts what was written into the file, if that changes it.
-void saveWritten(const platform::SettingsKey& settings)
+// Puts what was written into the file, if that changes it. False if it failed.
+bool saveWritten(const platform::SettingsKey& settings)
 {
     if (settings.written.empty())
-        return;
+        return true;
     Keys& keys = storedNow();
     Key& key = keys[folded(settings.path)];
     key.name = settings.path;
@@ -302,8 +304,7 @@ void saveWritten(const platform::SettingsKey& settings)
         key.values[item.first] = item.second;
         changed = true;
     }
-    if (changed)
-        save(keys);
+    return !changed || save(keys);
 }
 
 }
@@ -336,10 +337,11 @@ bool createSettings(const char* path, Settings* settings)
     return true;
 }
 
-void closeSettings(Settings settings)
+bool closeSettings(Settings settings)
 {
-    saveWritten(*settings);
+    const bool isSaved = saveWritten(*settings);
     delete settings;
+    return isSaved;
 }
 
 bool readSetting(Settings settings, const char* name, void* data, u32* size)

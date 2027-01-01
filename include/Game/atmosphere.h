@@ -19,8 +19,8 @@ struct SLimitData;
 //     rims: hard pixels       clouds, particles: smooth and additive
 //
 // All strengths are of 1 unless a comment says more, and 0 turns an effect
-// off. "atmosphere.ini" in the player's folder has them by name. The game
-// writes it if there is none, and reads it again with every new screen.
+// off. The player's settings have them by name, under "Atmosphere"
+// (docs/porting.md). They are read once, when the first place is shown.
 struct AtmosphereConfig {
     // Where there is any of it, 1 or 0. The spells of a battle do not ask.
     float onMap;
@@ -79,7 +79,7 @@ extern AtmosphereConfig config;
 
 // The strengths in groups, each off or at one of three levels: what the player
 // chooses. A preset has all groups at one level. The settings that belong to no
-// group are only in the file.
+// group are only in the settings.
 enum EGroup {
     GROUP_HOUR,
     GROUP_SHADOWS,
@@ -93,15 +93,14 @@ enum EGroup {
 };
 enum { LEVEL_OTHER = -1, LEVEL_OFF, LEVEL_SUBTLE, LEVEL_NORMAL, LEVEL_VIVID, LEVEL_COUNT };
 
-// Reads the file, which the player may have changed, unless there are choices
-// to save.
+// Only the first call reads them.
 void ReadSettings();
-// Writes the file, if something was chosen.
+// Saves them, if something was chosen.
 void SaveSettings();
 // LEVEL_OTHER if the strengths are those of no level. A preset needs all places.
 i32 Level(EGroup group);
 i32 Preset();
-// The light changes at once, and the file with SaveSettings.
+// The light changes at once, and the settings with SaveSettings.
 void SetLevel(EGroup group, i32 level);
 // The places stay as they are.
 void SetPreset(i32 level);
