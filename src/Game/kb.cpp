@@ -1406,10 +1406,13 @@ static bool DoContinue(const std::string& file)
     gbWaitForRemoteReceive = 0;
     gbDirectConnect = 0;
     giSetupGameType = 1;
-    gbInCampaign = compareIgnoringCase(kind.c_str(), ".cgm") == 0;
+    // The window asks the running campaign for its scenario, and none runs yet:
+    // it learns the kind from dialogReturn, and the flag follows the loading.
+    const bool campaign = compareIgnoringCase(kind.c_str(), ".cgm") == 0;
+    gbInCampaign = false;
     gpGame->is_tutorial = compareIgnoringCase(kind.c_str(), ".tgm") == 0;
     gpWindowManager->dialogReturn =
-        gbInCampaign ? TGameTypeWindow::CAMPAIGN_ID : TGameTypeWindow::SINGLE_ID;
+        campaign ? TGameTypeWindow::CAMPAIGN_ID : TGameTypeWindow::SINGLE_ID;
     VideoPause();
     bool begun;
     {
@@ -1423,6 +1426,8 @@ static bool DoContinue(const std::string& file)
         gpGame->is_tutorial = false;
         VideoResume();
         VideoRestart();
+    } else if (campaign) {
+        gbInCampaign = true;
     }
     return begun;
 }
