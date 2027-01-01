@@ -62,7 +62,7 @@ const TSetting g_settings[] = {
     { "in_battles", &AtmosphereConfig::inBattles, 1, "and for battles, but not for their spells" },
     { "grade", &AtmosphereConfig::grade, 2, "cool shadows and warm lights, on the map and in towns" },
     { "vignette", &AtmosphereConfig::vignette, 1, "how dark the corners are" },
-    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom, in towns and behind a battle" },
+    { "soft_edges", &AtmosphereConfig::softEdges, 1, "out of focus at the top and the bottom in towns, and far behind a battle" },
     { "particles", &AtmosphereConfig::particles, 3, "how many embers and motes, on the map and in towns" },
     { "dim_screen", &AtmosphereConfig::dimScreen, 1, "how much of the dark goes away on a dim display" },
     { "day_cycle", &AtmosphereConfig::dayCycle, 1, "the hour follows the heroes' movement; 0 for a fixed evening" },
