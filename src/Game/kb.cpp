@@ -795,7 +795,7 @@ i32 oldmain()
             {
                 TMainMenu main_menu;
                 main_menu.DoModal();
-                lastGame = main_menu.LastGame().file;
+                lastGame = main_menu.ChosenGame();
             }
             gbInSetupDialog = 0;
             command = gpWindowManager->dialogReturn;

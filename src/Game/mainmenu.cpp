@@ -40,59 +40,83 @@ const i32 PANEL_TOP = 30;
 const i32 PANEL_WIDTH = 124;
 const i32 LINE = 16;
 const i32 TITLE = 22;
+const i32 PANEL_GAP = 6;
 
-// Continue, on the leather beside the menu:
+// Continue and the games before it, on the leather beside the menu:
 //
 //     +----------------+
-//     |  (Y) Continue  |
+//     |  (Y) Continue  |   gold
 //     |  +----------+  |
 //     |  | picture  |  |
 //     |  +----------+  |
 //     |   Arrogance    |
 //     |  Month 1, Day 2|
 //     +----------------+
+//     +----------------+
+//     |  +----------+  |   the earlier ones: a darker frame, no heading
+//     |  | picture  |  |
+//     |  +----------+  |
+//     |   Arrogance    |
+//     |  Month 1, Day 1|
+//     +----------------+
+//     |   porttest     |   one without a picture: its file's name
+//     +----------------+
 //
-// Where the leather is too narrow only its key works.
-class TContinuePanel : public button {
+// Where the leather is too narrow only the key of Continue works.
+class TGamePanel : public button {
 public:
-    explicit TContinuePanel(const last_game::TLastGame& game)
-        : button(SCREEN_WIDTH + PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, heightFor(game),
-                 TMainMenu::CONTINUE_ID, "gspbutt.def", 0, 1, false, KEYCODE_G),
-          m_game(game), m_leather(PANEL_WIDTH, height), m_hasLeather(false),
-          m_margin(-1), m_sign(false)
+    TGamePanel(const last_game::TLastGame& game, i32 id, i32 top)
+        : button(SCREEN_WIDTH + PANEL_LEFT, top, PANEL_WIDTH,
+                 HeightFor(game, id == TMainMenu::CONTINUE_ID), id, "gspbutt.def", 0, 1, false,
+                 id == TMainMenu::CONTINUE_ID ? KEYCODE_G : 0),
+          m_game(game), m_isContinue(id == TMainMenu::CONTINUE_ID),
+          m_leather(PANEL_WIDTH, height), m_hasLeather(false), m_margin(-1), m_sign(false)
     {
+        LieDown();
+    }
+
+    // An earlier game without a place takes no focus.
+    void LieDown()
+    {
+        if (!m_isContinue)
+            send_message(side_panel::Fits(PANEL_WIDTH) ? widget::WIDGET_SET_STATUS
+                                                       : widget::WIDGET_CLEAR_STATUS,
+                         widget::WIDGET_ACTIVE);
+    }
+
+    static i32 HeightFor(const last_game::TLastGame& game, bool isContinue)
+    {
+        return (isContinue ? 32 : 6)
+            + (game.picture.empty() ? 0 : last_game::PICTURE_HEIGHT + 6)
+            + LINE * titleLines(game) + 2 + (game.month ? LINE : 0) + (isContinue ? 6 : 4);
     }
 
     virtual void Draw() const
     {
         m_margin = screenMargin();
-        m_sign = hint_line::Wanted();
+        m_sign = m_isContinue && hint_line::Wanted();
         if (!side_panel::Fits(PANEL_WIDTH))
             return;
-        side_panel::Painting painting(PANEL_LEFT, PANEL_TOP, PANEL_WIDTH, height);
+        side_panel::Painting painting(PANEL_LEFT, this->y, PANEL_WIDTH, height);
         Bitmap16Bit& canvas = painting.Canvas();
         const i32 left = painting.X();
         if (!m_hasLeather)
-            m_leather.Grab(&canvas, left, PANEL_TOP);
+            m_leather.Grab(&canvas, left, this->y);
         m_hasLeather = true;
-        m_leather.Draw(0, 0, PANEL_WIDTH, height, &canvas, left, PANEL_TOP, false);
-        canvas.Darken(left, PANEL_TOP, PANEL_WIDTH, height);
+        m_leather.Draw(0, 0, PANEL_WIDTH, height, &canvas, left, this->y, false);
+        canvas.Darken(left, this->y, PANEL_WIDTH, height);
         const bool bright = (status & (WIDGET_HIGHLIGHTED | WIDGET_SELECTED)) != 0;
-        const u16 gold = static_cast<u16>(bright ? RGBto16(255, 248, 200) : RGBto16(231, 206, 115));
-        canvas.FrameRect(left, PANEL_TOP, PANEL_WIDTH, height, static_cast<u16>(RGBto16(33, 20, 8)));
-        canvas.FrameRect(left + 1, PANEL_TOP + 1, PANEL_WIDTH - 2, height - 2, gold);
+        const u16 gold = static_cast<u16>(bright ? RGBto16(255, 248, 200)
+                                          : m_isContinue ? RGBto16(231, 206, 115)
+                                                         : RGBto16(132, 99, 49));
+        canvas.FrameRect(left, this->y, PANEL_WIDTH, height, static_cast<u16>(RGBto16(33, 20, 8)));
+        canvas.FrameRect(left + 1, this->y + 1, PANEL_WIDTH - 2, height - 2, gold);
 
-        const char* const title = language::Tr("menu.continue");
-        const i32 titleWidth = medFont->get_string_width(title);
-        const i32 sign = m_sign ? hint_line::SignWidth(platform::Button::Side) + 4 : 0;
-        i32 x = left + (PANEL_WIDTH - titleWidth - sign) / 2;
-        i32 y = PANEL_TOP + 8;
-        if (m_sign)
-            x = hint_line::DrawSign(platform::Button::Side, &canvas, x, y) + 4;
-        medFont->DrawBoundedString(title, &canvas, x, y - 4, titleWidth + 4, TITLE,
-                                   bright ? font::HEADING_HIGHLIGHT : font::HEADING,
-                                   font::VERT_CENTER_JUSTIFIED);
-        y += 24;
+        i32 y = this->y + 6;
+        if (m_isContinue) {
+            drawHeading(canvas, left, this->y + 8, bright);
+            y = this->y + 32;
+        }
         if (!m_game.picture.empty()) {
             const i32 pictureX = left + (PANEL_WIDTH - last_game::PICTURE_WIDTH) / 2;
             last_game::DrawPicture(m_game, &canvas, pictureX, y);
@@ -111,7 +135,10 @@ public:
     }
 
     // The leather was drawn again, or the player took the gamepad.
-    bool IsOutdated() const { return m_margin != screenMargin() || m_sign != hint_line::Wanted(); }
+    bool IsOutdated() const
+    {
+        return m_margin != screenMargin() || m_sign != (m_isContinue && hint_line::Wanted());
+    }
 
     void Redraw() const
     {
@@ -125,13 +152,21 @@ private:
         return smallFont->LineLength(game.title.c_str(), PANEL_WIDTH - 8) > 1 ? 2 : 1;
     }
 
-    static i32 heightFor(const last_game::TLastGame& game)
+    void drawHeading(Bitmap16Bit& canvas, i32 left, i32 y, bool bright) const
     {
-        return 32 + (game.picture.empty() ? 0 : last_game::PICTURE_HEIGHT + 6)
-            + LINE * titleLines(game) + 2 + (game.month ? LINE : 0) + 6;
+        const char* const title = language::Tr("menu.continue");
+        const i32 titleWidth = medFont->get_string_width(title);
+        const i32 sign = m_sign ? hint_line::SignWidth(platform::Button::Side) + 4 : 0;
+        i32 x = left + (PANEL_WIDTH - titleWidth - sign) / 2;
+        if (m_sign)
+            x = hint_line::DrawSign(platform::Button::Side, &canvas, x, y) + 4;
+        medFont->DrawBoundedString(title, &canvas, x, y - 4, titleWidth + 4, TITLE,
+                                   bright ? font::HEADING_HIGHLIGHT : font::HEADING,
+                                   font::VERT_CENTER_JUSTIFIED);
     }
 
     const last_game::TLastGame& m_game;
+    const bool m_isContinue;
     // What lies below it.
     mutable Bitmap16Bit m_leather;
     mutable bool m_hasLeather;
@@ -139,7 +174,20 @@ private:
     mutable bool m_sign;
 };
 
-TContinuePanel* g_continue;
+// The first is Continue.
+std::vector<TGamePanel*> g_panels;
+
+void redrawPanels()
+{
+    for (const TGamePanel* panel : g_panels)
+        panel->Redraw();
+}
+
+bool isGame(i32 id)
+{
+    return id >= TMainMenu::CONTINUE_ID
+        && id < TMainMenu::CONTINUE_ID + static_cast<i32>(g_panels.size());
+}
 
 // The System Options, with More Options in them. True if the player chose there
 // to load a game or to quit; dialogReturn has which.
@@ -157,15 +205,22 @@ bool openOptions()
 
 }
 
-// The panel lies on the leather.
+// The panels lie on the leather.
 void TMainMenu::MarginsChanged()
 {
-    if (g_continue)
-        g_continue->Draw();
+    for (TGamePanel* panel : g_panels) {
+        panel->LieDown();
+        panel->Draw();
+    }
+}
+
+std::string TMainMenu::ChosenGame() const
+{
+    return m_chosenGame < m_lastGames.size() ? m_lastGames[m_chosenGame].file : std::string();
 }
 
 TMainMenu::TMainMenu()
-    : heroWindow(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0)
+    : heroWindow(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0), m_chosenGame(0)
 {
     MainMenu = this;
 
@@ -195,10 +250,17 @@ TMainMenu::TMainMenu()
         g_mainMenuButtonRects[4].m_width, g_mainMenuButtonRects[4].m_height,
         QUIT_ID, "mmenuqt.def", button::eButtonNormal, button::eButtonSelected,
         false, KEYCODE_ESCAPE));
-    m_lastGame = last_game::Read();
-    g_continue = m_lastGame.file.empty() ? NULL : new TContinuePanel(m_lastGame);
-    if (g_continue)
-        Widgets.push_back(g_continue);
+    m_lastGames = last_game::Read(LAST_GAMES);
+    i32 top = PANEL_TOP;
+    for (size_t i = 0; i < m_lastGames.size(); ++i) {
+        const i32 bottom = top + TGamePanel::HeightFor(m_lastGames[i], i == 0);
+        // Long names take two lines each.
+        if (bottom > SCREEN_HEIGHT - PANEL_GAP)
+            break;
+        g_panels.push_back(new TGamePanel(m_lastGames[i], CONTINUE_ID + static_cast<i32>(i), top));
+        Widgets.push_back(g_panels.back());
+        top = bottom + PANEL_GAP;
+    }
 
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {
         if (*it)
@@ -211,9 +273,9 @@ TMainMenu::TMainMenu()
 TMainMenu::~TMainMenu()
 {
     MainMenu = NULL;
-    if (g_continue)
+    if (!g_panels.empty())
         side_panel::Clear();
-    g_continue = NULL;
+    g_panels.clear();
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {
         delete *it;
     }
@@ -261,12 +323,14 @@ static i32 MainMenuHandler(message& msg)
                 // fall through
             default: helpID = -1; break;
             }
+            if (msg.codeY != TMainMenu::CONTINUE_ID && isGame(msg.codeY))
+                NormalDialog(language::Tr("menu.earlier.help"), NORMAL_DIALOG_POPUP);
             if (helpID >= 0)
                 NormalDialog(gMainMenuHelp[helpID].RightClick, NORMAL_DIALOG_POPUP);
         }
     } else if (msg.id == MESSAGE_WIDGET) {
         if ((msg.codeY < TMainMenu::NEW_GAME_ID || msg.codeY > TMainMenu::QUIT_ID)
-            && msg.codeY != TMainMenu::CONTINUE_ID)
+            && !isGame(msg.codeY))
             return 0;
 
         switch (msg.codeX) {
@@ -280,6 +344,10 @@ static i32 MainMenuHandler(message& msg)
                     break;
                 }
             }
+            if (isGame(msg.codeY)) {
+                MainMenu->m_chosenGame = msg.codeY - TMainMenu::CONTINUE_ID;
+                msg.codeY = TMainMenu::CONTINUE_ID;
+            }
             gpWindowManager->dialogReturn = msg.codeY;
             done = true;
             break;
@@ -288,8 +356,7 @@ static i32 MainMenuHandler(message& msg)
         done = openOptions();
         // It may have changed the language.
         updatePlease = true;
-        if (g_continue)
-            g_continue->Redraw();
+        redrawPanels();
     } else if (msg.id == MESSAGE_MOUSE_MOVE) {
         i32 hoverID = MainMenu->findWidget(msg.mouseX, msg.mouseY);
         const i32& hoverRef = hoverID;
@@ -303,19 +370,20 @@ static i32 MainMenuHandler(message& msg)
                     w->send_message(widget::WIDGET_CLEAR_STATUS,
                                     widget::WIDGET_HIGHLIGHTED);
             }
-            if (g_continue)
-                g_continue->send_message(widget::WIDGET_CLEAR_STATUS, widget::WIDGET_HIGHLIGHTED);
+            for (TGamePanel* panel : g_panels)
+                panel->send_message(widget::WIDGET_CLEAR_STATUS, widget::WIDGET_HIGHLIGHTED);
             if (hoverID != NO_WIDGET_ID) {
                 MainMenu->GetWidget(hoverID)->send_message(
                     widget::WIDGET_SET_STATUS, widget::WIDGET_HIGHLIGHTED);
             }
-            if (g_continue)
-                g_continue->Redraw();
+            redrawPanels();
         }
     }
 
-    if (g_continue && g_continue->IsOutdated())
-        g_continue->Redraw();
+    for (const TGamePanel* panel : g_panels) {
+        if (panel->IsOutdated())
+            panel->Redraw();
+    }
     if (VideoNeedsUpdate() || updatePlease) {
         MainMenu->DrawWindow(false, TMainMenu::NEW_GAME_ID,
                                TMainMenu::QUIT_ID);

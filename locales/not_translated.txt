@@ -28,7 +28,7 @@ messages\.cpp	.*	the port's own reports on language packs, and gettext's words
 language\.cpp	(cut off in a field of .*|cut off: |: missing or damaged; the language cannot be shown|missing.*|.*Make the language pack again.*|: )	the port's own reports on language packs
 
 # Names of files, folders, settings and formats.
-lastgame\.cpp	homm3 last game 1	the mark of the file
+lastgame\.cpp	homm3 last games? [12]	the mark of the file
 additions\.cpp	[A-Z][A-Za-z ]+	names of settings in the registry
 .*	(\.\\)?(DATA|GAMES|data|games|maps|Maps|online|random_maps|languages)\\?	folders
 .*	(rb|wb|wb6|rb\+|wb\+|wb6\+|wb0\+)	how a file is opened

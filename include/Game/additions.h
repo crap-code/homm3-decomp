@@ -20,7 +20,7 @@ struct TAdditions {
     i32 atmosphere;       // "Atmosphere": light, shadows and weather (atmosphere.h)
     i32 smoothMap;        // "Smooth Map"
     i32 freeScroll;       // "Free Map Scroll": needs smoothMap
-    i32 autosaveStart;    // "Autosave Turn Start"
+    i32 autosaveStart;    // "Autosave Turn Start": AUTOSAVE_AT_END to _AT_START
     i32 smoothBattle;     // "Smooth Battle"
     i32 turnOrder;        // "Show Turn Order"
     i32 killsInEstimate;  // "Show Estimated Kills"
@@ -29,6 +29,8 @@ struct TAdditions {
     i32 pointerSpeed;     // "Pointer Speed": POINTER_SPEED_SLOW to _FAST
 };
 
+// Without AutoSave, the original's setting, none of them saves.
+enum { AUTOSAVE_AT_END, AUTOSAVE_AT_BOTH, AUTOSAVE_AT_START };
 enum { RUMBLE_OFF, RUMBLE_LIGHT, RUMBLE_FULL };
 enum { POINTER_SPEED_SLOW, POINTER_SPEED_NORMAL, POINTER_SPEED_FAST };
 

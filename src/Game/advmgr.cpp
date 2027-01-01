@@ -733,6 +733,7 @@ i32 advManager::Open(i32 newPriority)
 void advManager::Close()
 {
     i32 i;
+    last_game::TakeLastPicture();
     ClearBottomView();
     if (bEnteringTown == 0) {
         gpSoundManager->SwitchAmbientMusic(AMBIENT_MUSIC_NONE);

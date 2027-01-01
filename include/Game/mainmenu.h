@@ -5,6 +5,8 @@
 #include "lastgame.h"
 #include "window.h"
 
+#include <vector>
+
 struct message;
 
 // The front end clears the pending command after taking it from gGameCommand.
@@ -29,8 +31,12 @@ public:
         RESTART_ID,
         MAIN_MENU_ID,
         // Goes on with the game that was saved last (lastgame.h).
-        CONTINUE_ID
+        CONTINUE_ID,
+        // The ones before it, below. The menu answers with CONTINUE_ID for them too.
+        EARLIER_FIRST_ID
     };
+    // With Continue.
+    enum { LAST_GAMES = 4 };
 
     virtual void MarginsChanged();
 
@@ -41,7 +47,7 @@ public:
         ROLLOVER_ID
     };
 
-    enum { NWIDGETS = 10 };
+    enum { NWIDGETS = 13 };
 
     TMainMenu();
     virtual ~TMainMenu();
@@ -49,14 +55,15 @@ public:
     void DoModal();
 
     // Which game Continue opens, for the window that comes after the menu.
-    const last_game::TLastGame& LastGame() const { return m_lastGame; }
+    std::string ChosenGame() const;
 
     friend i32 MainMenuHandler(message& msg);
 
 private:
     // The menu keeps this slot in its layout and highlights buttons directly.
     [[maybe_unused]] widget* RolloverWidget;
-    last_game::TLastGame m_lastGame;
+    std::vector<last_game::TLastGame> m_lastGames;
+    size_t m_chosenGame;
 };
 
 #endif

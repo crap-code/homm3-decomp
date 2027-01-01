@@ -6156,7 +6156,8 @@ void game::NextPlayer()
         g_turnDuration.Clear();
     iCurHourGlassPhase = 0;
 
-    if (gpCurPlayer->IsLocalHuman() && gConfig.AutoSave) {
+    if (gpCurPlayer->IsLocalHuman() && gConfig.AutoSave
+        && gAdditions.autosaveStart != AUTOSAVE_AT_START) {
         gpAdvManager->DrawRolloverText((*GameText)[GENERAL_TEXT_AUTOSAVING]);
         SaveGame((*GameText)[GENERAL_TEXT_AUTOSAVE_NAME], true, false, true, false);
         gpAdvManager->DrawRolloverText("");
@@ -8486,7 +8487,7 @@ void game::DoNewTurn()
 
     // The events of the day have happened, and no hero is chosen yet: a loaded
     // game goes on from here. The autosave at the end of a turn has another name.
-    if (gConfig.AutoSave && gAdditions.autosaveStart) {
+    if (gConfig.AutoSave && gAdditions.autosaveStart != AUTOSAVE_AT_END) {
         gpAdvManager->DrawRolloverText((*GameText)[GENERAL_TEXT_AUTOSAVING]);
         SaveGame(turnStartSaveName().c_str(), true, false, true, false);
         gpAdvManager->DrawRolloverText("");

@@ -129,14 +129,16 @@ private:
     i32 m_bottom;
 };
 
+const i32 LEATHER_EDGE = 3;
+
 // The text of HIGH and LOW: gold that shines in the middle, and nearly white
 // when it is chosen.
-void writeOnLeather(Bitmap16Bit& face, const char* text, bool chosen, i32 shift)
+void writeOnLeather(Bitmap16Bit& face, const char* text, const char* fontName, bool chosen, i32 shift)
 {
-    const i32 EDGE = 3;
-    const TTextShape shape(text, "medfont.fnt", face.GetWidth() - 2 * EDGE, face.GetHeight());
+    const i32 EDGE = LEATHER_EDGE;
+    const TTextShape shape(text, fontName, face.GetWidth() - 2 * EDGE, face.GetHeight());
     // One letter for the height, so that an accent moves no text of a row.
-    const TTextShape capital("H", "medfont.fnt", face.GetWidth() - 2 * EDGE, face.GetHeight());
+    const TTextShape capital("H", fontName, face.GetWidth() - 2 * EDGE, face.GetHeight());
     const i32 toRight = EDGE + shape.toMiddleX() + shift;
     const i32 down = capital.toMiddleY() + shift;
     for (i32 y = 0; y < shape.height(); ++y) {
@@ -430,6 +432,14 @@ TOptionButton::~TOptionButton()
         delete m_looks[i];
 }
 
+bool TOptionButton::Fits(const char* text, i32 width)
+{
+    font* const letters = ResourceManager::GetFont("medfont.fnt");
+    const bool fits = letters->get_string_width(text) <= width - 2 * LEATHER_EDGE;
+    ResourceManager::Dispose(letters);
+    return fits;
+}
+
 void TOptionButton::SetText(const char* text)
 {
     m_text = text;
@@ -466,7 +476,8 @@ void TOptionButton::compose()
             }
             putEdge(face, "sysopb9.def", look, CHOICE_WIDTH);
         }
-        writeOnLeather(face, m_text.c_str(), look == CHOSEN, pressed);
+        writeOnLeather(face, m_text.c_str(), m_kind == SMALL_LEATHER ? "smalfont.fnt" : "medfont.fnt",
+                       look == CHOSEN, pressed);
     }
 }
 

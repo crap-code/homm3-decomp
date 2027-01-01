@@ -51,13 +51,18 @@ i32 mapChoice()
     return gAdditions.freeScroll ? MAP_FREE : MAP_SMOOTH;
 }
 
-enum { AUTOSAVE_OFF, AUTOSAVE_END, AUTOSAVE_BOTH };
+// In the order of the buttons.
+enum { AUTOSAVE_OFF, AUTOSAVE_START, AUTOSAVE_END, AUTOSAVE_BOTH, AUTOSAVE_CHOICES };
 
 i32 autosaveChoice()
 {
     if (!gConfig.AutoSave)
         return AUTOSAVE_OFF;
-    return gAdditions.autosaveStart ? AUTOSAVE_BOTH : AUTOSAVE_END;
+    switch (gAdditions.autosaveStart) {
+    case AUTOSAVE_AT_START: return AUTOSAVE_START;
+    case AUTOSAVE_AT_BOTH: return AUTOSAVE_BOTH;
+    default: return AUTOSAVE_END;
+    }
 }
 
 // Off, the three presets, and the player's own.
@@ -108,10 +113,12 @@ TMoreOptionsWindow::TMoreOptionsWindow() : TOptionWindow(WINDOW_HEIGHT), m_custo
                                 language::Tr("options.smooth_map.free") };
     addGroup(LEFT, FIRST_GROUP, language::Tr("options.smooth_map"), MAP_FIRST_ID, map);
     const char* const autosave[] = { language::Tr("options.off"),
+                                     language::Tr("options.autosave.start"),
                                      language::Tr("options.autosave.end"),
                                      language::Tr("options.autosave.both") };
+    const i32 AUTOSAVE_WIDTHS[] = { 40, 54, 40, 50 };
     addGroup(LEFT, FIRST_GROUP + GROUP_STEP, language::Tr("options.autosave"),
-             AUTOSAVE_FIRST_ID, autosave);
+             AUTOSAVE_FIRST_ID, autosave, AUTOSAVE_CHOICES, AUTOSAVE_WIDTHS);
     addGroup(RIGHT, FIRST_GROUP, language::Tr("options.pointer_speed"), POINTER_SPEED_FIRST_ID,
              NULL);
     const char* const rumble[] = { language::Tr("options.off"),
@@ -140,7 +147,7 @@ void TMoreOptionsWindow::showAll()
     showRow(ATMOSPHERE_FIRST_ID, ATMOSPHERE_CUSTOM, atmosphereChoice());
     m_custom->SetChosen(atmosphereChoice() == ATMOSPHERE_CUSTOM);
     showRow(MAP_FIRST_ID, 3, mapChoice());
-    showRow(AUTOSAVE_FIRST_ID, 3, autosaveChoice());
+    showRow(AUTOSAVE_FIRST_ID, AUTOSAVE_CHOICES, autosaveChoice());
     showRow(RUMBLE_FIRST_ID, 3, gAdditions.rumble);
     showRow(POINTER_SPEED_FIRST_ID, 3, gAdditions.pointerSpeed);
 }
@@ -174,9 +181,14 @@ bool TMoreOptionsWindow::choose(i32 id)
         // A map that jumps by squares cannot stay between two.
         wanted.smoothMap = id != MAP_FIRST_ID + MAP_BY_SQUARES;
         wanted.freeScroll = id == MAP_FIRST_ID + MAP_FREE;
-    } else if (id >= AUTOSAVE_FIRST_ID && id < AUTOSAVE_FIRST_ID + 3) {
+    } else if (id >= AUTOSAVE_FIRST_ID && id < AUTOSAVE_FIRST_ID + AUTOSAVE_CHOICES) {
         gConfig.AutoSave = id != AUTOSAVE_FIRST_ID + AUTOSAVE_OFF;
-        wanted.autosaveStart = id == AUTOSAVE_FIRST_ID + AUTOSAVE_BOTH;
+        // Turned off, it keeps the moment for the next time.
+        switch (id - AUTOSAVE_FIRST_ID) {
+        case AUTOSAVE_START: wanted.autosaveStart = AUTOSAVE_AT_START; break;
+        case AUTOSAVE_END: wanted.autosaveStart = AUTOSAVE_AT_END; break;
+        case AUTOSAVE_BOTH: wanted.autosaveStart = AUTOSAVE_AT_BOTH; break;
+        }
     } else if (id >= RUMBLE_FIRST_ID && id < RUMBLE_FIRST_ID + 3) {
         wanted.rumble = id - RUMBLE_FIRST_ID;
     } else if (id >= POINTER_SPEED_FIRST_ID && id < POINTER_SPEED_FIRST_ID + 3) {
@@ -207,7 +219,7 @@ const char* TMoreOptionsWindow::helpOf(i32 id) const
         return language::Tr("options.atmosphere.help");
     if (id >= MAP_FIRST_ID && id < MAP_FIRST_ID + 3)
         return language::Tr("options.smooth_map.help");
-    if (id >= AUTOSAVE_FIRST_ID && id < AUTOSAVE_FIRST_ID + 3)
+    if (id >= AUTOSAVE_FIRST_ID && id < AUTOSAVE_FIRST_ID + AUTOSAVE_CHOICES)
         return language::Tr("options.autosave.help");
     if (id >= RUMBLE_FIRST_ID && id < RUMBLE_FIRST_ID + 3)
         return language::Tr("options.rumble.help");
