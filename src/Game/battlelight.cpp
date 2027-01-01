@@ -663,8 +663,157 @@ void paintLamps(TLightBatch& batch, float strength, u32 now, float shakeX, float
     }
 }
 
+// The row at which the forest, the hills or the sky end and the field begins.
+struct TFarEnd {
+    const char* background;
+    i32 row;
+};
+const TFarEnd g_farEnds[] = {
+    { "CmBkBch.pcx", 70 },  { "CmBkCF.pcx", 72 },   { "CmBkCur.pcx", 80 },  { "CmBkDes.pcx", 72 },
+    { "CmBkDrDd.pcx", 74 }, { "CmBkDrMt.pcx", 74 }, { "CmBkDrTr.pcx", 84 }, { "CmBkEF.pcx", 36 },
+    { "CmBkFF.pcx", 88 },   { "CmBkGrMt.pcx", 74 }, { "CmBkGrTr.pcx", 78 }, { "CmBkHG.pcx", 68 },
+    { "CmBkLava.pcx", 80 }, { "CmBkLP.pcx", 84 },   { "CmBkMag.pcx", 90 },  { "CmBkMC.pcx", 60 },
+    { "CmBkRgh.pcx", 70 },  { "CmBkRK.pcx", 78 },   { "CmBkSnMt.pcx", 66 }, { "CmBkSnTr.pcx", 86 },
+    { "CmBkSwmp.pcx", 88 }
+};
+
+// 0 for a siege, a ship and a cave, which have nothing far away.
+static i32 farEnd()
+{
+    for (const TFarEnd& end : g_farEnds)
+        if (strcmp(end.background, gpCombatManager->cBkgName) == 0)
+            return end.row;
+    return 0;
+}
+
+static float rising(float value, float from, float to)
+{
+    const float share = std::clamp<float>((value - from) / (to - from), 0.0f, 1.0f);
+    return share * share * (3 - 2 * share);
+}
+
+// An open field lies between what is far away and the front edge:
+//
+//     forest   out of focus, a little darker and hazy
+//     -------------------------------------------------- end
+//     field    sharp, lighter in the middle
+//     front    a little out of focus and darker
+//
+// The hour colors it all afterwards. Only the ground is touched, never what
+// stands on it.
+static void deepenField(Bitmap16Bit* ground, i32 end, float soft)
+{
+    const i32 MOST = 9;              // pixels to each side that count
+    const float FAR_RADIUS = 2.9f;
+    const float NEAR_RADIUS = 0.9f;
+    const i32 NEAR = 50;             // rows at the front
+    const i32 HEIGHT = COMBAT_AREA_HEIGHT;
+    const float HAZE[3] = { 96, 122, 140 };
+    // 5:6:5 has few steps for so soft a picture: they are spread over pixels.
+    static const u8 order[4][4] = {
+        { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 }
+    };
+
+    // The sharp picture, each row blurred to the sides when it is first asked for.
+    struct TRow {
+        i32 y;
+        float light[3][SCREEN_WIDTH];
+    };
+    static TRow rows[2 * MOST + 1];
+    for (TRow& row : rows)
+        row.y = -1;
+
+    const auto radiusAt = [&](i32 y) {
+        const float way = static_cast<float>(y - end);
+        return soft * (FAR_RADIUS * (1 - rising(way, -10, 28))
+                       + NEAR_RADIUS * rising(static_cast<float>(y), HEIGHT - NEAR, HEIGHT));
+    };
+    // The share of each pixel, from the middle outwards. All sum up to 1.
+    const auto weigh = [&](float radius, float (&shares)[MOST + 1]) {
+        if (radius < 0.3f) {
+            shares[0] = 1;
+            return 0;
+        }
+        const i32 reach = std::min(MOST, static_cast<i32>(std::ceil(radius * 3)));
+        float sum = 0;
+        for (i32 i = 0; i <= reach; ++i) {
+            const float way = static_cast<float>(i) / radius;
+            shares[i] = expf(-0.5f * way * way);
+            sum += i ? 2 * shares[i] : shares[i];
+        }
+        for (i32 i = 0; i <= reach; ++i)
+            shares[i] /= sum;
+        return reach;
+    };
+    static u16 sharp[COMBAT_AREA_HEIGHT][SCREEN_WIDTH];
+    for (i32 y = 0; y < HEIGHT; ++y)
+        memcpy(sharp[y], ground->GetMap(0, y), sizeof(sharp[y]));
+
+    const auto rowAt = [&](i32 wanted) -> const TRow& {
+        const i32 y = std::clamp<i32>(wanted, 0, HEIGHT - 1);
+        TRow& row = rows[y % (2 * MOST + 1)];
+        if (row.y == y)
+            return row;
+        row.y = y;
+        static float wide[3][SCREEN_WIDTH + 2 * MOST];
+        for (i32 x = 0; x < SCREEN_WIDTH + 2 * MOST; ++x) {
+            const u16 pixel = sharp[y][std::clamp<i32>(x - MOST, 0, SCREEN_WIDTH - 1)];
+            wide[0][x] = static_cast<float>(pixel >> 11) * (255.0f / 31);
+            wide[1][x] = static_cast<float>((pixel >> 5) & 63) * (255.0f / 63);
+            wide[2][x] = static_cast<float>(pixel & 31) * (255.0f / 31);
+        }
+        float shares[MOST + 1];
+        const i32 reach = weigh(radiusAt(y), shares);
+        for (i32 c = 0; c < 3; ++c) {
+            const float* const from = wide[c] + MOST;
+            for (i32 x = 0; x < SCREEN_WIDTH; ++x)
+                row.light[c][x] = from[x] * shares[0];
+            for (i32 i = 1; i <= reach; ++i)
+                for (i32 x = 0; x < SCREEN_WIDTH; ++x)
+                    row.light[c][x] += (from[x - i] + from[x + i]) * shares[i];
+        }
+        return row;
+    };
+
+    static float across[SCREEN_WIDTH];
+    for (i32 x = 0; x < SCREEN_WIDTH; ++x) {
+        const float way = static_cast<float>(x - SCREEN_WIDTH / 2) / 380;
+        across[x] = expf(-way * way);
+    }
+    for (i32 y = 0; y < HEIGHT; ++y) {
+        float shares[MOST + 1];
+        const i32 reach = weigh(radiusAt(y), shares);
+        static float light[3][SCREEN_WIDTH];
+        for (i32 i = -reach; i <= reach; ++i) {
+            const TRow& row = rowAt(y + i);
+            const float share = shares[std::abs(i)];
+            for (i32 c = 0; c < 3; ++c)
+                for (i32 x = 0; x < SCREEN_WIDTH; ++x)
+                    light[c][x] = (i == -reach ? 0 : light[c][x]) + row.light[c][x] * share;
+        }
+
+        const float field = rising(static_cast<float>(y - end), -14, 41);
+        const float front = rising(static_cast<float>(y), HEIGHT - 76, HEIGHT);
+        const float deep = static_cast<float>(y - 300) / 190;
+        const float middle = expf(-deep * deep);
+        const float haze = soft * 0.10f * (1 - field);
+        u16* const pixels = ground->GetMap(0, y);
+        for (i32 x = 0; x < SCREEN_WIDTH; ++x) {
+            const float lit = (0.88f + 0.22f * middle * across[x]) * (1 - 0.12f * front);
+            const float gain = 1 + soft * (lit * field + 0.84f * (1 - field) - 1);
+            const float step = (static_cast<float>(order[y & 3][x & 3]) + 0.5f) / 16;
+            const auto part = [&](i32 c, i32 most) {
+                const float value = std::min<float>(255.0f, light[c][x] * gain + HAZE[c] * haze);
+                return std::min(most, static_cast<i32>(value * static_cast<float>(most) / 255 + step));
+            };
+            pixels[x] = static_cast<u16>(part(0, 31) << 11 | part(1, 63) << 5 | part(2, 31));
+        }
+    }
+}
+
 // Out of focus at the top and the bottom, as in the other places, but in the
-// picture of the ground alone: what stands on it stays sharp.
+// picture of the ground alone: what stands on it stays sharp. An open field
+// goes by where it begins; a siege, a ship and a cave by the edges:
 //
 //     strength   1 |\\          /|
 //                  |  \\______/  |
@@ -674,6 +823,10 @@ static void softenGround(Bitmap16Bit* ground)
     const float soft = std::min<float>(1.0f, atmosphere::config.softEdges);
     if (soft <= 0 || !atmosphere::In(ATMOSPHERE_BATTLE))
         return;
+    if (const i32 end = farEnd()) {
+        deepenField(ground, end, soft);
+        return;
+    }
     const i32 EDGE = COMBAT_AREA_HEIGHT / 9;
     const i32 REACH = 2;
     // The rows as they were, for the pixels around one that has changed.
