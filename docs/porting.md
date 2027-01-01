@@ -684,11 +684,23 @@ or the format of a saved game.
 | Combat Options: Smooth Movement | `Smooth Battle` | `HOMM3_SMOOTH_BATTLE` |
 | Combat Options: Turn Order | `Show Turn Order` | never |
 | Combat Options: Kills in Estimate | `Show Estimated Kills` | never |
+| Combat Options: Enemy Movement | `Show Enemy Movement` | always |
 | Button Hints, Rumble, Pointer Speed | the same names | on, Low, the middle |
 
 Original Game turns all of it off, for battles too, and the Default of each
 window brings back what a new player gets there. [additions.h](../include/Game/additions.h) holds the settings.
 `HOMM3_FIX_BUGS` stays an option of the build.
+
+With Enemy Movement the battlefield shows where the enemy stack under the
+pointer, the finger or the keyboard's hex can go in one turn
+([enemyreach.h](../include/Game/enemyreach.h)): red where it can move, and a thin
+line around all it can strike. A stack that can shoot has no line, since it
+reaches everything, and one that is blinded, petrified or paralyzed shows nothing. While the
+player's own stack cannot attack it, the message line tells the enemy's number and
+speed, as its window on the right button does. The game's own search finds the way, so
+obstacles, walls, the moat and wide or flying creatures count as in the rules. It
+leaves out quicksand that the player has not found, and what the computer player
+intends. It works without Movement Shadow, and in the tactics phase too.
 
 More Options and the window of its Custom button have no picture of their own
 ([optionwindow.h](../include/Game/optionwindow.h)), and Combat Options is
@@ -1809,6 +1821,7 @@ Names such as Smooth Movement are choices in [More Options](#more-options).
 | Screen behind large windows, such as the spell book and the tavern | as it was; dark by half behind the results of a battle | the same; with Soft Shadows, off by default, 35 percent darker and blurred, coming within 150 ms and going within 100, and only blurred behind the results; not behind messages, questions and the windows of the right button | the window stands out; only the display has it, the game's buffer does not |
 | Creatures that walk or fly and missiles in a battle | a new place with each picture of the animation | the same; with Smooth Movement as many places as the display shows, in the same time | movement is easier to follow; the battle is decided before it is drawn |
 | Start of a battle | nobody can act until the opening sound ends, 4 to 7 s | the battle begins at once under the sound, and its music follows the sound | the wait decides nothing: the sound and the music are drawn at the same places |
+| An enemy under the pointer in a battle | only its outline | the same; with Enemy Movement its moves of one turn in red, a line around what it can strike, and its number and speed in the message line | nobody has to count hexes; the original tells the speed on the right button |
 | Order of the turns in a battle | not shown | the same; with Turn Order, off by default, the next stacks beside the battlefield, each on its side and in its player's color, if the screen is wide enough, and a line with its number above the next round; the stack under the pointer has the focus's light there | what the player can work out from the speeds; good and bad morale are not foretold |
 | Estimate of an attack | the damage | the same; with Kills in Estimate, off by default, the creatures that would die too | what the player can work out from the health |
 | Autosave | as a turn ends | the same; with Both, also as a turn begins, after the events of the day, as another file | a turn can be played again |

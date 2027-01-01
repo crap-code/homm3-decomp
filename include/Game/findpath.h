@@ -104,6 +104,10 @@ public:
 
 // Berserk's melee search may target either side.
 const i32 COMBAT_PATH_ANY_SIDE = -1;
+// The search knows what the stack's owner sees and does. With a side as the
+// viewer it knows the quicksand that this side sees, and that the stack may
+// enter the moat even if its computer player would not.
+const i32 COMBAT_PATH_OWN_VIEW = -1;
 
 // Dimensions of one adventure map level.
 extern i32 MAP_WIDTH;
@@ -186,7 +190,8 @@ public:
     // FindCombatPath and SeedCombatPosition also accept COMBAT_PATH_ANY_SIDE.
     bool FindCombatPath(const army* current_army, i32 current_group,
                         i32 destination, bool in_placement_phase,
-                        i32 limit, i32 base_speed = -1);
+                        i32 limit, i32 base_speed = -1,
+                        i32 viewer = COMBAT_PATH_OWN_VIEW);
     void mark_teleport(const army* current_army, ECombatSide current_group);
     void SeedCombatPosition(const army* thisArmy, i32 current_group,
                             i32 limit, bool in_placement_phase,
@@ -228,7 +233,7 @@ private:
     void PushPoint(const pathCell& old_cell, pathCell& point, EMapDirection direction,
                    i32 move_cost, i32 limit, i32 barrier_value,
                    type_point monster, i32 isTrigger);
-    void set_moat(const army* current_army);
+    void set_moat(const army* current_army, i32 viewer);
     void TestPossibleDirections(const hero* current_hero, pathCell& source,
                                 i32 turn_mobility, i32 maxMobility,
                                 bool adjacent_monster,

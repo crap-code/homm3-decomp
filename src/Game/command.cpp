@@ -762,6 +762,9 @@ i32 combatManager::ProcessCombatMsg(message& msg)
 
         gridIndex = GetGridIndex(mouseX, mouseY);
         UpdateMouseGrid(gridIndex, 0);
+        // Before GetCommand, whose own search stays for the click.
+        if (gridIndex != lastCellIndex || gridIndex == INVALID_HEX_INDEX)
+            ShowEnemyReach(gridIndex);
 
         if (!InCombatArea(mouseX, mouseY)) {
             TurnOffHighlighter(true);
@@ -2122,6 +2125,7 @@ i32 combatManager::ProcessNextAction(message& msg, bool automaticTurn)
             gpMouseManager->SetPointer(CBT_ARROW_POINTER, mouseManager::COMBAT_SET);
         UpdateMouseGrid(INVALID_HEX_INDEX, 1);
         memset(iCurDrawGridShade, 0, sizeof(iCurDrawGridShade));
+        memset(m_enemyReach, 0, sizeof(m_enemyReach));
         if (UpdateGrid(0, 0))
             DrawFrame();
     }

@@ -27,6 +27,7 @@ const TSetting g_settings[] = {
     { "Smooth Battle", &TAdditions::smoothBattle, 1 },
     { "Show Turn Order", &TAdditions::turnOrder, 1 },
     { "Show Estimated Kills", &TAdditions::killsInEstimate, 1 },
+    { "Show Enemy Movement", &TAdditions::enemyReach, 1 },
     { "Button Hints", &TAdditions::buttonHints, 1 },
     { "Rumble", &TAdditions::rumble, RUMBLE_FULL },
     { "Pointer Speed", &TAdditions::pointerSpeed, POINTER_SPEED_FAST }
@@ -52,6 +53,7 @@ TAdditions DefaultAdditions()
     additions.freeScroll = HOMM3_FREE_MAP_SCROLL;
     additions.autosaveStart = HOMM3_CONSOLE_DEFAULTS ? AUTOSAVE_AT_BOTH : AUTOSAVE_AT_END;
     additions.smoothBattle = HOMM3_SMOOTH_BATTLE;
+    additions.enemyReach = 1;
     additions.buttonHints = 1;
     additions.rumble = RUMBLE_LIGHT;
     return additions;
@@ -69,6 +71,7 @@ TAdditions WithBattleOf(TAdditions additions, const TAdditions& others)
     additions.smoothBattle = others.smoothBattle;
     additions.turnOrder = others.turnOrder;
     additions.killsInEstimate = others.killsInEstimate;
+    additions.enemyReach = others.enemyReach;
     return additions;
 }
 
