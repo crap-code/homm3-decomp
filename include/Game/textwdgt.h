@@ -99,7 +99,7 @@ public:
                            i32 style);
     virtual void zBufferDraw(u16* zBuffer, i32 id) const;
     virtual void Draw() const;
-    void SetBackground(const char* back);
+    void SetBackground(utf8::View back);
 
 private:
     Bitmap816* Background;

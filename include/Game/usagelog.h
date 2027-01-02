@@ -2,13 +2,13 @@
 #define HOMM3_USAGELOG_H
 
 #include "Platform/Input.h"
-#include "Platform/Settings.h"
 
 class heroWindow;
+struct GameSettings;
 
 // A log of what the player does, to see which windows take the most time and
 // presses. It is a file in the player's folder, usage.log, and goes nowhere
-// else. It is off unless the setting "Usage Log" is 1 (docs/porting.md), and
+// else. It is off unless usage_log is true in settings.toml (docs/porting.md), and
 // tools/usage_report.py sums it up.
 //
 // The lines wait in memory for a moment when a write to a slow card is not felt:
@@ -38,7 +38,7 @@ class heroWindow;
 namespace usage_log {
 
 // Begins the log if the setting wants it. Only the first call counts.
-void Start(platform::Settings key);
+void Start(const GameSettings& settings);
 
 void Input(const platform::InputEvent& event);
 void FocusStep();

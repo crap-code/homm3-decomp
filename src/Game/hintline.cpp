@@ -32,7 +32,7 @@ using platform::Button;
 
 struct THint {
     Button button;
-    const char* text;
+    utf8::View text;
 };
 
 const THint g_map[] = {
@@ -435,7 +435,7 @@ bool Draw(const textWidget& shown, Bitmap16Bit* bitmap, i32 x, i32 y, i32 width,
     const TSignBox box = { x, y, width, height };
     for (const THint& hint : hints) {
         at = DrawSign(hint.button, bitmap, at, top, holdOf(kind, hint.button), &box) + TEXT_GAP;
-        const char* const text = language::Tr(hint.text);
+        const utf8::View text = language::Tr(hint.text);
         const i32 textWidth = smallFont->get_string_width(text);
         smallFont->DrawBoundedString(text, bitmap, at, top, textWidth + 2, SIGN_HEIGHT,
                                      font::PRIMARY, font::VERT_CENTER_JUSTIFIED);

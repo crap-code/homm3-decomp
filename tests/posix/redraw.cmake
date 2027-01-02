@@ -96,7 +96,9 @@ endif()
 message(STATUS "focus: ${output}")
 # With the order of the turns, which a new player does not see. A tower has a
 # turn but no portrait.
-file(APPEND "${WORK}/start/user/registry.reg" "\"Show Turn Order\"=dword:00000001\n")
+file(READ "${WORK}/start/user/settings.toml" settings)
+string(REPLACE "turn_order = false" "turn_order = true" settings "${settings}")
+file(WRITE "${WORK}/start/user/settings.toml" "${settings}")
 run(battles redraw-battles.replay "HOMM3_REDRAW_CHECK=${WORK}/battles/check"
     HOMM3_REDRAW_COMBATS=1-9)
 checked(battles DrawFrame 5000 PlayAnimation 1000 PowEffect 500)

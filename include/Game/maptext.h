@@ -56,7 +56,13 @@ void forget(const utf8::Text& file);
 // The maps that had no translation may have one now.
 void lookForTextsAgain();
 // Such a text is the same in every code page.
-bool isAscii(std::string_view text);
+inline bool isAscii(std::string_view text)
+{
+    for (const char c : text)
+        if (c & 0x80)
+            return false;
+    return true;
+}
 }
 
 

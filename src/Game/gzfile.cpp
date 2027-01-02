@@ -24,7 +24,7 @@ TGzFile::~TGzFile()
         gzclose(m_file);
 }
 
-TWholeGzFile::TWholeGzFile(const char* path, const char* mode)
+TWholeGzFile::TWholeGzFile(utf8::View path, const char* mode)
     : TGzFile(platform::openWholeGzFile(path, mode)), m_path(path)
 {
 }
@@ -39,7 +39,7 @@ bool TWholeGzFile::Finish(bool isWhole)
 {
     void* const file = m_file;
     m_file = NULL;
-    return platform::closeWholeGzFile(file, m_path.c_str(), isWhole);
+    return platform::closeWholeGzFile(file, m_path, isWhole);
 }
 
 u32 TGzFile::read(void* data, u32 size)

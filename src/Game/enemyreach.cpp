@@ -145,11 +145,11 @@ void Draw(Bitmap16Bit& target, const u8* marks, const Bitmap816& shape)
     }
 }
 
-void Describe(const army& stack, char* text)
+void Describe(const army& stack, utf8::Text& text)
 {
-    sprintf(text, language::Tr(stack.can_shoot(NULL) ? HOMM3_CODE("combat.enemy.shooter")
-                                                     : HOMM3_CODE("combat.enemy.speed")),
-            stack.numTroops, stack.GetName(), max(0, stack.GetSpeed()));
+    text = language::FormatText(stack.can_shoot(NULL) ? language::Tr("combat.enemy.shooter")
+                                                      : language::Tr("combat.enemy.speed"),
+                                stack.numTroops, stack.GetName(), max(0, stack.GetSpeed()));
 }
 
 }

@@ -443,7 +443,7 @@ TAdventureMapWindow::TAdventureMapWindow()
     RolloverWidget = new bitmapBackedTextWidget(
         mapViewLeft(), 556, mapViewWidth(), 18, NULL,
         "smalfont.fnt",
-        ResourceManager::ScreenWideName("AdRollvr.pcx").c_str(),
+        ResourceManager::ScreenWideName("AdRollvr.pcx"),
         font::PRIMARY, ROLLOVER_ID, font::CENTER_JUSTIFIED, widget::TEXT_WIDGET);
     RolloverWidget->SetHints(hint_line::MAP_HINTS);
     Widgets.push_back(RolloverWidget);
@@ -459,7 +459,7 @@ TAdventureMapWindow::TAdventureMapWindow()
         "",
         "smalfont.fnt",
         font::WHITE, font::LEFT_JUSTIFIED,
-        ResourceManager::ScreenWideName("AdRollvr.pcx").c_str(),
+        ResourceManager::ScreenWideName("AdRollvr.pcx"),
         0, CHAT_EDIT_ID, widget::TEXT_ENTRY_WIDGET, 0, 7, 5);
     chatEdit->SetHints(hint_line::MAP_HINTS);
     Widgets.push_back(chatEdit);
@@ -492,9 +492,9 @@ void TAdventureMapWindow::FitScreen(i32 wider)
             item->x += wider;
         }
     }
-    const std::string strip = ResourceManager::ScreenWideName("AdRollvr.pcx");
-    RolloverWidget->SetBackground(strip.c_str());
-    chatEdit->SetBackground(strip.c_str(), 2 * wider);
+    const utf8::Text strip = ResourceManager::ScreenWideName("AdRollvr.pcx");
+    RolloverWidget->SetBackground(strip);
+    chatEdit->SetBackground(strip, 2 * wider);
     if (bottom_view)
         bottom_view->MoveBy(wider);
     ResourceDisplay = new TResourceDisplay(this, false, true);

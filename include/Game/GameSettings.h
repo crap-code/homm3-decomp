@@ -1,6 +1,10 @@
 #ifndef HOMM3_GAME_SETTINGS_H
 #define HOMM3_GAME_SETTINGS_H
 
+#include <vector>
+
+#include "Game/additions.h"
+#include "Game/atmosphere.h"
 #include "Game/combatoptionswindow.h"
 #include "Game/prefs.h"
 #include "Game/systemoptionswindow.h"
@@ -59,6 +63,38 @@ struct GameSettings final : textimport::MapSettings {
 
     Text playerName = field("network", "player_name", utf8::Text("Player"));
     Text systemId = field("network", "system_id", utf8::Text{}, "Leave empty to generate a new ID.");
+
+    // What this port adds (additions.h).
+    Flag wideScreen = field("additions", "wide_screen", DefaultAdditions().wideScreen != 0);
+    Flag softShadows = field("additions", "soft_shadows", DefaultAdditions().softShadows != 0);
+    Flag atmosphere = field("additions", "atmosphere", DefaultAdditions().atmosphere != 0);
+    Flag smoothMap = field("additions", "smooth_map", DefaultAdditions().smoothMap != 0);
+    Flag freeMapScroll = field("additions", "free_map_scroll", DefaultAdditions().freeScroll != 0);
+    Number autosaveTurnStart = range<0, AUTOSAVE_AT_START, DefaultAdditions().autosaveStart>("additions", "autosave_turn_start");
+    Flag smoothBattle = field("additions", "smooth_battle", DefaultAdditions().smoothBattle != 0);
+    Flag turnOrder = field("additions", "turn_order", DefaultAdditions().turnOrder != 0);
+    Flag estimatedKills = field("additions", "estimated_kills", DefaultAdditions().killsInEstimate != 0);
+    Flag enemyMovement = field("additions", "enemy_movement", DefaultAdditions().enemyReach != 0);
+    Number buttonHints = range<0, HINTS_ON_BUTTONS, DefaultAdditions().buttonHints>("additions", "button_hints");
+    Flag questLogPictures = field("additions", "quest_log_pictures", DefaultAdditions().questPictures != 0);
+    Flag exchangeButtons = field("additions", "exchange_buttons", DefaultAdditions().exchangeButtons != 0);
+    Flag recruitInCastle = field("additions", "recruit_in_castle", DefaultAdditions().castleRecruiting != 0);
+    Number rumble = range<0, RUMBLE_FULL, DefaultAdditions().rumble>("additions", "rumble");
+    Number pointerSpeed = range<0, POINTER_SPEED_FAST, DefaultAdditions().pointerSpeed>("additions", "pointer_speed");
+    Flag usageLog = field("additions", "usage_log", false, "Note windows and presses in usage.log.");
+
+    // In the order of atmosphere::SETTINGS.
+    std::vector<Decimal> atmosphereStrengths = strengths();
+
+private:
+    std::vector<Decimal> strengths()
+    {
+        std::vector<Decimal> fields;
+        for (const atmosphere::TSetting& setting : atmosphere::SETTINGS)
+            fields.push_back(range("atmosphere", setting.name, 0, setting.largest,
+                                   atmosphere::DEFAULTS.*setting.value));
+        return fields;
+    }
 };
 
 inline GameSettings& gameSettings()

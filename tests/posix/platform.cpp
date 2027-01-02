@@ -201,16 +201,16 @@ void checkPaths()
     check(!platform::openGzFile(utf8::View::parse((root + "\\DATA\\none.gm1").c_str()), "rb"), "no such saved game");
 
     // A saved game that takes the old one's place only when it is whole.
-    const std::string game = root + "\\DATA\\Whole.gm1";
+    const utf8::Text game = utf8::Text::fromBytes(root + "\\DATA\\Whole.gm1");
     const std::string onHost = root + "/Data/Whole.gm1";
     const auto save = [&game](const char* text, bool isWhole) {
-        gzFile written = platform::openWholeGzFile(game.c_str(), "wb6+");
+        gzFile written = platform::openWholeGzFile(game, "wb6+");
         return written && gzwrite(written, const_cast<char*>(text), 4) == 4
-            && platform::closeWholeGzFile(written, game.c_str(), isWhole);
+            && platform::closeWholeGzFile(written, game, isWhole);
     };
     const auto holds = [&game](const char* text) {
         char loaded[8] = { 0 };
-        gzFile read = platform::openGzFile(game.c_str(), "rb");
+        gzFile read = platform::openGzFile(game, "rb");
         const bool same = read && gzread(read, loaded, sizeof(loaded)) == 4 && strcmp(loaded, text) == 0;
         if (read)
             gzclose(read);
@@ -221,7 +221,7 @@ void checkPaths()
     check(!save("bad", false) && holds("two"), "the old game stays if the new one is not whole");
     check(access((onHost + ".new").c_str(), F_OK) != 0, "nothing is left beside the saved game");
     // What was written is not what the disk has.
-    gzFile cut = platform::openWholeGzFile(game.c_str(), "wb6+");
+    gzFile cut = platform::openWholeGzFile(game, "wb6+");
     std::vector<char> noise(300000);
     u32 seed = 1;
     for (char& value : noise)
@@ -232,7 +232,7 @@ void checkPaths()
     std::filesystem::remove(onHost + ".new", swapped);
     if (!swapped) {
         std::ofstream(onHost + ".new") << "short";
-        check(!platform::closeWholeGzFile(cut, game.c_str(), true) && holds("two"),
+        check(!platform::closeWholeGzFile(cut, game, true) && holds("two"),
               "the old game stays if the new one cannot be read");
     } else {
         gzclose(cut);
@@ -242,13 +242,13 @@ void checkPaths()
     struct rlimit before;
     getrlimit(RLIMIT_FSIZE, &before);
     const auto oldHandler = signal(SIGXFSZ, SIG_IGN);
-    gzFile full = platform::openWholeGzFile(game.c_str(), "wb6+");
+    gzFile full = platform::openWholeGzFile(game, "wb6+");
     struct rlimit little = before;
     little.rlim_cur = 100000;
     setrlimit(RLIMIT_FSIZE, &little);
     if (full)
         gzwrite(full, noise.data(), static_cast<unsigned>(noise.size()));
-    const bool reported = full && !platform::closeWholeGzFile(full, game.c_str(), true);
+    const bool reported = full && !platform::closeWholeGzFile(full, game, true);
     setrlimit(RLIMIT_FSIZE, &before);
     signal(SIGXFSZ, oldHandler);
     check(reported && holds("two") && access((onHost + ".new").c_str(), F_OK) != 0,
@@ -259,7 +259,7 @@ void checkPaths()
     if (std::FILE* open = std::fopen(onHost.c_str(), "r+b"))
         std::fclose(open);
     else
-        check(!platform::openWholeGzFile(game.c_str(), "wb6+"), "a game that is read-only stays");
+        check(!platform::openWholeGzFile(game, "wb6+"), "a game that is read-only stays");
     std::filesystem::permissions(onHost, perms::owner_read | perms::owner_write);
 
     // With its drive, where the host has them: "/C:/tmp/homm3-paths-1".
@@ -790,7 +790,7 @@ void checkEditorStart()
 }
 
 // What the game reads under a name, or nothing without such a file.
-std::string readGameFile(const char* gamePath)
+std::string readGameFile(utf8::View gamePath)
 {
     char text[32] = "";
     if (FILE* file = platform::openFile(gamePath, "rb")) {
@@ -826,7 +826,7 @@ void checkFoundNames()
     const auto checkAll = [&](const char* how) {
         const std::string when = std::string(" (") + how + ")";
         const auto says = [&](const char* path, const char* text) {
-            check(readGameFile(path) == text, (std::string(path) + when).c_str());
+            check(readGameFile(utf8::View::parse(path)) == text, (std::string(path) + when).c_str());
         };
         says("maps\\One.h3m", "installed one");
         says("MAPS\\oNE.H3M", "installed one");

@@ -19,8 +19,8 @@ struct SLimitData;
 //     rims: hard pixels       clouds, particles: smooth and additive
 //
 // All strengths are of 1 unless a comment says more, and 0 turns an effect
-// off. The player's settings have them by name, under "Atmosphere"
-// (docs/porting.md). They are read once, when the first place is shown.
+// off. The player's settings have them by name, in the table
+// [atmosphere] (docs/porting.md). They are read once, when the first place is shown.
 struct AtmosphereConfig {
     // Where there is any of it, 1 or 0. The spells of a battle do not ask.
     float onMap;
@@ -73,6 +73,16 @@ enum EAtmosphereView {
 };
 
 namespace atmosphere {
+
+extern const AtmosphereConfig DEFAULTS;
+// The strengths by their names in the settings. The least is 0.
+struct TSetting {
+    const char* name;
+    float AtmosphereConfig::*value;
+    float largest;
+};
+const i32 SETTING_COUNT = 36;
+extern const TSetting SETTINGS[SETTING_COUNT];
 
 // What the player chose, without the strengths of a place that has none.
 extern AtmosphereConfig config;

@@ -1,6 +1,7 @@
 #ifndef HOMM3_QUESTPICTURES_H
 #define HOMM3_QUESTPICTURES_H
 
+#include "Platform/Utf8.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,7 +54,7 @@ public:
     // The map object whose place the player asked for as the window closed, or -1.
     i32 ObjectToShow() const { return m_toShow; }
     // The sentence of the chosen quest.
-    std::string ChosenText() const;
+    utf8::Text ChosenText() const;
 
 private:
     static void scrolled(i32 state, heroWindow* window);

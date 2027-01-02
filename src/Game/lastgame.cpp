@@ -24,9 +24,9 @@ namespace last_game {
 
 namespace {
 
-const char FOLDER[] = ".\\GAMES\\";
+const utf8::View FOLDER = ".\\GAMES\\";
 // Not among the saved games, where every file is one of them.
-const char NOTE[] = ".\\lastgame.dat";
+const utf8::View NOTE = ".\\lastgame.dat";
 // The first line of the file; a file with another one counts as none. The first
 // version held one game, and its picture went to the end of the file.
 const char MARK[] = "homm3 last games 2";
@@ -37,25 +37,25 @@ const size_t NOTED = 8;
 
 std::string g_picture;
 
-std::string pathOf(const std::string& name)
+utf8::Text pathOf(utf8::View name)
 {
     return FOLDER + name;
 }
 
-bool isSameFile(const std::string& one, const std::string& other)
+bool isSameFile(utf8::View one, utf8::View other)
 {
-    return compareIgnoringCase(one.c_str(), other.c_str()) == 0;
+    return compareIgnoringCase(one, other) == 0;
 }
 
-std::string kindOf(const std::string& file)
+utf8::Text kindOf(const utf8::Text& file)
 {
     return file.substr(std::min(file.rfind('.'), file.size()));
 }
 
 // As SaveGame tells them from the player's own names.
-bool isAutosave(const std::string& file)
+bool isAutosave(utf8::View file)
 {
-    return compareIgnoringCase(file.c_str(), (*GameText)[GENERAL_TEXT_AUTOSAVE_NAME], 8) == 0;
+    return compareIgnoringCase(file, (*GameText)[GENERAL_TEXT_AUTOSAVE_NAME], 8) == 0;
 }
 
 // For each game its lines and the size of its picture, then the picture.
@@ -64,7 +64,7 @@ std::string packed(const std::vector<TLastGame>& games)
     std::string data = MARK;
     data += '\n';
     for (const TLastGame& game : games) {
-        data += game.file + '\n' + game.title + '\n' + std::to_string(game.month) + '\n'
+        data += game.file.bytes() + '\n' + game.title.bytes() + '\n' + std::to_string(game.month) + '\n'
             + std::to_string(game.day) + '\n' + std::to_string(game.picture.size()) + '\n';
         data += game.picture;
     }
@@ -78,6 +78,15 @@ bool takeLine(const std::string& data, size_t& at, std::string& line)
         return false;
     line = data.substr(at, end - at);
     at = end + 1;
+    return true;
+}
+
+bool takeLine(const std::string& data, size_t& at, utf8::Text& line)
+{
+    std::string bytes;
+    if (!takeLine(data, at, bytes))
+        return false;
+    line = utf8::Text::fromBytes(bytes);
     return true;
 }
 
@@ -112,10 +121,10 @@ std::vector<TLastGame> unpacked(const std::string& data)
     return games;
 }
 
-std::string readFile(const std::string& path)
+std::string readFile(utf8::View path)
 {
     std::string data;
-    if (FILE* const file = platform::openFile(path.c_str(), "rb")) {
+    if (FILE* const file = platform::openFile(path, "rb")) {
         char part[4096];
         while (const size_t count = fread(part, 1, sizeof(part), file))
             data.append(part, count);
@@ -131,31 +140,31 @@ std::vector<TLastGame> noted()
     games.erase(std::remove_if(games.begin(), games.end(),
                                [](const TLastGame& game) {
                                    return game.file.empty()
-                                       || !platform::fileExists(pathOf(game.file).c_str());
+                                       || !platform::fileExists(pathOf(game.file));
                                }),
                 games.end());
     return games;
 }
 
 // The saved games of one player, the newest first.
-std::vector<std::string> savedGames()
+std::vector<utf8::Text> savedGames()
 {
-    std::vector<std::pair<i32, std::string>> files;
-    for (const char* pattern : { "*.gm1", "*.cgm", "*.tgm" }) {
+    std::vector<std::pair<i32, utf8::Text>> files;
+    for (const utf8::View pattern : { utf8::View("*.gm1"), utf8::View("*.cgm"), utf8::View("*.tgm") }) {
         platform::FoundFile found;
-        const intptr_t search = platform::findFirst(pathOf(pattern).c_str(), &found);
+        const intptr_t search = platform::findFirst(pathOf(pattern), &found);
         if (search == -1)
             continue;
         do
-            files.push_back(std::make_pair(found.time_write, std::string(found.name)));
+            files.push_back(std::make_pair(found.time_write, found.name));
         while (platform::findNext(search, &found));
         platform::closeFind(search);
     }
     std::stable_sort(files.begin(), files.end(),
-                     [](const std::pair<i32, std::string>& one,
-                        const std::pair<i32, std::string>& other) { return one.first > other.first; });
-    std::vector<std::string> names;
-    for (const std::pair<i32, std::string>& file : files)
+                     [](const std::pair<i32, utf8::Text>& one,
+                        const std::pair<i32, utf8::Text>& other) { return one.first > other.first; });
+    std::vector<utf8::Text> names;
+    for (const std::pair<i32, utf8::Text>& file : files)
         names.push_back(file.second);
     return names;
 }
@@ -165,7 +174,7 @@ std::vector<std::string> savedGames()
 std::vector<TLastGame> Read(size_t most)
 {
     std::vector<TLastGame> all = noted();
-    for (const std::string& file : savedGames()) {
+    for (const utf8::Text& file : savedGames()) {
         if (std::any_of(all.begin(), all.end(),
                         [&](const TLastGame& game) { return isSameFile(game.file, file); }))
             continue;
@@ -234,18 +243,19 @@ void TakeLastPicture()
     TakePicture();
 }
 
-void Note(const char* file)
+void Note(utf8::View file)
 {
     if (gbRemoteOn || (!gbInCampaign && !gpGame->is_tutorial && giNumHumanPlayers != 1))
         return;
     TakePicture();
     TLastGame game;
     game.file = file;
-    game.title = gpGame->sMapHeader.Name.original();
-    for (char& letter : game.title) {
+    std::string title = gpGame->sMapHeader.Name.original().bytes();
+    for (char& letter : title) {
         if (letter == '\n' || letter == '\r')
             letter = ' ';
     }
+    game.title = utf8::Text::fromBytes(title);
     game.month = gpGame->month;
     game.day = (gpGame->week - 1) * DAYS_PER_WEEK + gpGame->day;
     game.picture = g_picture;

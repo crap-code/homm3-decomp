@@ -12,6 +12,7 @@ textimport::Map mapImporter(const TMapOfText& map);
 // A map of a list, of which only the header is read.
 struct TListedMap {
     TMapOfText map;
+    textimport::Map (*importer)(const TMapOfText& map);  // mapImporter
     bool imported = false;  // its header has a text that is not in ASCII
 };
 
@@ -26,7 +27,7 @@ struct TMapInput {
     {
         if (listed && !language::maptext::isAscii(bytes)) {
             listed->imported = true;
-            return mapImporter(listed->map).decode(std::move(bytes));
+            return listed->importer(listed->map).decode(std::move(bytes));
         }
         return text.decode(std::move(bytes));
     }

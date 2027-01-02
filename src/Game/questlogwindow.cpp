@@ -144,7 +144,7 @@ static void showPictures(const std::vector<i32>& quests, i32 player)
     const bool overMap = gpAdvManager && gpAdvManager->advWindow
         && gpWindowManager->IsTopWindow(gpAdvManager->advWindow) && gpCurPlayer->IsLocalHuman();
     i32 object;
-    std::string text;
+    utf8::Text text;
     {
         TQuestPicturesWindow log(quests, player, overMap);
         log.DoModal(false);
@@ -152,7 +152,7 @@ static void showPictures(const std::vector<i32>& quests, i32 player)
         text = log.ChosenText();
     }
     if (object >= 0)
-        gpAdvManager->ShowObject(object, text.c_str());
+        gpAdvManager->ShowObject(object, text);
 }
 
 // Collect the player's visible quests in map order, huts before guards.

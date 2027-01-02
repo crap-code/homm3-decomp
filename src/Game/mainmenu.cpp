@@ -125,12 +125,12 @@ public:
             y += last_game::PICTURE_HEIGHT + 6;
         }
         const i32 titleHeight = LINE * titleLines(m_game);
-        smallFont->DrawBoundedString(m_game.title.c_str(), &canvas, left + 4, y, PANEL_WIDTH - 8,
+        smallFont->DrawBoundedString(m_game.title, &canvas, left + 4, y, PANEL_WIDTH - 8,
                                      titleHeight, font::WHITE, font::CENTER_JUSTIFIED);
         y += titleHeight + 2;
         if (m_game.month)
             smallFont->DrawBoundedString(
-                format_string(language::Tr("menu.continue.date"), m_game.month, m_game.day).c_str(),
+                language::FormatText(language::Tr("menu.continue.date"), m_game.month, m_game.day),
                 &canvas, left + 4, y, PANEL_WIDTH - 8, LINE, font::WHITE, font::CENTER_JUSTIFIED);
     }
 
@@ -149,7 +149,7 @@ public:
 private:
     static i32 titleLines(const last_game::TLastGame& game)
     {
-        return smallFont->LineLength(game.title.c_str(), PANEL_WIDTH - 8) > 1 ? 2 : 1;
+        return smallFont->LineLength(game.title, PANEL_WIDTH - 8) > 1 ? 2 : 1;
     }
 
     // 0 for none, and another number for each look.
@@ -162,7 +162,7 @@ private:
 
     void drawHeading(Bitmap16Bit& canvas, i32 left, i32 y, bool bright) const
     {
-        const char* const title = language::Tr("menu.continue");
+        const utf8::View title = language::Tr("menu.continue");
         const i32 titleWidth = medFont->get_string_width(title);
         const i32 sign = m_sign ? hint_line::SignWidth(platform::Button::Side) + 4 : 0;
         i32 x = left + (PANEL_WIDTH - titleWidth - sign) / 2;
@@ -222,9 +222,9 @@ void TMainMenu::MarginsChanged()
     }
 }
 
-std::string TMainMenu::ChosenGame() const
+utf8::Text TMainMenu::ChosenGame() const
 {
-    return m_chosenGame < m_lastGames.size() ? m_lastGames[m_chosenGame].file : std::string();
+    return m_chosenGame < m_lastGames.size() ? m_lastGames[m_chosenGame].file : utf8::Text();
 }
 
 TMainMenu::TMainMenu()

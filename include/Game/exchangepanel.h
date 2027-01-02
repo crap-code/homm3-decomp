@@ -1,6 +1,7 @@
 #ifndef HOMM3_EXCHANGEPANEL_H
 #define HOMM3_EXCHANGEPANEL_H
 
+#include "Platform/Utf8.h"
 #include <vector>
 
 #include "border.h"
@@ -35,7 +36,7 @@ enum { PANEL_X = 328, PANEL_Y = 190, PANEL_WIDTH = 144, PANEL_HEIGHT = 282 };
 // The bare leather in place of the arrows, from the same picture beside them.
 class TBarePatch : public border {
 public:
-    explicit TBarePatch(const char* image);
+    explicit TBarePatch(utf8::View image);
     virtual ~TBarePatch();
     virtual void Draw() const;
 

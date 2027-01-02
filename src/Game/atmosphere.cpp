@@ -10,11 +10,9 @@
 #include <memory>
 #include <vector>
 
-#include "Platform/File.h"
-#include "Platform/Folder.h"
 #include "Platform/Overlay.h"
-#include "Platform/Settings.h"
 
+#include "GameSettings.h"
 #include "additions.h"
 #include "adventuremapwindow.h"
 #include "advmgr.h"
@@ -39,14 +37,6 @@
 
 namespace atmosphere {
 
-namespace {
-
-// Beside the game's other settings (Platform/Settings.h).
-const char SETTINGS_KEY[] =
-    "SOFTWARE\\New World Computing\\Heroes of Might and Magic\xae III\\1.0\\Atmosphere";
-// Where versions before had them. It is taken over once.
-const char OLD_FILE[] = ".\\atmosphere.ini";
-
 const AtmosphereConfig DEFAULTS = {
     1, 1, 1,
     1, 0.20f, 0.8f, 1, 1, 0.8f,
@@ -55,13 +45,7 @@ const AtmosphereConfig DEFAULTS = {
     0, 0.35f, 1.3f, 0.08f
 };
 
-struct TSetting {
-    const char* name;
-    float AtmosphereConfig::*value;
-    float largest;
-};
-
-const TSetting g_settings[] = {
+const TSetting SETTINGS[SETTING_COUNT] = {
     { "on_map", &AtmosphereConfig::onMap, 1 },
     { "in_towns", &AtmosphereConfig::inTowns, 1 },
     { "in_battles", &AtmosphereConfig::inBattles, 1 },
@@ -99,6 +83,8 @@ const TSetting g_settings[] = {
     { "town_light", &AtmosphereConfig::townLight, 2 },
     { "town_rays", &AtmosphereConfig::townRays, 0.5f }
 };
+
+namespace {
 
 // The strengths of a group at the lowest and the highest level. In the middle
 // they are the DEFAULTS, and off they are 0.
@@ -199,67 +185,10 @@ float AtmosphereConfig::*switchOf(EAtmosphereView place)
 // False if they could not be saved.
 bool saveAll()
 {
-    platform::Settings key;
-    if (!platform::createSettings(SETTINGS_KEY, &key))
-        return false;
-    for (const TSetting& setting : g_settings) {
-        char text[32];
-        const i32 length = snprintf(text, sizeof(text), "%g",
-                                    static_cast<double>(g_chosen.*setting.value));
-        platform::writeText(key, setting.name, text, length);
-    }
-    return platform::closeSettings(key);
-}
-
-void take(AtmosphereConfig& read, const TSetting& setting, float value)
-{
-    if (value >= 0)
-        read.*setting.value = std::min(value, setting.largest);
-}
-
-// A file of before the rays has the other lights only: they get the level of
-// those, and the player's choice stays what it was.
-void addRays(AtmosphereConfig& read)
-{
-    for (i32 level = LEVEL_OFF; level < LEVEL_COUNT; ++level) {
-        bool same = true;
-        float rays = 0;
-        for (const TGroupSetting& setting : g_groupSettings) {
-            if (setting.group != GROUP_LIGHTS)
-                continue;
-            if (setting.value == &AtmosphereConfig::battleRays)
-                rays = strengthAt(setting, level);
-            else if (fabs(read.*setting.value - strengthAt(setting, level)) > 0.0005)
-                same = false;
-        }
-        if (same)
-            read.battleRays = rays;
-    }
-}
-
-bool readOldFile(AtmosphereConfig& read)
-{
-    FILE* const file = platform::openFile(OLD_FILE, "r");
-    if (!file)
-        return false;
-    bool hasRays = false;
-    char line[256];
-    while (fgets(line, sizeof(line), file)) {
-        char name[64];
-        float value;
-        if (sscanf(line, " %63[a-z_] = %f", name, &value) != 2)
-            continue;
-        for (const TSetting& setting : g_settings) {
-            if (strcmp(setting.name, name))
-                continue;
-            take(read, setting, value);
-            hasRays = hasRays || setting.value == &AtmosphereConfig::battleRays;
-        }
-    }
-    fclose(file);
-    if (!hasRays)
-        addRays(read);
-    return true;
+    GameSettings& settings = gameSettings();
+    for (i32 i = 0; i < SETTING_COUNT; ++i)
+        settings.atmosphereStrengths[i].set(g_chosen.*SETTINGS[i].value);
+    return settings.save();
 }
 
 void readAll()
@@ -267,27 +196,10 @@ void readAll()
     if (g_isRead)
         return;
     g_isRead = true;
-    // Opening a file may show the last picture: the strengths change at once.
     AtmosphereConfig read = DEFAULTS;
-    platform::Settings key;
-    if (platform::openSettingsToRead(SETTINGS_KEY, &key)) {
-        for (const TSetting& setting : g_settings) {
-            char text[32];
-            u32 size = sizeof(text);
-            float value;
-            if (platform::settingIsText(key, setting.name)
-                && platform::readSetting(key, setting.name, text, &size)
-                && sscanf(text, "%f", &value) == 1)
-                take(read, setting, value);
-        }
-        platform::closeSettings(key);
-        choose(read);
-        return;
-    }
-    const bool isOld = readOldFile(read);
+    for (i32 i = 0; i < SETTING_COUNT; ++i)
+        read.*SETTINGS[i].value = gameSettings().atmosphereStrengths[i].get();
     choose(read);
-    if (saveAll() && isOld)
-        platform::deleteFile(OLD_FILE);
 }
 
 // The painter may be called at any time, in the middle of the game's work. It

@@ -81,7 +81,7 @@ TItemPicture TItemPicture::between(const Bitmap16Bit& black, const Bitmap16Bit& 
     return made;
 }
 
-TItemPicture TItemPicture::OfIcon(const char* name, i32 frame)
+TItemPicture TItemPicture::OfIcon(utf8::View name, i32 frame)
 {
     CSprite* const sprite = ResourceManager::GetSprite(name);
     if (!sprite)
@@ -109,7 +109,7 @@ TItemPicture TItemPicture::OfObject(const CSprite& sprite, i32 frame)
     return between(pair.black, pair.white);
 }
 
-TItemPicture TItemPicture::OfBitmap(const char* name)
+TItemPicture TItemPicture::OfBitmap(utf8::View name)
 {
     Bitmap816* const bitmap = ResourceManager::GetBitmap816(name);
     if (!bitmap)

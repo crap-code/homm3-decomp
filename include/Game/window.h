@@ -151,7 +151,7 @@ public:
 protected:
     // The window has the outline of its background picture, which is as large. No
     // widget may stand where that is clear.
-    void SetShape(const char* picture);
+    void SetShape(utf8::View picture);
     void delete_widgets();
     virtual void AddWidgetsToMessageStream();
 

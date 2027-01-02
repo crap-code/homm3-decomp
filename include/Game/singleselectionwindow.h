@@ -627,7 +627,7 @@ public:
     TArrowButtons m_arrowButtons;
 
     // With onlyFile the list has that one file.
-    TSingleSelectionWindow(i32 gameMode, const char* onlyFile = NULL);
+    TSingleSelectionWindow(i32 gameMode, utf8::View onlyFile = NULL);
     // Begins the game of onlyFile, and the window need not be shown. False if
     // it cannot, after the player was told.
     bool BeginOnlyGame();
@@ -672,7 +672,7 @@ public:
     void update_import_button();
     void next_import();
     bool OnBeginGame();
-    const char* m_onlyFile;
+    utf8::Text m_onlyFile;
     void OnPlayerPosClick(i32 pos);
     i32 GetThisPlayerGamePos();
     void SetDifficultyHiLite();

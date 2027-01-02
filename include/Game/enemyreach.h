@@ -1,6 +1,7 @@
 #ifndef HOMM3_ENEMYREACH_H
 #define HOMM3_ENEMYREACH_H
 
+#include "Platform/Utf8.h"
 #include "fixed_ints.h"
 
 class army;
@@ -31,7 +32,7 @@ void Find(const army& stack, i32 viewer, u8* marks);
 void Draw(Bitmap16Bit& target, const u8* marks, const Bitmap816& shape);
 
 // "13 Peasants, speed 3"
-void Describe(const army& stack, char* text);
+void Describe(const army& stack, utf8::Text& text);
 
 }
 

@@ -618,7 +618,7 @@ static i32 DoSinglePlayerWindow();
 static i32 DoMultiPlayerWindow();
 static i32 DoLoadGame();
 static i32 PickLoadGame();
-static bool DoContinue(const std::string& file);
+static bool DoContinue(const utf8::Text& file);
 
 // Cancelling the brief returns to the chooser. Cancelling the chooser
 // leaves the campaign. Each window closes before the next one opens.
@@ -736,7 +736,7 @@ i32 oldmain()
     gpMouseManager->ShowPointer(false);
 
     i32 done = 0;
-    std::string lastGame;
+    utf8::Text lastGame;
     while (!done) {
         // Cancelling setup returns here without testing done. The game-over
         // path goes back through the test.
@@ -1365,9 +1365,9 @@ static i32 DoLoadGame()
 
 // What the player would reach through Load Game, the kind of the game and its
 // row of the list.
-static bool DoContinue(const std::string& file)
+static bool DoContinue(const utf8::Text& file)
 {
-    const std::string kind = file.substr(std::min(file.rfind('.'), file.size()));
+    const utf8::Text kind = file.substr(std::min(file.rfind('.'), file.size()));
     gbInSetupDialog = 1;
     iMPExtendedType = MP_TYPE_RESET;
     iMPBaseType = MP_TYPE_RESET;
@@ -1377,15 +1377,15 @@ static bool DoContinue(const std::string& file)
     giSetupGameType = 1;
     // The window asks the running campaign for its scenario, and none runs yet:
     // it learns the kind from dialogReturn, and the flag follows the loading.
-    const bool campaign = compareIgnoringCase(kind.c_str(), ".cgm") == 0;
+    const bool campaign = compareIgnoringCase(kind, ".cgm") == 0;
     gbInCampaign = false;
-    gpGame->is_tutorial = compareIgnoringCase(kind.c_str(), ".tgm") == 0;
+    gpGame->is_tutorial = compareIgnoringCase(kind, ".tgm") == 0;
     gpWindowManager->dialogReturn =
         campaign ? TGameTypeWindow::CAMPAIGN_ID : TGameTypeWindow::SINGLE_ID;
     VideoPause();
     bool begun;
     {
-        TSingleSelectionWindow window(SINGLE_SELECTION_LOAD_GAME, file.c_str());
+        TSingleSelectionWindow window(SINGLE_SELECTION_LOAD_GAME, file);
         begun = window.BeginOnlyGame();
     }
     gbInSetupDialog = 0;

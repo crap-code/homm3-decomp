@@ -55,7 +55,7 @@ public:
     void DoModal();
 
     // Which game Continue opens, for the window that comes after the menu.
-    std::string ChosenGame() const;
+    utf8::Text ChosenGame() const;
 
     friend i32 MainMenuHandler(message& msg);
 

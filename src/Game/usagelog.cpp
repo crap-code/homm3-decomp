@@ -4,6 +4,7 @@
 #include "Platform/Gamepad.h"
 #include "Platform/Time.h"
 
+#include "GameSettings.h"
 #include "focusitems.h"
 #include "game.h"
 #include "mainmenu.h"
@@ -27,8 +28,7 @@ namespace usage_log {
 
 namespace {
 
-const char* const SETTING = "Usage Log";
-const char* const FILE_NAME = ".\\usage.log";
+const utf8::View FILE_NAME = ".\\usage.log";
 
 bool g_isOn = false;
 std::string g_waiting;
@@ -126,15 +126,13 @@ void noteClick(const char* button, const heroWindow* window, const platform::Inp
 
 }
 
-void Start(platform::Settings key)
+void Start(const GameSettings& settings)
 {
     static bool s_asked = false;
-    i32 wanted = 0;
-    u32 size = sizeof(wanted);
-    if (s_asked || !platform::readSetting(key, SETTING, &wanted, &size))
+    if (s_asked)
         return;
     s_asked = true;
-    g_isOn = wanted == 1;
+    g_isOn = settings.usageLog.get();
     if (g_isOn)
         write("start %lld", static_cast<long long>(platform::currentTime()));
 }

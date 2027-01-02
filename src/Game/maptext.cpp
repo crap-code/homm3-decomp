@@ -494,13 +494,6 @@ bool bringsNoTexts(const TMapOfText& map)
     return !mayBring;
 }
 
-bool isAscii(std::string_view text)
-{
-    for (const char c : text)
-        if (c & 0x80)
-            return false;
-    return true;
-}
 TShownMap& shownMap(const TMapOfText& map)
 {
     TShownMap*& shown = g_shownMaps[keyOf(map)];

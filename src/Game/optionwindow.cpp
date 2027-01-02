@@ -22,7 +22,7 @@
 namespace {
 
 // The picture that gives the parts.
-const char* const PICTURE = "SysOpBck.pcx";
+const utf8::View PICTURE = "SysOpBck.pcx";
 const i32 PICTURE_HEIGHT = 487;
 const i32 BOTTOM_EDGE = 24;
 // With the ornaments of the lower corners.
@@ -50,7 +50,7 @@ i32 TOptionWindow::lineTop() const
 
 // The frame and the title of System Options around plain leather. The frame has
 // the player's color once there is a player.
-void TOptionWindow::addBackground(const char* title)
+void TOptionWindow::addBackground(utf8::View title)
 {
     const i32 edgeTop = height - BOTTOM_EDGE;
     bitmapBorder* const top = new bitmapBorder(0, 0, WIDTH, edgeTop, NO_WIDGET_ID, PICTURE,
@@ -88,7 +88,7 @@ void TOptionWindow::addUprightLine(i32 top)
 }
 
 // The dark box of the window's title, as small as its corners allow.
-void TOptionWindow::addSection(i32 x, i32 y, i32 width, const char* heading)
+void TOptionWindow::addSection(i32 x, i32 y, i32 width, utf8::View heading)
 {
     const i32 TITLE_TOP = 18;
     const i32 TITLE_BOTTOM = 47;
@@ -107,10 +107,10 @@ void TOptionWindow::addSection(i32 x, i32 y, i32 width, const char* heading)
                                      font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
 }
 
-void TOptionWindow::addGroup(i32 x, i32 y, const char* heading, i32 firstID,
-                             const char* const* texts, i32 count, const i32* widths)
+void TOptionWindow::addGroup(i32 x, i32 y, utf8::View heading, i32 firstID,
+                             const utf8::View* texts, i32 count, const i32* widths)
 {
-    static const char* const speeds[] = { "sysopb9.def", "sysob10.def", "sysob11.def" };
+    static const utf8::View speeds[] = { "sysopb9.def", "sysob10.def", "sysob11.def" };
     const i32 HEIGHT = TOptionButton::CHOICE_HEIGHT;
     const i32 GAP = 2;
     const i32 ROOM = 3 * TOptionButton::CHOICE_WIDTH + 2 * GAP;
@@ -139,7 +139,7 @@ void TOptionWindow::addGroup(i32 x, i32 y, const char* heading, i32 firstID,
     }
 }
 
-void TOptionWindow::addCheck(i32 x, i32 y, i32 id, const char* text)
+void TOptionWindow::addCheck(i32 x, i32 y, i32 id, utf8::View text)
 {
     const i32 INDENT = 4;
     const i32 TEXT = INDENT + 36;
@@ -153,7 +153,7 @@ void TOptionWindow::showCheck(i32 id, bool on)
     GetWidget(id)->send_message(widget::WIDGET_SET_ICON_FRAME, on);
 }
 
-void TOptionWindow::addButtons(i32 firstID, const char* firstText, i32 firstKey)
+void TOptionWindow::addButtons(i32 firstID, utf8::View firstText, i32 firstKey)
 {
     const i32 top = lineTop() + 13;
     const i32 GOLD_WIDTH = TOptionButton::GOLD_WIDTH;
@@ -202,7 +202,7 @@ i32 TOptionWindow::WindowHandler(message& msg)
     PollSound();
     if (msg.qualifier & MESSAGE_MODIFIER_RIGHT) {
         if (msg.codeX == widget::WIDGET_SELECT || msg.codeX == widget::WIDGET_RIGHT_SELECT) {
-            if (const char* help = helpOf(msg.codeY))
+            if (utf8::View help = helpOf(msg.codeY))
                 NormalDialog(help, NORMAL_DIALOG_POPUP);
         }
         return MESSAGE_DISPATCH_CONSUME;

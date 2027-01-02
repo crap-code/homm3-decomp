@@ -3,6 +3,7 @@
 #include "Platform/Gamepad.h"
 #include "Platform/Window.h"
 
+#include "GameSettings.h"
 #include "advmgr.h"
 #include "atmosphere.h"
 #include "winmgr.h"
@@ -11,30 +12,27 @@ TAdditions gAdditions = DefaultAdditions();
 
 namespace {
 
-struct TSetting {
-    const char* name;
-    i32 TAdditions::*value;
-    i32 largest;
-};
-
-const TSetting g_settings[] = {
-    { "Wide Screen", &TAdditions::wideScreen, 1 },
-    { "Soft Shadows", &TAdditions::softShadows, 1 },
-    { "Atmosphere", &TAdditions::atmosphere, 1 },
-    { "Smooth Map", &TAdditions::smoothMap, 1 },
-    { "Free Map Scroll", &TAdditions::freeScroll, 1 },
-    { "Autosave Turn Start", &TAdditions::autosaveStart, AUTOSAVE_AT_START },
-    { "Smooth Battle", &TAdditions::smoothBattle, 1 },
-    { "Show Turn Order", &TAdditions::turnOrder, 1 },
-    { "Show Estimated Kills", &TAdditions::killsInEstimate, 1 },
-    { "Show Enemy Movement", &TAdditions::enemyReach, 1 },
-    { "Button Hints", &TAdditions::buttonHints, HINTS_ON_BUTTONS },
-    { "Quest Log Pictures", &TAdditions::questPictures, 1 },
-    { "Exchange Buttons", &TAdditions::exchangeButtons, 1 },
-    { "Recruit in Castle", &TAdditions::castleRecruiting, 1 },
-    { "Rumble", &TAdditions::rumble, RUMBLE_FULL },
-    { "Pointer Speed", &TAdditions::pointerSpeed, POINTER_SPEED_FAST }
-};
+// Each setting with its value in the game, which has switches as integers.
+template<class Settings, class Additions, class Visit>
+void each(Settings& settings, Additions& additions, Visit visit)
+{
+    visit(settings.wideScreen, additions.wideScreen);
+    visit(settings.softShadows, additions.softShadows);
+    visit(settings.atmosphere, additions.atmosphere);
+    visit(settings.smoothMap, additions.smoothMap);
+    visit(settings.freeMapScroll, additions.freeScroll);
+    visit(settings.autosaveTurnStart, additions.autosaveStart);
+    visit(settings.smoothBattle, additions.smoothBattle);
+    visit(settings.turnOrder, additions.turnOrder);
+    visit(settings.estimatedKills, additions.killsInEstimate);
+    visit(settings.enemyMovement, additions.enemyReach);
+    visit(settings.buttonHints, additions.buttonHints);
+    visit(settings.questLogPictures, additions.questPictures);
+    visit(settings.exchangeButtons, additions.exchangeButtons);
+    visit(settings.recruitInCastle, additions.castleRecruiting);
+    visit(settings.rumble, additions.rumble);
+    visit(settings.pointerSpeed, additions.pointerSpeed);
+}
 
 // What the platform has to know.
 void tellPlatform()
@@ -46,32 +44,6 @@ void tellPlatform()
 
 }
 
-TAdditions DefaultAdditions()
-{
-    TAdditions additions = OriginalAdditions();
-    additions.wideScreen = HOMM3_WIDE_SCREEN;
-    additions.softShadows = HOMM3_DIALOG_EFFECTS;
-    additions.atmosphere = HOMM3_ATMOSPHERE;
-    additions.smoothMap = HOMM3_SMOOTH_MAP;
-    additions.freeScroll = HOMM3_FREE_MAP_SCROLL;
-    additions.autosaveStart = HOMM3_CONSOLE_DEFAULTS ? AUTOSAVE_AT_BOTH : AUTOSAVE_AT_END;
-    additions.smoothBattle = HOMM3_SMOOTH_BATTLE;
-    additions.enemyReach = 1;
-    additions.buttonHints = HINTS_IN_LINE;
-    additions.questPictures = 1;
-    additions.exchangeButtons = 1;
-    additions.castleRecruiting = 1;
-    additions.rumble = RUMBLE_LIGHT;
-    return additions;
-}
-
-TAdditions OriginalAdditions()
-{
-    TAdditions additions = TAdditions();
-    additions.pointerSpeed = POINTER_SPEED_NORMAL;
-    return additions;
-}
-
 TAdditions WithBattleOf(TAdditions additions, const TAdditions& others)
 {
     additions.smoothBattle = others.smoothBattle;
@@ -81,23 +53,17 @@ TAdditions WithBattleOf(TAdditions additions, const TAdditions& others)
     return additions;
 }
 
-void ReadAdditions(platform::Settings key)
+void ReadAdditions(const GameSettings& settings)
 {
-    gAdditions = DefaultAdditions();
-    for (const TSetting& setting : g_settings) {
-        i32 value;
-        u32 size = sizeof(value);
-        if (platform::readSetting(key, setting.name, &value, &size) && value >= 0
-            && value <= setting.largest)
-            gAdditions.*setting.value = value;
-    }
+    each(settings, gAdditions, [](const auto& option, i32& value) { value = option.get(); });
     tellPlatform();
 }
 
-void WriteAdditions(platform::Settings key)
+void WriteAdditions(GameSettings& settings)
 {
-    for (const TSetting& setting : g_settings)
-        platform::writeNumber(key, setting.name, &(gAdditions.*setting.value));
+    each(settings, gAdditions, [](auto& option, i32 value) {
+        option.set(static_cast<decltype(option.get())>(value));
+    });
 }
 
 void SetAdditions(const TAdditions& additions)

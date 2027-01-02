@@ -69,7 +69,7 @@ TResourceDisplay::TResourceDisplay(heroWindow* parent, bool is_small, bool is_wi
     } else {
         BackgroundWidget = new bitmapBorder(
             0, 0, 794 + added, 22, BACKGROUND_ID,
-            is_wide ? ResourceManager::ScreenWideName("aresbar.pcx").c_str() : "aresbar.pcx", widget::BITMAP_BORDER);
+            is_wide ? ResourceManager::ScreenWideName("aresbar.pcx") : utf8::Text("aresbar.pcx"), widget::BITMAP_BORDER);
     }
 
     BackgroundWidget->SetPlayerPaletteColors(

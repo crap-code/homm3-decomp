@@ -90,7 +90,7 @@ bool isLocal(i32 side)
 }
 
 // Who acts now. Two players at one computer are told apart by their names.
-const char* headingOf(i32 side)
+utf8::View headingOf(i32 side)
 {
     if (isLocal(COMBAT_ATTACKER) && isLocal(COMBAT_DEFENDER))
         return gpGame->player[gpCombatManager->iPlayer[side]].GetName();
@@ -101,8 +101,7 @@ const char* headingOf(i32 side)
 void drawRound(Bitmap16Bit& canvas, i32 left, i32 y, i32 width, i32 round)
 {
     const i32 GAP = 5;
-    char text[64];
-    snprintf(text, sizeof(text), language::Tr("battle.round"), round);
+    const utf8::Text text = language::FormatText(language::Tr("battle.round"), round);
     smallFont->DrawBoundedString(text, &canvas, left, y, width, 16, font::HEADING,
                                  font::CENTER_JUSTIFIED);
     const i32 line = (width - smallFont->LineWidth(text)) / 2 - GAP;
@@ -149,9 +148,7 @@ void drawOrder(const TShownOrder& shown)
         canvas.FrameRect(x - 1, y - 1, PORTRAIT_WIDTH + 2, PORTRAIT_HEIGHT + 2, frame);
         canvas.FillRect(defends ? x + PORTRAIT_WIDTH + 1 : x - 1 - BAND, y - 1, BAND,
                         PORTRAIT_HEIGHT + 2, colorOf(order[i].side));
-        char count[16];
-        snprintf(count, sizeof(count), "%d", order[i].count);
-        smallFont->DrawBoundedString(count, &canvas, x, y + PORTRAIT_HEIGHT - 16,
+        smallFont->DrawBoundedString(utf8::Text::number(order[i].count), &canvas, x, y + PORTRAIT_HEIGHT - 16,
                                      PORTRAIT_WIDTH - 3, 16, font::WHITE, font::RIGHT_JUSTIFIED);
     }
     ResourceManager::Dispose(portraits);

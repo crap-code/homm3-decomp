@@ -1,6 +1,7 @@
 #ifndef HOMM3_ATMOSPHEREWINDOW_H
 #define HOMM3_ATMOSPHEREWINDOW_H
 
+#include "Platform/Utf8.h"
 #include "fixed_ints.h"
 #include "optionwindow.h"
 
@@ -18,7 +19,7 @@ public:
 protected:
     virtual void showAll();
     virtual bool choose(i32 id);
-    virtual const char* helpOf(i32 id) const;
+    virtual utf8::View helpOf(i32 id) const;
     virtual bool isSilent(i32 id) const;
 };
 

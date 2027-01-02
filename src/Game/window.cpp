@@ -224,7 +224,7 @@ i32 heroWindow::Open(i32 newPriority, bool update)
     return 0;
 }
 
-void heroWindow::SetShape(const char* picture)
+void heroWindow::SetShape(utf8::View picture)
 {
     Bitmap816* const shape = ResourceManager::GetBitmap816(picture);
     if (!shape)

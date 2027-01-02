@@ -22,8 +22,8 @@ const i32 FIRST_GROUP = 276;
 struct TCheck {
     bool right;
     i32 row;
-    const char* text;
-    const char* help;
+    utf8::View text;
+    utf8::View help;
     i32 TAdditions::*value;  // NULL for the opening movies
 };
 
@@ -95,7 +95,7 @@ TMoreOptionsWindow::TMoreOptionsWindow() : TOptionWindow(WINDOW_HEIGHT), m_custo
     addSection(LEFT, LOWER_SECTION, COLUMN_WIDTH, language::Tr("options.adventure_map"));
     addSection(RIGHT, LOWER_SECTION, COLUMN_WIDTH, language::Tr("options.controller"));
 
-    const char* const looks[ATMOSPHERE_CHOICES] = {
+    const utf8::View looks[ATMOSPHERE_CHOICES] = {
         language::Tr("options.off"), language::Tr("options.atmosphere.subtle"),
         language::Tr("options.atmosphere.normal"), language::Tr("options.atmosphere.vivid"),
         language::Tr("options.atmosphere.custom")
@@ -115,10 +115,10 @@ TMoreOptionsWindow::TMoreOptionsWindow() : TOptionWindow(WINDOW_HEIGHT), m_custo
         left += width + 2;
     }
 
-    const char* const map[] = { language::Tr("options.off"), language::Tr("options.on"),
+    const utf8::View map[] = { language::Tr("options.off"), language::Tr("options.on"),
                                 language::Tr("options.smooth_map.free") };
     addGroup(LEFT, FIRST_GROUP, language::Tr("options.smooth_map"), MAP_FIRST_ID, map);
-    const char* const autosave[] = { language::Tr("options.off"),
+    const utf8::View autosave[] = { language::Tr("options.off"),
                                      language::Tr("options.autosave.start"),
                                      language::Tr("options.autosave.end"),
                                      language::Tr("options.autosave.both") };
@@ -127,12 +127,12 @@ TMoreOptionsWindow::TMoreOptionsWindow() : TOptionWindow(WINDOW_HEIGHT), m_custo
              AUTOSAVE_FIRST_ID, autosave, AUTOSAVE_CHOICES, AUTOSAVE_WIDTHS);
     addGroup(RIGHT, FIRST_GROUP, language::Tr("options.pointer_speed"), POINTER_SPEED_FIRST_ID,
              NULL);
-    const char* const rumble[] = { language::Tr("options.off"),
+    const utf8::View rumble[] = { language::Tr("options.off"),
                                    language::Tr("options.rumble.low"),
                                    language::Tr("options.rumble.high") };
     addGroup(RIGHT, FIRST_GROUP + GROUP_STEP, language::Tr("options.rumble"), RUMBLE_FIRST_ID,
              rumble);
-    const char* const hints[] = { language::Tr("options.off"),
+    const utf8::View hints[] = { language::Tr("options.off"),
                                   language::Tr("options.button_hints.line"),
                                   language::Tr("options.button_hints.buttons") };
     const i32 HINTS_WIDTHS[] = { 44, 54, 88 };
@@ -224,7 +224,7 @@ bool TMoreOptionsWindow::choose(i32 id)
     return true;
 }
 
-const char* TMoreOptionsWindow::helpOf(i32 id) const
+utf8::View TMoreOptionsWindow::helpOf(i32 id) const
 {
     if (id >= CHECK_FIRST_ID && id < CHECK_FIRST_ID + CHECK_COUNT)
         return language::Tr(g_checks[id - CHECK_FIRST_ID].help);

@@ -24,7 +24,7 @@ static TCombatOptionsWindow* g_combatOptionsScreen;
 
 namespace {
 
-const char* const PICTURE = "comopbck.pcx";
+const utf8::View PICTURE = "comopbck.pcx";
 const i32 WINDOW_WIDTH = 481;
 const i32 PICTURE_HEIGHT = 431;
 // What the window is taller than its picture.
@@ -40,8 +40,8 @@ const i32 KILLS_CHECK = 343;
 struct TAdditionCheck {
     i32 x;
     i32 y;
-    const char* text;
-    const char* help;
+    utf8::View text;
+    utf8::View help;
     i32 TAdditions::*value;
 };
 

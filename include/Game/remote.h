@@ -232,7 +232,7 @@ public:
     // Return leaves an empty line open, so that one closes like a cancelled one.
     virtual void OnWholeText(bool accepted)
     {
-        if (accepted && Text.length() > 0)
+        if (accepted && !Text.empty())
             OnEnter(message());
         else
             OnEscape(message());

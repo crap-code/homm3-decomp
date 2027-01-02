@@ -291,7 +291,7 @@ private:
     void ShowExchange();
     void OfferAssembly(i32 side, const exchange::TSlots& filled);
     void SayNoRoom(i32 side, TArtifact artifact);
-    void SetPanelText(i32 id);
+    void SetPanelText(i32 id, utf8::Text& text) const;
 public:
     void Update();
     void HandleHeroUpdateMsg(CNetMsg* pNetMsg);

@@ -1,6 +1,7 @@
 #ifndef HOMM3_CASTLEPANEL_H
 #define HOMM3_CASTLEPANEL_H
 
+#include "Platform/Utf8.h"
 #include <string>
 #include <vector>
 
@@ -62,9 +63,9 @@ private:
     void show();
     bool hover();
     // For some seconds.
-    void note(const std::string& text);
-    std::string textOf(i32 row) const;
-    std::string textOf(const std::vector<TRecruitOrder::TBought>& bought) const;
+    void note(const utf8::Text& text);
+    utf8::Text textOf(i32 row) const;
+    utf8::Text textOf(const std::vector<TRecruitOrder::TBought>& bought) const;
     i32 rowAt(i32 x, i32 y) const;
 
     TCastleWindow& m_window;

@@ -6716,7 +6716,7 @@ void advManager::RedrawAdvScreen(bool bUpdate, bool bForceSaveBorder)
 {
     const i32 player_id = gpGame->GetLocalPlayerGamePos();
     Bitmap816* const bmp = ResourceManager::GetBitmap816(
-        ResourceManager::ScreenWideName("AdvMap.pcx").c_str());
+        ResourceManager::ScreenWideName("AdvMap.pcx"));
 
     if (bmp) {
         SetPlayerPaletteColors(bmp->GetPalette().Palette, player_id);
@@ -7880,7 +7880,7 @@ void advManager::GlideTo(type_point point)
     } while (elapsed < duration);
 }
 
-void advManager::ShowObject(i32 object, const char* text)
+void advManager::ShowObject(i32 object, utf8::View text)
 {
     const type_point point = map->Objects[object].get_trigger();
     if (ScrollsByPixel())

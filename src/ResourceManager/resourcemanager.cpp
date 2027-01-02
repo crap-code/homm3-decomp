@@ -749,8 +749,8 @@ TGenericResource* ResourceManager::GetResource(utf8::View name)
 // Its name tells the margin it was made for, as W132AdM.pcx, so that one of
 // another width is never taken from the cache for it.
 struct TWidePicture {
-    const char* format;
-    const char* original;
+    utf8::View format;
+    utf8::View original;
     i32 cuts;
     i32 firstCut;
     i32 spacing;
@@ -765,11 +765,9 @@ static const TWidePicture widePictures[] = {
     { "W%03dARB.pcx", "aresbar.pcx", 7, 78, 84, 38 }
 };
 
-static std::string wide_name(const TWidePicture& picture)
+static utf8::Text wide_name(const TWidePicture& picture)
 {
-    char name[16];
-    sprintf(name, picture.format, static_cast<int>(screenMargin()));
-    return name;
+    return language::FormatText(picture.format, screenMargin());
 }
 
 utf8::Text ResourceManager::ScreenWideName(utf8::View original)

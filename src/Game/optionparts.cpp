@@ -13,7 +13,7 @@
 
 namespace {
 
-const char* const OPTIONS_PICTURE = "SysOpBck.pcx";
+const utf8::View OPTIONS_PICTURE = "SysOpBck.pcx";
 
 struct TShade {
     i32 red;
@@ -58,7 +58,7 @@ u16 between(const TShade& from, const TShade& to, i32 part)
                          from.blue + (to.blue - from.blue) * part / 256));
 }
 
-void cutPicture(const char* image, i32 fromX, i32 fromY, i32 width, i32 height, Bitmap16Bit& to,
+void cutPicture(utf8::View image, i32 fromX, i32 fromY, i32 width, i32 height, Bitmap16Bit& to,
                 i32 x, i32 y)
 {
     Bitmap816* const picture = ResourceManager::GetBitmap816(image);
@@ -68,7 +68,7 @@ void cutPicture(const char* image, i32 fromX, i32 fromY, i32 width, i32 height, 
     ResourceManager::Dispose(picture);
 }
 
-void cutFrame(const char* image, i32 frame, i32 fromX, i32 fromY, i32 width, i32 height,
+void cutFrame(utf8::View image, i32 frame, i32 fromX, i32 fromY, i32 width, i32 height,
               Bitmap16Bit& to, i32 x, i32 y)
 {
     CSprite* const sprite = ResourceManager::GetSprite(image);
@@ -82,7 +82,7 @@ void cutFrame(const char* image, i32 frame, i32 fromX, i32 fromY, i32 width, i32
 // A text as a font has it: which pixels are the letters and which the shadow.
 class TTextShape {
 public:
-    TTextShape(const char* text, const char* fontName, i32 width, i32 height)
+    TTextShape(utf8::View text, utf8::View fontName, i32 width, i32 height)
         : m_bitmap(width, height), m_left(width), m_right(0), m_top(height), m_bottom(0)
     {
         m_nothing = static_cast<u16>(RGBto16(255, 0, 255));
@@ -133,7 +133,7 @@ const i32 LEATHER_EDGE = 3;
 
 // The text of HIGH and LOW: gold that shines in the middle, and nearly white
 // when it is chosen.
-void writeOnLeather(Bitmap16Bit& face, const char* text, const char* fontName, bool chosen, i32 shift)
+void writeOnLeather(Bitmap16Bit& face, utf8::View text, utf8::View fontName, bool chosen, i32 shift)
 {
     const i32 EDGE = LEATHER_EDGE;
     const TTextShape shape(text, fontName, face.GetWidth() - 2 * EDGE, face.GetHeight());
@@ -162,7 +162,7 @@ void writeOnLeather(Bitmap16Bit& face, const char* text, const char* fontName, b
 }
 
 // The edge of a choice, around a button that may be wider or lower.
-void putEdge(Bitmap16Bit& face, const char* image, i32 frame, i32 imageWidth)
+void putEdge(Bitmap16Bit& face, utf8::View image, i32 frame, i32 imageWidth)
 {
     const i32 EDGE = 4;
     const i32 width = face.GetWidth();
@@ -189,7 +189,7 @@ void putEdge(Bitmap16Bit& face, const char* image, i32 frame, i32 imageWidth)
 // language.
 struct TGoldLetter {
     char letter;
-    const char* image;
+    utf8::View image;
     i32 left;
     i32 right;
     i32 top;
@@ -234,11 +234,11 @@ bool isUnchanged(const TGoldLetter& letter)
     return black >= letter.black - 5 && black <= letter.black + 5;
 }
 
-i32 goldWidth(const std::string& line)
+i32 goldWidth(const utf8::Text& line)
 {
     i32 width = 0;
     for (u32 i = 0; i < line.size(); ++i) {
-        const TGoldLetter* const letter = goldLetter(line[i]);
+        const TGoldLetter* const letter = goldLetter(line.bytes()[i]);
         width += letter->right - letter->left + 1;
     }
     return width;
@@ -281,25 +281,25 @@ void putGoldLetter(Bitmap16Bit& plate, const TGoldLetter& letter, i32 left, i32 
 }
 
 // The words in one line, or in two if they do not fit.
-void splitWords(const std::string& text, std::string& first, std::string& second)
+void splitWords(const utf8::Text& text, utf8::Text& first, utf8::Text& second)
 {
     first = text;
     second = "";
-    const std::string::size_type space = text.find(' ');
-    if (space == std::string::npos)
+    const size_t space = text.find(' ');
+    if (space == utf8::Text::npos)
         return;
     first = text.substr(0, space);
     second = text.substr(space + 1);
 }
 
-bool writeInGoldLetters(Bitmap16Bit& plate, const std::string& text, bool pressed)
+bool writeInGoldLetters(Bitmap16Bit& plate, const utf8::Text& text, bool pressed)
 {
-    std::string lines[2];
+    utf8::Text lines[2];
     splitWords(text, lines[0], lines[1]);
     const i32 count = lines[1].empty() ? 1 : 2;
     for (i32 i = 0; i < count; ++i) {
         for (u32 at = 0; at < lines[i].size(); ++at) {
-            const TGoldLetter* const letter = goldLetter(lines[i][at]);
+            const TGoldLetter* const letter = goldLetter(lines[i].bytes()[at]);
             if (!letter || !isUnchanged(*letter))
                 return false;
         }
@@ -310,7 +310,7 @@ bool writeInGoldLetters(Bitmap16Bit& plate, const std::string& text, bool presse
         i32 left = (plate.GetWidth() - goldWidth(lines[i])) / 2 + pressed;
         const i32 top = (count == 1 ? 19 : 10 + i * LINE_STEP) + pressed;
         for (u32 at = 0; at < lines[i].size(); ++at) {
-            const TGoldLetter* const letter = goldLetter(lines[i][at]);
+            const TGoldLetter* const letter = goldLetter(lines[i].bytes()[at]);
             putGoldLetter(plate, *letter, left, top, pressed);
             left += letter->right - letter->left + 1;
         }
@@ -335,16 +335,16 @@ void makeGoldPlate(Bitmap16Bit& plate, bool pressed)
     }
 }
 
-void writeOnGold(Bitmap16Bit& plate, const std::string& text, bool pressed)
+void writeOnGold(Bitmap16Bit& plate, const utf8::Text& text, bool pressed)
 {
     if (writeInGoldLetters(plate, text, pressed))
         return;
     // Another language: the game's font, which has its shadow where the
     // original's letters have their light edge. Twice, as those are bold.
     font* const letters = ResourceManager::GetFont("medfont.fnt");
-    const bool fits = letters->longest_word_length(text.c_str()) < GOLD_ROOM;
+    const bool fits = letters->longest_word_length(text) < GOLD_ROOM;
     ResourceManager::Dispose(letters);
-    const TTextShape shape(text.c_str(), fits ? "medfont.fnt" : "smalfont.fnt", GOLD_ROOM, plate.GetHeight() - 8);
+    const TTextShape shape(text, fits ? utf8::View("medfont.fnt") : utf8::View("smalfont.fnt"), GOLD_ROOM, plate.GetHeight() - 8);
     const u16 light = pressed ? pixelOf(shade(190, 175, 130)) : pixelOf(shade(246, 240, 220));
     for (i32 letters = 0; letters < 2; ++letters) {
         for (i32 y = 0; y < shape.height(); ++y) {
@@ -363,7 +363,7 @@ void writeOnGold(Bitmap16Bit& plate, const std::string& text, bool pressed)
 
 }
 
-TPicturePiece::TPicturePiece(i32 x, i32 y, i32 width, i32 height, const char* image, i32 fromX,
+TPicturePiece::TPicturePiece(i32 x, i32 y, i32 width, i32 height, utf8::View image, i32 fromX,
                              i32 fromY)
     : border(x, y, width, height, NO_WIDGET_ID, widget::BORDER),
       m_picture(ResourceManager::GetBitmap816(image)), m_fromX(fromX), m_fromY(fromY)
@@ -430,7 +430,7 @@ TLeatherPictures::~TLeatherPictures()
 
 // The picture is there for its size only, and is never drawn.
 TOptionButton::TOptionButton(TKind kind, i32 x, i32 y, i32 width, i32 height, i32 id,
-                             const char* text, i32 hotkey)
+                             utf8::View text, i32 hotkey)
     : button(x, y, width, height, id, "ovbutn3.def", 0, 1, false, hotkey), m_kind(kind),
       m_isChosen(false),
       m_text(text)
@@ -446,7 +446,7 @@ TOptionButton::~TOptionButton()
         delete m_looks[i];
 }
 
-bool TOptionButton::Fits(const char* text, i32 width)
+bool TOptionButton::Fits(utf8::View text, i32 width)
 {
     font* const letters = ResourceManager::GetFont("medfont.fnt");
     const bool fits = letters->get_string_width(text) <= width - 2 * LEATHER_EDGE;
@@ -454,7 +454,7 @@ bool TOptionButton::Fits(const char* text, i32 width)
     return fits;
 }
 
-void TOptionButton::SetText(const char* text)
+void TOptionButton::SetText(utf8::View text)
 {
     m_text = text;
     compose();
@@ -491,7 +491,7 @@ void TOptionButton::compose()
             }
             putEdge(face, "sysopb9.def", look, CHOICE_WIDTH);
         }
-        writeOnLeather(face, m_text.c_str(), m_kind == SMALL_LEATHER ? "smalfont.fnt" : "medfont.fnt",
+        writeOnLeather(face, m_text, m_kind == SMALL_LEATHER ? utf8::View("smalfont.fnt") : utf8::View("medfont.fnt"),
                        look == CHOSEN, pressed);
     }
 }

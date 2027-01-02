@@ -1891,8 +1891,9 @@ i32 swapManager::Main(message& msg)
                 default:
                     if (rightMouse && msg.codeY >= kSwapPanelFirst
                         && msg.codeY <= kSwapPanelLast) {
-                        SetPanelText(msg.codeY);
-                        NormalDialog(gText, NORMAL_DIALOG_POPUP);
+                        utf8::Text text;
+                        SetPanelText(msg.codeY, text);
+                        NormalDialog(text, NORMAL_DIALOG_POPUP);
                     }
                     break;
                 }
@@ -2594,33 +2595,33 @@ void swapManager::OfferAssembly(i32 side, const exchange::TSlots& filled)
 
 void swapManager::SayNoRoom(i32 side, TArtifact artifact)
 {
-    NormalDialog(m_heroes[side]->get_backpack_error(artifact).c_str(), NORMAL_DIALOG_DEFAULT);
+    NormalDialog(m_heroes[side]->get_backpack_error(artifact), NORMAL_DIALOG_DEFAULT);
 }
 
 // What a click on the button would do now.
-void swapManager::SetPanelText(i32 id)
+void swapManager::SetPanelText(i32 id, utf8::Text& text) const
 {
     const exchange::EGroup group =
         static_cast<exchange::EGroup>((id - kSwapPanelFirst) / exchange::ACTION_COUNT);
     const i32 action = (id - kSwapPanelFirst) % exchange::ACTION_COUNT;
     const bool isArmy = group == exchange::ARMY;
     if (action == exchange::SWAP) {
-        strcpy(gText, isArmy ? language::Tr("exchange.swap.armies")
-                             : language::Tr("exchange.swap.artifacts"));
+        text = isArmy ? language::Tr("exchange.swap.armies")
+                      : language::Tr("exchange.swap.artifacts");
         return;
     }
     const i32 side = action == exchange::TO_LEFT ? kSwapSelectLeft : kSwapSelectRight;
-    const char* const name = m_heroes[side]->get_name();
+    const utf8::View name = m_heroes[side]->get_name();
     const TChoice choice = Chosen(group);
     if (choice.kind == TChoice::IN_HAND)
-        language::FormatText(gText, language::Tr("exchange.give.one"),
-                             akArtifactTraits[holding_artifact.type].m_name, name);
+        text = language::FormatText(language::Tr("exchange.give.one"),
+                                    akArtifactTraits[holding_artifact.type].m_name, name);
     else if (choice.kind == TChoice::STACK && choice.side != side)
-        language::FormatText(
-            gText, language::Tr("exchange.give.one"),
+        text = language::FormatText(
+            language::Tr("exchange.give.one"),
             GetArmyName(m_heroes[choice.side]->heroArmy.armies[choice.slot]), name);
     else
-        language::FormatText(
-            gText, isArmy ? language::Tr("exchange.give.army")
-                          : language::Tr("exchange.give.artifacts"), name);
+        text = language::FormatText(
+            isArmy ? language::Tr("exchange.give.army")
+                   : language::Tr("exchange.give.artifacts"), name);
 }

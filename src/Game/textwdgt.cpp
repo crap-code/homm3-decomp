@@ -216,7 +216,7 @@ bitmapBackedTextWidget::bitmapBackedTextWidget(
     Background = ResourceManager::GetBitmap816(back);
 }
 
-void bitmapBackedTextWidget::SetBackground(const char* back)
+void bitmapBackedTextWidget::SetBackground(utf8::View back)
 {
     if (Background)
         ResourceManager::Dispose(Background);

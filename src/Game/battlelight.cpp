@@ -666,7 +666,7 @@ void paintLamps(TLightBatch& batch, float strength, u32 now, float shakeX, float
 // What lies behind a battlefield: the row where it ends and the field begins,
 // and how far away it is. 1 is a forest or hills, and 0 nothing at all.
 struct TBehind {
-    const char* background;
+    utf8::View background;
     i32 end;
     float away;
 };
@@ -690,7 +690,7 @@ const TBehind g_behind[] = {
 static TBehind behind()
 {
     for (const TBehind& place : g_behind)
-        if (strcmp(place.background, gpCombatManager->cBkgName) == 0)
+        if (gpCombatManager->cBkgName == place.background)
             return place;
     return { NULL, 0, 0 };
 }

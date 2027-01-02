@@ -121,7 +121,7 @@ i32 sourceColumn(i32 column)
 
 }
 
-TBarePatch::TBarePatch(const char* image)
+TBarePatch::TBarePatch(utf8::View image)
     : border(PATCH_X, PATCH_Y, PATCH_WIDTH, PATCH_HEIGHT, NO_WIDGET_ID, widget::BORDER),
       m_leather(new Bitmap16Bit(PATCH_WIDTH, PATCH_HEIGHT))
 {
@@ -184,7 +184,7 @@ void TExchangeButton::Draw() const
 void AddPanel(std::vector<widget*>& widgets, i32 firstID, bool canTakeLeft, bool canTakeRight)
 {
     const TLeatherPictures pictures;
-    const char* const headings[GROUP_COUNT] = { language::Tr("exchange.army"),
+    const utf8::View headings[GROUP_COUNT] = { language::Tr("exchange.army"),
                                                 language::Tr("exchange.artifacts") };
     const bool isOfUse[ACTION_COUNT] = { canTakeRight, canTakeLeft, canTakeLeft && canTakeRight };
     for (i32 group = 0; group < GROUP_COUNT; ++group) {

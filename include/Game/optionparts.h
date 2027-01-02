@@ -1,6 +1,7 @@
 #ifndef HOMM3_OPTIONPARTS_H
 #define HOMM3_OPTIONPARTS_H
 
+#include "Platform/Utf8.h"
 #include <string>
 
 #include "border.h"
@@ -19,7 +20,7 @@ class CSprite;
 // a heading or a line.
 class TPicturePiece : public border {
 public:
-    TPicturePiece(i32 x, i32 y, i32 width, i32 height, const char* image, i32 fromX, i32 fromY);
+    TPicturePiece(i32 x, i32 y, i32 width, i32 height, utf8::View image, i32 fromX, i32 fromY);
     virtual ~TPicturePiece();
     virtual void Draw() const;
 
@@ -74,13 +75,13 @@ public:
     };
     enum { CHOICE_WIDTH = 62, CHOICE_HEIGHT = 32, GOLD_WIDTH = 100, GOLD_HEIGHT = 48 };
 
-    TOptionButton(TKind kind, i32 x, i32 y, i32 width, i32 height, i32 id, const char* text,
+    TOptionButton(TKind kind, i32 x, i32 y, i32 width, i32 height, i32 id, utf8::View text,
                   i32 hotkey = 0);
     virtual ~TOptionButton();
     // The text has room in large letters on a leather button of this width.
-    static bool Fits(const char* text, i32 width);
+    static bool Fits(utf8::View text, i32 width);
     virtual void Draw() const;
-    void SetText(const char* text);
+    void SetText(utf8::View text);
     // Looks chosen, and can still be pressed. One that is dimmed cannot.
     void SetChosen(bool chosen) { m_isChosen = chosen; }
 
@@ -92,7 +93,7 @@ private:
 
     TKind m_kind;
     bool m_isChosen;
-    std::string m_text;
+    utf8::Text m_text;
     Bitmap16Bit* m_looks[LOOK_COUNT];
 };
 

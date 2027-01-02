@@ -753,13 +753,13 @@ void Start(i32 effect, const TPlace& at, i32 frames)
     add(kind, effect, at, kind == SHOW_CHARM ? spell_charms::LengthOf(effect, length) : length);
 }
 
-EFlight KindOf(const char* spriteName)
+EFlight KindOf(utf8::View spriteName)
 {
-    if (!strncmp(spriteName, "c20spx", 6))
+    if (spriteName.startsWith("c20spx"))
         return FLIGHT_MAGIC;
-    if (!strncmp(spriteName, "c08spw", 6))
+    if (spriteName.startsWith("c08spw"))
         return FLIGHT_ICE;
-    if (!strncmp(spriteName, "c07spA0", 7))
+    if (spriteName.startsWith("c07spA0"))
         return FLIGHT_RAY;
     return FLIGHT_ARROW;
 }

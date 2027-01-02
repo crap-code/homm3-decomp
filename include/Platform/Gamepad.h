@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "fixed_ints.h"
+#include "Platform/Utf8.h"
 #include "PlatformTypes.h"
 
 // What a gamepad needs to know of the game. The host reads the gamepad and
@@ -33,7 +34,7 @@ namespace platform {
 enum class Gamepad { None, Rests, Leads };
 inline Gamepad gamepad = Gamepad::None;
 
-// Characters of the private use area that a gamepad's keys type (Keyboard.h),
+// Characters of the private use area that a gamepad's keys type (Input.h),
 // for what a keyboard has no key for.
 //
 // Delete is meant for the chosen saved game, not for the text of a field.
@@ -58,9 +59,9 @@ inline void (*shake)(float strength, i32 milliseconds) = nullptr;
 enum class Button { Use, Back, Side, Top, L, R, ZL, ZR, Start, Select, Up, Left, Right, Down };
 enum class PadMaker { Nintendo, Xbox, PlayStation4, PlayStation5 };
 inline PadMaker padMaker = PadMaker::Nintendo;
-inline const char* buttonName(Button button)
+inline utf8::View buttonName(Button button)
 {
-    static const char* const s_names[4][14] = {
+    static constexpr utf8::View s_names[4][14] = {
         { "A", "B", "Y", "X", "L", "R", "ZL", "ZR", "+", "-",
           "Up", "Left", "Right", "Down" },
         { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Menu", "View",

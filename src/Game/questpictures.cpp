@@ -37,7 +37,7 @@
 // Something that a quest asks for.
 struct TQuestGoal {
     TItemPicture picture;
-    std::string count;
+    utf8::Text count;
     // The number stands below the picture, and not on it.
     bool countBelow = false;
     // A thin dark line around a picture that is a rectangle.
@@ -65,9 +65,9 @@ const i32 NO_ROUTE = -1;
 
 struct TQuestEntry {
     // The original's line of the log.
-    std::string sentence;
+    utf8::Text sentence;
     // In its place where there are more things than it has room for.
-    std::string brief;
+    utf8::Text brief;
     std::vector<TQuestGoal> goals;
     TItemPicture place;
     type_quest* quest = NULL;
@@ -84,7 +84,7 @@ struct TQuestEntry {
 
 namespace {
 
-const char* const PARCHMENT = "QuestLog.pcx";
+const utf8::View PARCHMENT = "QuestLog.pcx";
 
 const i32 ROW_LEFT = 41;
 const i32 ROW_TOP = 115;
@@ -112,7 +112,7 @@ u16 ink() { return shade(70, 30, 16); }
 
 // The letters of the small font in one color, without their black shadow, as if
 // written on the parchment.
-void write(Bitmap16Bit& to, const char* text, i32 x, i32 y, i32 width, i32 height, u16 color, u32 justify)
+void write(Bitmap16Bit& to, utf8::View text, i32 x, i32 y, i32 width, i32 height, u16 color, u32 justify)
 {
     if (width <= 0 || height <= 0)
         return;
@@ -136,14 +136,14 @@ i32 lineHeight()
     return smallFont->fs.height;
 }
 
-TQuestGoal goalOf(const char* sprite, i32 frame, i32 count, bool framed, bool countBelow)
+TQuestGoal goalOf(utf8::View sprite, i32 frame, i32 count, bool framed, bool countBelow)
 {
     TQuestGoal goal;
     goal.picture = TItemPicture::OfIcon(sprite, frame);
     if (!framed)
         goal.picture = goal.picture.Cropped();
     if (count > 0)
-        goal.count = format_string("%d", count);
+        goal.count = language::FormatText("%d", count);
     goal.framed = framed;
     goal.countBelow = countBelow;
     return goal;
@@ -195,7 +195,7 @@ std::vector<TQuestGoal> goalsOf(const type_quest& quest)
     case eQuestBringCreatures: {
         const type_creature_quest& creatures = static_cast<const type_creature_quest&>(quest);
         // The large portraits are for one or two.
-        const char* const pictures = creatures.m_types.size() > 2 ? "cprsmall.def" : "twcrport.def";
+        const utf8::View pictures = creatures.m_types.size() > 2 ? utf8::View("cprsmall.def") : utf8::View("twcrport.def");
         for (size_t i = 0; i < creatures.m_types.size(); ++i)
             goals.push_back(goalOf(pictures, creatures.m_types[i] + CREATURE_PORTRAIT_FIRST_FRAME,
                                    creatures.m_counts[i], true, false));
@@ -240,7 +240,7 @@ i32 objectOf(TAdventureObjectType type, u32 number)
     return -1;
 }
 
-std::string daysText(const TQuestEntry& entry)
+utf8::Text daysText(const TQuestEntry& entry)
 {
     if (!entry.hasLimit)
         return language::Tr("quest.log.no_limit");
@@ -250,7 +250,7 @@ std::string daysText(const TQuestEntry& entry)
         return language::Tr("quest.log.last_day");
     if (entry.daysLeft == 1)
         return language::Tr("quest.log.one_day");
-    return format_string(language::Tr("quest.log.days"), entry.daysLeft);
+    return language::FormatText(language::Tr("quest.log.days"), entry.daysLeft);
 }
 
 u16 daysColor(const TQuestEntry& entry)
@@ -273,7 +273,7 @@ std::unique_ptr<TQuestEntry> entryOf(i32 number)
         quest = hut.get_quest();
         entry->sentence = hut.get_log_text();
         // Of those with many things the verb is bring, or learn for the skills.
-        entry->brief = format_string(
+        entry->brief = language::FormatText(
             quest->get_type() == eQuestAchievePrimarySkillLevel ? language::Tr("quest.log.learn")
                                                                : language::Tr("quest.log.bring"),
             hut.GetName());
@@ -406,7 +406,7 @@ void findHeroes(std::vector<std::unique_ptr<TQuestEntry>>& entries, i32 player)
     }
 }
 
-std::string travelText(const TQuestEntry& entry)
+utf8::Text travelText(const TQuestEntry& entry)
 {
     if (entry.travelDays == NO_ROUTE)
         return "";
@@ -414,7 +414,7 @@ std::string travelText(const TQuestEntry& entry)
         return language::Tr("quest.log.today");
     if (entry.travelDays == 1)
         return language::Tr("quest.log.trip_day");
-    return format_string(language::Tr("quest.log.trip_days"), entry.travelDays);
+    return language::FormatText(language::Tr("quest.log.trip_days"), entry.travelDays);
 }
 
 // A piece of the parchment, drawn by the one that writes on it.
@@ -478,7 +478,7 @@ public:
         }
         // More than two things need the room of the sentence, and a long sentence has
         // none: then the pictures say it.
-        const i32 lines = smallFont->LineLength(entry.sentence.c_str(), TEXT_WIDTH);
+        const i32 lines = smallFont->LineLength(entry.sentence, TEXT_WIDTH);
         const bool isBrief = entry.goals.size() > 2 || lines > MOST_LINES
             || (lines == MOST_LINES && entry.hasLimit && !fitsBesideDays(TEXT_WIDTH));
         drawText(canvas, left + TEXT_LEFT, top, isBrief);
@@ -490,7 +490,7 @@ public:
 private:
     enum { READY_GAP = 8, TRAVEL_GAP = 4 };
 
-    std::string readyText() const
+    utf8::Text readyText() const
     {
         if (!m_entry->ready)
             return "";
@@ -501,25 +501,25 @@ private:
     // With the days until the hero is there.
     i32 readyWidth() const
     {
-        const i32 travel = smallFont->get_string_width(travelText(*m_entry).c_str());
-        return smallFont->get_string_width(readyText().c_str()) + (travel ? TRAVEL_GAP + travel : 0);
+        const i32 travel = smallFont->get_string_width(travelText(*m_entry));
+        return smallFont->get_string_width(readyText()) + (travel ? TRAVEL_GAP + travel : 0);
     }
 
     // The word goes behind the days that are left, or below them.
     bool fitsBesideDays(i32 room) const
     {
         return !m_entry->ready
-            || smallFont->get_string_width(daysText(*m_entry).c_str()) + READY_GAP + readyWidth() <= room;
+            || smallFont->get_string_width(daysText(*m_entry)) + READY_GAP + readyWidth() <= room;
     }
 
     void drawText(Bitmap16Bit& canvas, i32 left, i32 top, bool isBrief) const
     {
-        const std::string& text = isBrief ? m_entry->brief : m_entry->sentence;
+        const utf8::Text& text = isBrief ? m_entry->brief : m_entry->sentence;
         const i32 room = isBrief ? SHORT_TEXT_WIDTH : TEXT_WIDTH;
         const i32 step = lineHeight();
-        const std::string days = daysText(*m_entry);
-        const i32 daysWidth = smallFont->get_string_width(days.c_str());
-        const i32 lines = std::min<i32>(smallFont->LineLength(text.c_str(), room), MOST_LINES);
+        const utf8::Text days = daysText(*m_entry);
+        const i32 daysWidth = smallFont->get_string_width(days);
+        const i32 lines = std::min<i32>(smallFont->LineLength(text, room), MOST_LINES);
         const bool isBeside = fitsBesideDays(room);
         // Where there is no line for both, that there is no limit is not said.
         const bool showsDays = isBeside || lines < MOST_LINES || m_entry->hasLimit;
@@ -527,10 +527,10 @@ private:
         const i32 after = showsDays + !isBeside;
         const i32 closer = (lines + after) * step > ROW_HEIGHT - 2 ? step - 2 : step;
         i32 y = top + (ROW_HEIGHT - lines * step - after * closer) / 2;
-        write(canvas, text.c_str(), left, y, room, lines * step, ink(), font::LEFT_JUSTIFIED);
+        write(canvas, text, left, y, room, lines * step, ink(), font::LEFT_JUSTIFIED);
         y += lines * step;
         if (showsDays) {
-            write(canvas, days.c_str(), left, y, daysWidth + 2, step, daysColor(*m_entry), font::LEFT_JUSTIFIED);
+            write(canvas, days, left, y, daysWidth + 2, step, daysColor(*m_entry), font::LEFT_JUSTIFIED);
             if (isBeside)
                 left += daysWidth + READY_GAP;
             else
@@ -538,16 +538,16 @@ private:
         }
         if (!m_entry->ready)
             return;
-        const std::string ready = readyText();
-        const std::string travel = travelText(*m_entry);
-        const i32 wordWidth = smallFont->get_string_width(ready.c_str());
+        const utf8::Text ready = readyText();
+        const utf8::Text travel = travelText(*m_entry);
+        const i32 wordWidth = smallFont->get_string_width(ready);
         const u16 green = shade(36, 92, 28);
-        write(canvas, ready.c_str(), left, y, wordWidth + 2, step, green, font::LEFT_JUSTIFIED);
+        write(canvas, ready, left, y, wordWidth + 2, step, green, font::LEFT_JUSTIFIED);
         // Red when the hero would come too late.
         const bool isLate = m_entry->hasLimit && m_entry->travelDays > m_entry->daysLeft;
         if (!travel.empty())
-            write(canvas, travel.c_str(), left + wordWidth + TRAVEL_GAP, y,
-                  smallFont->get_string_width(travel.c_str()) + 2, step,
+            write(canvas, travel, left + wordWidth + TRAVEL_GAP, y,
+                  smallFont->get_string_width(travel) + 2, step,
                   isLate ? shade(150, 24, 12) : green, font::LEFT_JUSTIFIED);
     }
 
@@ -566,8 +566,8 @@ private:
                 const i32 y = top + (ROW_HEIGHT - picture.Height()) / 2 - (goal.countBelow ? 6 : 0);
                 drawGoal(canvas, goal, picture, x, y);
                 if (goal.countBelow) {
-                    const i32 textWidth = smallFont->get_string_width(goal.count.c_str()) + 2;
-                    write(canvas, goal.count.c_str(), x + (picture.Width() - textWidth) / 2 + 1,
+                    const i32 textWidth = smallFont->get_string_width(goal.count) + 2;
+                    write(canvas, goal.count, x + (picture.Width() - textWidth) / 2 + 1,
                           y + picture.Height() + 2, textWidth, lineHeight(), ink(), font::LEFT_JUSTIFIED);
                 }
                 x -= GAP;
@@ -604,8 +604,8 @@ private:
             picture.DrawGlow(&canvas, x, y, row);
         }
         if (!goal.count.empty() && !(goal.countBelow && m_entry->goals.size() <= 2)) {
-            const i32 textWidth = smallFont->get_string_width(goal.count.c_str()) + 2;
-            smallFont->DrawBoundedString(goal.count.c_str(), &canvas, x + picture.Width() - textWidth + 1,
+            const i32 textWidth = smallFont->get_string_width(goal.count) + 2;
+            smallFont->DrawBoundedString(goal.count, &canvas, x + picture.Width() - textWidth + 1,
                                          y + picture.Height() - lineHeight() + 1, textWidth, lineHeight(),
                                          font::WHITE, font::RIGHT_JUSTIFIED);
         }
@@ -631,7 +631,7 @@ public:
         if (status & WIDGET_DISABLED)
             return;
         Bitmap16Bit& canvas = *gpWindowManager->screenBitmap;
-        const char* const text = language::Tr("quest.log.show");
+        const utf8::View text = language::Tr("quest.log.show");
         const i32 textWidth = smallFont->get_string_width(text) + 2;
         const i32 GAP = 5;
         const i32 sign = m_sign ? hint_line::SignWidth(platform::Button::Use) + GAP : 0;
@@ -701,9 +701,9 @@ const TQuestEntry* TQuestPicturesWindow::EntryAt(i32 row) const
     return quest >= 0 && quest < Count() ? m_entries[quest].get() : NULL;
 }
 
-std::string TQuestPicturesWindow::ChosenText() const
+utf8::Text TQuestPicturesWindow::ChosenText() const
 {
-    return m_entries.empty() ? std::string() : m_entries[m_chosen]->sentence;
+    return m_entries.empty() ? utf8::Text() : m_entries[m_chosen]->sentence;
 }
 
 void TQuestPicturesWindow::setRows()
@@ -752,7 +752,7 @@ i32 TQuestPicturesWindow::WindowHandler(message& msg)
         const bool onRow = row >= 0 && row < ROWS && EntryAt(row);
         if (msg.codeX == widget::WIDGET_RIGHT_SELECT && onRow) {
             const TQuestEntry& entry = *EntryAt(row);
-            NormalDialog((entry.sentence + "\n\n" + daysText(entry)).c_str(), NORMAL_DIALOG_POPUP);
+            NormalDialog((entry.sentence + "\n\n" + daysText(entry)), NORMAL_DIALOG_POPUP);
             return MESSAGE_DISPATCH_CONSUME;
         }
         if (msg.codeX == widget::WIDGET_DESELECT && onRow) {

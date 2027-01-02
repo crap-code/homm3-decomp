@@ -18,3 +18,10 @@ RUN git init -q /tmp/sdl && cd /tmp/sdl \
       -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF \
  && cmake --build build -j"$(nproc)" && cmake --install build \
  && rm -rf /tmp/sdl /tmp/sdl3.patch
+
+# toml++ for the settings, which is headers only.
+ADD --checksum=sha256:8517f65938a4faae9ccf8ebb36631a38c1cadfb5efa85d9a72e15b9e97d25155 \
+  https://github.com/marzer/tomlplusplus/archive/refs/tags/v3.4.0.tar.gz /tmp/tomlplusplus.tar.gz
+RUN mkdir /opt/tomlplusplus && tar -xzf /tmp/tomlplusplus.tar.gz -C /opt/tomlplusplus --strip-components=1 \
+ && rm /tmp/tomlplusplus.tar.gz
+ENV HOMM3_TOMLPLUSPLUS=/opt/tomlplusplus

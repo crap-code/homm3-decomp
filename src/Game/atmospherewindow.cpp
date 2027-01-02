@@ -13,8 +13,8 @@ const i32 SPELL_SECTION = 176;
 const i32 FIRST_SPELL_ROW = 205;
 
 struct TGroupText {
-    const char* name;
-    const char* help;
+    utf8::View name;
+    utf8::View help;
 };
 
 // In the order of atmosphere::EGroup: down the left column, and then the spells.
@@ -31,8 +31,8 @@ const TGroupText g_groups[atmosphere::GROUP_COUNT] = {
 
 struct TPlaceText {
     EAtmosphereView place;
-    const char* name;
-    const char* help;
+    utf8::View name;
+    utf8::View help;
 };
 
 const TPlaceText g_places[] = {
@@ -59,9 +59,9 @@ TAtmosphereWindow::TAtmosphereWindow() : TOptionWindow(WINDOW_HEIGHT)
     addSection(LEFT, UPPER_SECTION, COLUMN_WIDTH, language::Tr("options.atmosphere.strength"));
     addSection(RIGHT, UPPER_SECTION, COLUMN_WIDTH, language::Tr("options.atmosphere.places"));
     addSection(RIGHT, SPELL_SECTION, COLUMN_WIDTH, language::Tr("options.atmosphere.spells"));
-    const char* const levels[atmosphere::LEVEL_COUNT] = { language::Tr("options.off"), "1", "2",
+    const utf8::View levels[atmosphere::LEVEL_COUNT] = { language::Tr("options.off"), "1", "2",
                                                           "3" };
-    const char* const pictures[] = { language::Tr("options.atmosphere.pictures.original"),
+    const utf8::View pictures[] = { language::Tr("options.atmosphere.pictures.original"),
                                      language::Tr("options.atmosphere.pictures.new") };
     const i32 pictureWidths[] = { 110, 78 };
     for (i32 group = 0; group < atmosphere::GROUP_COUNT; ++group) {
@@ -106,7 +106,7 @@ bool TAtmosphereWindow::choose(i32 id)
     return true;
 }
 
-const char* TAtmosphereWindow::helpOf(i32 id) const
+utf8::View TAtmosphereWindow::helpOf(i32 id) const
 {
     if (id == DEFAULT_ID)
         return language::Tr("options.default.help");

@@ -179,10 +179,10 @@ void checkSigns(const char* name, Uint16 vendor, Uint16 product, platform::PadMa
     Virtual pad(name, vendor, product);
     pad.press(SDL_GAMEPAD_BUTTON_START);
     check(platform::padMaker == maker, std::string(name) + " has its own signs");
-    check(platform::buttonName(platform::Button::Side) == std::string(side)
-              && platform::buttonName(platform::Button::Select) == std::string(select),
-          std::string(name) + ": the buttons are named " + platform::buttonName(platform::Button::Side)
-              + " and " + platform::buttonName(platform::Button::Select));
+    check(platform::buttonName(platform::Button::Side) == utf8::View::parse(side)
+              && platform::buttonName(platform::Button::Select) == utf8::View::parse(select),
+          std::string(name) + ": the buttons are named " + platform::buttonName(platform::Button::Side).c_str()
+              + " and " + platform::buttonName(platform::Button::Select).c_str());
 }
 
 // What the ring of a sign shows, and what comes when it is full.
@@ -253,7 +253,7 @@ void checkStates()
         check(ways[0] > 0 && ways[0] < ways[1] && ways[1] < ways[2],
               "Pointer Speed sets the pace of the pointer: " + std::to_string(ways[0]) + ", "
               + std::to_string(ways[1]) + ", " + std::to_string(ways[2]));
-        check(platform::buttonName(platform::Button::Side) == std::string("X"),
+        check(platform::buttonName(platform::Button::Side) == "X",
               "the hints name the buttons of the gamepad in use");
 
         given();

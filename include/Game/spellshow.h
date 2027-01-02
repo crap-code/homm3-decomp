@@ -1,6 +1,7 @@
 #ifndef HOMM3_SPELLSHOW_H
 #define HOMM3_SPELLSHOW_H
 
+#include "Platform/Utf8.h"
 #include "fixed_ints.h"
 
 class Bitmap16Bit;
@@ -38,7 +39,7 @@ enum EFlight {
     FLIGHT_STONE        // the sprite, over its shadow
 };
 // Which kind the original's sprite is, by its name.
-EFlight KindOf(const char* spriteName);
+EFlight KindOf(utf8::View spriteName);
 // Whether the missile is painted here alone.
 bool Hides(EFlight kind);
 // It is at this place now, its middle. ground is how far below that its shadow

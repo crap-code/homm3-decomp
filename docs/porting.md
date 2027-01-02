@@ -698,28 +698,28 @@ widths and compares the saved games byte for byte.
 
 The button below the check boxes of the System Options, which O opens in the
 main menu too, opens the window with what the port adds to the game. What it adds to a battle
-is in Combat Options, the battle's own window. The settings are in `registry.reg` with the
-others. They change what is shown and told, never the rules, the random draws
+is in Combat Options, the battle's own window. The settings are in the table
+`[additions]` of [`settings.toml`](formats/settings.md#game-settings). They change what is shown and told, never the rules, the random draws
 or the format of a saved game.
 
 | Choice | Setting | New player gets it with |
 | --- | --- | --- |
-| Wide Screen | `Wide Screen` | `HOMM3_WIDE_SCREEN` |
-| Soft Shadows | `Soft Shadows` | `HOMM3_DIALOG_EFFECTS` |
-| Quest Log Pictures | `Quest Log Pictures` | always |
-| Exchange Buttons | `Exchange Buttons` | always |
-| Recruit in Castle | `Recruit in Castle` | always |
-| Atmosphere: Off, Subtle, Normal, Vivid, Custom | `Atmosphere`, and the strengths in the section `Atmosphere` | Normal with `HOMM3_ATMOSPHERE` |
-| Opening Movies | `Show Intro`, the original's | always |
-| Adventure Map: Smooth Movement Off, On | `Smooth Map` | `HOMM3_SMOOTH_MAP` |
-| Adventure Map: Smooth Movement Free | `Free Map Scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
-| Autosave: Off, Start, End, Both | the original's autosave, and `Autosave Turn Start`: 2 for the start alone, 0 for the end, 1 for both | End; Both with `HOMM3_CONSOLE_DEFAULTS` |
-| Combat Options: Smooth Movement | `Smooth Battle` | `HOMM3_SMOOTH_BATTLE` |
-| Combat Options: Turn Order | `Show Turn Order` | never |
-| Combat Options: Kills in Estimate | `Show Estimated Kills` | never |
-| Combat Options: Enemy Movement | `Show Enemy Movement` | always |
-| Button Hints: Off, Line, Buttons | `Button Hints`, 0 to 2 | Line |
-| Rumble, Pointer Speed | the same names | Low, the middle |
+| Wide Screen | `wide_screen` | `HOMM3_WIDE_SCREEN` |
+| Soft Shadows | `soft_shadows` | `HOMM3_DIALOG_EFFECTS` |
+| Quest Log Pictures | `quest_log_pictures` | always |
+| Exchange Buttons | `exchange_buttons` | always |
+| Recruit in Castle | `recruit_in_castle` | always |
+| Atmosphere: Off, Subtle, Normal, Vivid, Custom | `atmosphere`, and the strengths in the table `[atmosphere]` | Normal with `HOMM3_ATMOSPHERE` |
+| Opening Movies | `game.show_intro`, the original's | always |
+| Adventure Map: Smooth Movement Off, On | `smooth_map` | `HOMM3_SMOOTH_MAP` |
+| Adventure Map: Smooth Movement Free | `free_map_scroll` as well | `HOMM3_FREE_MAP_SCROLL` |
+| Autosave: Off, Start, End, Both | the original's autosave, and `autosave_turn_start`: 2 for the start alone, 0 for the end, 1 for both | End; Both with `HOMM3_CONSOLE_DEFAULTS` |
+| Combat Options: Smooth Movement | `smooth_battle` | `HOMM3_SMOOTH_BATTLE` |
+| Combat Options: Turn Order | `turn_order` | never |
+| Combat Options: Kills in Estimate | `estimated_kills` | never |
+| Combat Options: Enemy Movement | `enemy_movement` | always |
+| Button Hints: Off, Line, Buttons | `button_hints`, 0 to 2 | Line |
+| Rumble, Pointer Speed | `rumble`, `pointer_speed`, 0 to 2 | Low, the middle |
 
 Original Game turns all of it off, for battles too, and the Default of each
 window brings back what a new player gets there. [additions.h](../include/Game/additions.h) holds the settings.
@@ -1438,7 +1438,7 @@ line, so its replay takes the same screenshots.
 ### The usage log
 
 Which windows take the player's time, and how many presses each job costs, is in
-`usage.log` in the player's folder, if the settings have `"Usage Log"=dword:00000001`.
+`usage.log` in the player's folder, if `settings.toml` has `usage_log = true` in the table `[additions]`.
 It is off for everyone else, More Options does not show it, and nothing is sent
 anywhere. It holds the clicks by window and widget, the keys, the steps of the
 focus, the windows that open and close, the days, and the stacks that were split

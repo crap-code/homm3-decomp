@@ -1,6 +1,7 @@
 #ifndef HOMM3_ITEMPICTURE_H
 #define HOMM3_ITEMPICTURE_H
 
+#include "Platform/Utf8.h"
 #include <vector>
 
 #include "fixed_ints.h"
@@ -23,9 +24,9 @@ class TItemPicture {
 public:
     TItemPicture() : m_width(0), m_height(0) {}
     // A frame as the windows draw it, or an object as the map does.
-    static TItemPicture OfIcon(const char* sprite, i32 frame);
+    static TItemPicture OfIcon(utf8::View sprite, i32 frame);
     static TItemPicture OfObject(const CSprite& sprite, i32 frame);
-    static TItemPicture OfBitmap(const char* bitmap);
+    static TItemPicture OfBitmap(utf8::View bitmap);
 
     i32 Width() const { return m_width; }
     i32 Height() const { return m_height; }

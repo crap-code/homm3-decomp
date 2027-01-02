@@ -3,7 +3,6 @@
 #include "textntry.h"
 #include "Platform/Utf8.h"
 
-#include "Platform/CodePages.h"
 #include "Platform/ScreenKeyboard.h"
 
 #include "bitmap16.h"
@@ -91,7 +90,7 @@ textEntryWidget::textEntryWidget(
     cursorIndex = static_cast<u16>(Text.size());
 }
 
-void textEntryWidget::SetBackground(const char* back, i32 wider)
+void textEntryWidget::SetBackground(utf8::View back, i32 wider)
 {
     if (textBack)
         ResourceManager::Dispose(textBack);
@@ -482,15 +481,9 @@ bool textEntryWidget::EditWholeText()
         return false;
 
     std::u32string text;
-    for (const char* at = Text.c_str(); *at; ++at) {
-        const u32 character = platform::characterOfByte(language::CodePage(), static_cast<u8>(*at));
-        // The keyboard starts empty for a text of double-byte characters.
-        if (!character) {
-            text.clear();
-            break;
-        }
-        text += static_cast<char32_t>(character);
-    }
+    const utf8::View shown = Text;
+    for (size_t at = 0; at < shown.size();)
+        text += static_cast<char32_t>(shown.nextCharacter(at));
     const std::u32string before = text;
     const bool accepted = platform::editText(text, bufferSize - 1);
     if (!accepted || text == before) {
@@ -499,10 +492,10 @@ bool textEntryWidget::EditWholeText()
     }
 
     const i32 backspace = 0x0e;  // its scan code
-    while (Text.length() > 0) {
-        const std::size_t length = Text.length();
+    while (Text.size() > 0) {
+        const std::size_t length = Text.size();
         press(backspace, 0);
-        if (Text.length() >= length)
+        if (Text.size() >= length)
             break;
     }
     for (const char32_t character : text) {

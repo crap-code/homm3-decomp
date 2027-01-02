@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "Platform/Utf8.h"
 #include "fixed_ints.h"
 
 class Bitmap16Bit;
@@ -24,8 +25,8 @@ const i32 PICTURE_WIDTH = 108;
 const i32 PICTURE_HEIGHT = 68;
 
 struct TLastGame {
-    std::string file;   // empty if there is none
-    std::string title;
+    utf8::Text file;   // empty if there is none
+    utf8::Text title;
     i32 month = 0;      // 0 if nobody knows
     i32 day = 0;        // 1 to 28
     std::string picture;  // three bytes for each pixel, or empty
@@ -43,7 +44,7 @@ void TakePicture();
 // scenario, and never leaves that of another game.
 void TakeLastPicture();
 // The running game was saved under this name.
-void Note(const char* file);
+void Note(utf8::View file);
 
 }
 

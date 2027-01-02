@@ -1,6 +1,7 @@
 #ifndef HOMM3_OPTIONWINDOW_H
 #define HOMM3_OPTIONWINDOW_H
 
+#include "Platform/Utf8.h"
 #include "advmgr_popup.h"
 #include "fixed_ints.h"
 
@@ -40,20 +41,20 @@ protected:
 
     explicit TOptionWindow(i32 height);
     // The frame, the title and the line above the buttons.
-    void addBackground(const char* title);
+    void addBackground(utf8::View title);
     void addUprightLine(i32 top);
     // A dark box with a heading in it.
-    void addSection(i32 x, i32 y, i32 width, const char* heading);
+    void addSection(i32 x, i32 y, i32 width, utf8::View heading);
     // A heading over choices in a row, whose ids follow each other. Without
     // texts they are the arrows of the scroll speed. Texts of unlike length may
     // have widths of their own, 190 with the gaps of 2.
-    void addGroup(i32 x, i32 y, const char* heading, i32 firstID, const char* const* texts,
+    void addGroup(i32 x, i32 y, utf8::View heading, i32 firstID, const utf8::View* texts,
                   i32 count = 3, const i32* widths = NULL);
     // A check box with its text; showCheck ticks it.
-    void addCheck(i32 x, i32 y, i32 id, const char* text);
+    void addCheck(i32 x, i32 y, i32 id, utf8::View text);
     void showCheck(i32 id, bool on);
     // Default and Return. The first button's place is at the left of the line.
-    void addButtons(i32 firstID, const char* firstText, i32 firstKey);
+    void addButtons(i32 firstID, utf8::View firstText, i32 firstKey);
     // Puts all widgets into the window, at the end of a constructor.
     void addAll();
     // Lights one choice of a row, or none for -1.
@@ -62,7 +63,7 @@ protected:
     virtual void showAll() = 0;
     // False for a widget that sets nothing.
     virtual bool choose(i32 id) = 0;
-    virtual const char* helpOf(i32 id) const = 0;
+    virtual utf8::View helpOf(i32 id) const = 0;
     // A widget that makes no sound of its own when it is pressed.
     virtual bool isSilent(i32) const { return false; }
 

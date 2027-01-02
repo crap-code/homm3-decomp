@@ -1784,7 +1784,7 @@ public:
 //
 // Each 48 by 32 picture has a separate hotspot. Its arrows begin
 // three pixels below the top of the picture.
-TSingleSelectionWindow::TSingleSelectionWindow(i32 gameMode, const char* onlyFile)
+TSingleSelectionWindow::TSingleSelectionWindow(i32 gameMode, utf8::View onlyFile)
     : CAdvPopup(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0), m_onlyFile(onlyFile), m_arrowButtons(LABEL_ARROW_WIDTH)
 {
     i32 i;
@@ -3503,7 +3503,7 @@ void TSingleSelectionWindow::GetHeaders(
     auto search = platform::findFirst(pattern, &found);
     if (search != -1) {
         do {
-            if (m_onlyFile && compareIgnoringCase(found.name, m_onlyFile) != 0)
+            if (!m_onlyFile.empty() && compareIgnoringCase(found.name, m_onlyFile) != 0)
                 continue;
             GameSelectionHeadersStruct header;
             if (GetHeader(directory, found.name, &header, &found) == 0
@@ -3590,7 +3590,7 @@ static void initializeListedMap(utf8::View dir, utf8::View name,
         return;
     }
     TGzFile infile(opened);
-    TListedMap listed{TMapOfText(dir, name)};
+    TListedMap listed{TMapOfText(dir, name), mapImporter};
     const TMapInput input{&infile, {}, &listed};
     gpGame->initialize_new_game(1, 0, NULL, &input);
     *changed = start.changed;

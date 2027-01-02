@@ -137,7 +137,7 @@ void drawArrow(bool toRight, Bitmap16Bit& to, i32 x, i32 y)
 }
 
 // The fonts have no red of their own.
-void writeRed(const char* text, Bitmap16Bit& to, i32 x, i32 y, i32 width, i32 height)
+void writeRed(utf8::View text, Bitmap16Bit& to, i32 x, i32 y, i32 width, i32 height)
 {
     const u16 nothing = color(255, 0, 255);
     Bitmap16Bit letters(width, height);
@@ -177,8 +177,7 @@ public:
             writeRed(language::Tr("castle.no_room"), *screen, left + ARROW_WIDTH, top, room, height);
             return;
         }
-        char number[16];
-        sprintf(number, "%d", chosen);
+        const utf8::Text number = utf8::Text::number(chosen);
         bigFont->DrawBoundedString(number, screen, left + ARROW_WIDTH, top, room, height,
                                    chosen ? font::WHITE : font::PRIMARY,
                                    font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED);
@@ -236,7 +235,7 @@ private:
 // mark: the hand with the coins or the cancel sign of the recruit window.
 class TSymbolButton : public button {
 public:
-    TSymbolButton(i32 x, i32 id, const char* symbol, i32 symbolLeft, i32 symbolRight, bool closes,
+    TSymbolButton(i32 x, i32 id, utf8::View symbol, i32 symbolLeft, i32 symbolRight, bool closes,
                   i32 hotkey)
         : button(x, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, id, "TPMage1.def", eButtonNormal,
                  eButtonSelected, closes, hotkey)
@@ -273,7 +272,7 @@ private:
     TSymbolButton(const TSymbolButton&);
     TSymbolButton& operator=(const TSymbolButton&);
 
-    void compose(Bitmap16Bit& face, bool pressed, const char* symbol, i32 symbolLeft,
+    void compose(Bitmap16Bit& face, bool pressed, utf8::View symbol, i32 symbolLeft,
                  i32 symbolRight) const
     {
         face.FillRect(0, 0, width, height, 0);
@@ -295,7 +294,7 @@ private:
         putSymbol(face, symbol, symbolLeft, symbolRight, pressed);
     }
 
-    static void putSymbol(Bitmap16Bit& face, const char* name, i32 left, i32 right, bool pressed)
+    static void putSymbol(Bitmap16Bit& face, utf8::View name, i32 left, i32 right, bool pressed)
     {
         CSprite* const sprite = ResourceManager::GetSprite(name);
         if (!sprite)
@@ -417,15 +416,14 @@ public:
             return;
         i32 cost[NUM_RESOURCES];
         m_order.Cost(cost);
-        const char* const text = language::Tr(byPad ? HOMM3_CODE("castle.hold") : HOMM3_CODE("castle.recruit"));
+        const utf8::View text = byPad ? language::Tr("castle.hold") : language::Tr("castle.recruit");
         // Else it is on the hand.
         const bool hasSign = byPad && gAdditions.buttonHints != HINTS_ON_BUTTONS;
         const i32 signWidth = hasSign ? hint_line::SignWidth(platform::Button::Top) + GAP : 0;
         i32 wide = signWidth + smallFont->get_string_width(text);
-        char number[16];
         for (i32 i = 0; i < NUM_RESOURCES; ++i) {
             if (cost[i])
-                wide += GAP + smallFont->get_string_width(numberOf(cost[i], number)) + ICON_WIDTH;
+                wide += GAP + smallFont->get_string_width(utf8::Text::number(cost[i])) + ICON_WIDTH;
         }
         Bitmap16Bit* const screen = gpWindowManager->screenBitmap;
         i32 at = parentWindow->x + x + width - 6 - wide;
@@ -439,7 +437,7 @@ public:
         for (i32 i = NUM_RESOURCES - 1; i >= 0; --i) {
             if (!cost[i])
                 continue;
-            at = write(numberOf(cost[i], number), at + GAP, top, font::HEADING);
+            at = write(utf8::Text::number(cost[i]), at + GAP, top, font::HEADING);
             m_icons->DrawInterface(i, 0, 0, m_icons->GetWidth(), m_icons->GetHeight(), screen, at + 1,
                                    top, false);
             at += ICON_WIDTH;
@@ -449,12 +447,7 @@ public:
 private:
     enum { GAP = 5, ICON_WIDTH = 21 };
 
-    static const char* numberOf(i32 value, char (&buffer)[16])
-    {
-        sprintf(buffer, "%d", value);
-        return buffer;
-    }
-    i32 write(const char* text, i32 at, i32 top, font::TColor textColor) const
+    i32 write(utf8::View text, i32 at, i32 top, font::TColor textColor) const
     {
         const i32 wide = smallFont->get_string_width(text);
         smallFont->DrawBoundedString(text, gpWindowManager->screenBitmap, at, top, wide + 2, height,
@@ -466,12 +459,12 @@ private:
     CSprite* m_icons;
 };
 
-std::string costText(const i32 (&cost)[NUM_RESOURCES])
+utf8::Text costText(const i32 (&cost)[NUM_RESOURCES])
 {
-    std::string text;
+    utf8::Text text;
     for (i32 i = NUM_RESOURCES - 1; i >= 0; --i) {
         if (cost[i])
-            text += format_string("%s%d %s", text.empty() ? "" : ", ", cost[i], gResourceNames[i]);
+            text += language::FormatText("%s%d %s", text.empty() ? utf8::View("") : utf8::View(", "), cost[i], gResourceNames[i]);
     }
     return text;
 }
@@ -526,13 +519,13 @@ void TCastlePanel::show()
     for (i32 row = 0; row < TRecruitOrder::ROW_COUNT; ++row) {
         if (!m_order.IsOffered(row))
             continue;
-        sprintf(gText, "%s %d", (*GameText)[GENERAL_TEXT_CREATURES_AVAILABLE_LABEL], m_order.Stock(row));
         m_window.BroadcastMessage(MESSAGE_WIDGET, widget::WIDGET_SET_TEXT,
                                   TCastleWindow::ROW_AVAILABLE_ID + row,
-                                  reinterpret_cast<intptr_t>(gText));
+                                  language::FormatText("%s %d", (*GameText)[GENERAL_TEXT_CREATURES_AVAILABLE_LABEL],
+                                                       m_order.Stock(row)));
     }
     if (!m_notes && m_row != NO_ROW)
-        m_window.SetLine(textOf(m_row).c_str());
+        m_window.SetLine(textOf(m_row));
     m_window.DrawWindow(true);
 }
 
@@ -548,45 +541,45 @@ i32 TCastlePanel::rowAt(i32 x, i32 y) const
 }
 
 // What the line says with the mouse on a creature. A gamepad has its hints there.
-std::string TCastlePanel::textOf(i32 row) const
+utf8::Text TCastlePanel::textOf(i32 row) const
 {
     if (hint_line::Wanted())
         return "";
     const TCreatureType type = m_order.Type(row);
     const i32 chosen = m_order.Chosen(row);
     if (!chosen && m_order.Stock(row) && !m_order.HasRoom(row))
-        return format_string(language::Tr("castle.no_room.help"), GetArmyName(type));
+        return language::FormatText(language::Tr("castle.no_room.help"), GetArmyName(type));
     if (!chosen)
-        return format_string("%s %s", (*GameText)[GENERAL_TEXT_RECRUIT_TITLE], GetArmyName(type));
+        return language::FormatText("%s %s", (*GameText)[GENERAL_TEXT_RECRUIT_TITLE], GetArmyName(type));
     i32 cost[NUM_RESOURCES];
     m_order.Cost(cost, &row);
-    const std::string price = costText(cost);
+    const utf8::Text price = costText(cost);
     if (m_order.PlaceOf(row) == TRecruitOrder::VISITING_HERO)
-        return format_string(language::Tr("castle.to_hero"), chosen, GetArmyName(type, chosen), price.c_str(),
+        return language::FormatText(language::Tr("castle.to_hero"), chosen, GetArmyName(type, chosen), price,
                              m_order.VisitingHero()->get_name());
-    return format_string(language::Tr("castle.to_garrison"), chosen, GetArmyName(type, chosen),
-                         price.c_str());
+    return language::FormatText(language::Tr("castle.to_garrison"), chosen, GetArmyName(type, chosen),
+                         price);
 }
 
-std::string TCastlePanel::textOf(const std::vector<TRecruitOrder::TBought>& bought) const
+utf8::Text TCastlePanel::textOf(const std::vector<TRecruitOrder::TBought>& bought) const
 {
-    std::string list;
+    utf8::Text list;
     i32 count = 0;
     for (const TRecruitOrder::TBought& one : bought) {
-        list += format_string("%s%d %s", list.empty() ? "" : ", ", one.count, GetArmyName(one.type, one.count));
+        list += language::FormatText("%s%d %s", list.empty() ? utf8::View("") : utf8::View(", "), one.count, GetArmyName(one.type, one.count));
         count += one.count;
     }
-    const std::string all = format_string(language::Tr("castle.recruited"), list.c_str());
-    return smallFont->get_string_width(all.c_str()) <= LINE_WIDTH
+    const utf8::Text all = language::FormatText(language::Tr("castle.recruited"), list);
+    return smallFont->get_string_width(all) <= LINE_WIDTH
         ? all
-        : format_string(language::Tr("castle.recruited.count"), count);
+        : language::FormatText(language::Tr("castle.recruited.count"), count);
 }
 
-void TCastlePanel::note(const std::string& text)
+void TCastlePanel::note(const utf8::Text& text)
 {
     m_notes = true;
     m_noteSince = GameTime::Get();
-    m_window.SetLine(text.c_str());
+    m_window.SetLine(text);
     m_window.DrawWindow(true);
 }
 
@@ -595,7 +588,7 @@ void TCastlePanel::buy()
     m_step = 0;
     if (m_order.IsEmpty())
         return;
-    const std::string text = textOf(m_order.Buy());
+    const utf8::Text text = textOf(m_order.Buy());
     m_window.CastleBank->Update(false, false);
     note(text);
     show();
@@ -656,8 +649,10 @@ bool TCastlePanel::hover()
     if (!isNew)
         return true;
     m_notes = false;
-    m_window.SetLine(isOnHand ? (hint_line::Wanted() ? "" : language::Tr("castle.buy.help"))
-                              : textOf(row).c_str());
+    if (!isOnHand)
+        m_window.SetLine(textOf(row));
+    else
+        m_window.SetLine(hint_line::Wanted() ? utf8::View("") : language::Tr("castle.buy.help"));
     m_window.ShowLine();
     return true;
 }
@@ -670,7 +665,7 @@ bool TCastlePanel::Handle(message& msg)
         hover();
     if (m_notes && GameTime::ElapsedSince(m_noteSince) > NOTE_STAYS) {
         m_notes = false;
-        m_window.SetLine(m_row == NO_ROW ? "" : textOf(m_row).c_str());
+        m_window.SetLine(m_row == NO_ROW ? utf8::Text() : textOf(m_row));
         m_window.ShowLine();
     }
     switch (msg.id) {
@@ -706,7 +701,7 @@ bool TCastlePanel::Handle(message& msg)
             break;
         case KEYCODE_H:
             if (hint_line::Wanted() && !m_order.IsEmpty())
-                note(format_string(language::Tr("castle.hold.help"),
+                note(language::FormatText(language::Tr("castle.hold.help"),
                                    platform::buttonName(platform::Button::Top)));
             break;
         }
