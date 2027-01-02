@@ -414,6 +414,20 @@ void TLeatherArea::Draw() const
                     parentWindow->y + y, false);
 }
 
+TLeatherPictures::TLeatherPictures()
+    : m_leather(ResourceManager::GetBitmap816(OPTIONS_PICTURE)),
+      m_edge(ResourceManager::GetSprite("sysopb9.def"))
+{
+}
+
+TLeatherPictures::~TLeatherPictures()
+{
+    if (m_leather)
+        ResourceManager::Dispose(m_leather);
+    if (m_edge)
+        ResourceManager::Dispose(m_edge);
+}
+
 // The picture is there for its size only, and is never drawn.
 TOptionButton::TOptionButton(TKind kind, i32 x, i32 y, i32 width, i32 height, i32 id,
                              const char* text, i32 hotkey)
@@ -448,6 +462,7 @@ void TOptionButton::SetText(const char* text)
 
 void TOptionButton::compose()
 {
+    const TLeatherPictures pictures;
     for (i32 look = 0; look < LOOK_COUNT; ++look) {
         Bitmap16Bit& face = *m_looks[look];
         const bool pressed = look == PRESSED;
