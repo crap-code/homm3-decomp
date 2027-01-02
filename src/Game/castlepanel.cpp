@@ -493,6 +493,7 @@ TCastlePanel::TCastlePanel(TCastleWindow& window)
 
 void TCastlePanel::AddWidgets(std::vector<widget*>& widgets)
 {
+    const TLeatherPictures pictures;
     for (i32 row = 0; row < TRecruitOrder::ROW_COUNT; ++row) {
         const auto frame = std::find_if(widgets.begin(), widgets.end(), [row](const widget* at) {
             return at->id == TCastleWindow::ROW_FRAME_ID + row;

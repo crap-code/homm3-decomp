@@ -9,6 +9,7 @@
 
 class Bitmap16Bit;
 class Bitmap816;
+class CSprite;
 
 // The parts of the original's option windows, for windows and buttons that it
 // has no picture of. All of them are cut from the installed game's pictures as
@@ -40,6 +41,21 @@ private:
     TLeatherArea(const TLeatherArea&);
     TLeatherArea& operator=(const TLeatherArea&);
     Bitmap16Bit* m_leather;
+};
+
+// The pictures that leather buttons are cut from stay loaded while one of these
+// lives. Without it every piece of every button reads them from the archive
+// anew. A window with several buttons holds one while it makes them.
+class TLeatherPictures {
+public:
+    TLeatherPictures();
+    ~TLeatherPictures();
+
+private:
+    TLeatherPictures(const TLeatherPictures&);
+    TLeatherPictures& operator=(const TLeatherPictures&);
+    Bitmap816* m_leather;
+    CSprite* m_edge;
 };
 
 // A button with a text that is put together once and then only copied.
