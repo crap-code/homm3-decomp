@@ -11,6 +11,7 @@ import tempfile
 import zlib
 
 from maps import LOAD, SAVE, Screen, in_place
+import check_messages
 import language_pack
 import map_catalog
 import map_text
@@ -92,6 +93,10 @@ def play(program, folder, data, content, *, choose=False):
     language_pack.write_lod(pack / 'lang.lod', [('sample.txt', 2, b'Sample\r\n')])
     message = language_pack.Message('save.default_name', b'NEWGAME.gm1', 'translated', 'НОВЫЙ.gm1'.encode())
     language_pack.write_catalog(pack, [message], 'test', 'test')
+    # The windows of the options have texts that no release has.
+    (pack / 'untranslated.txt').write_text(
+        ''.join(f'{code}\ta test\n' for code, _ in check_messages.registry() if code != message.code),
+        encoding='utf-8')
     (folder / 'settings.toml').write_text(
         '[display]\nfullscreen=false\n[game]\nshow_intro=false\nfirst_run=false\n', encoding='utf-8')
 
