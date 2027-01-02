@@ -52,8 +52,9 @@ build_sdl() {
 }
 
 # FFmpeg with what the game plays, as in the browser build: Smacker and
-# Bink movies with their sound, and the MP3 music. It builds one kind of
-# processor at a time; lipo joins them.
+# Bink movies with their sound, and the MP3 music. The game decodes its WAVE
+# sounds itself; FFmpeg's reader of them is for the test assets_sounds, which
+# compares the two. It builds one kind of processor at a time; lipo joins them.
 build_ffmpeg() {
   source_of "https://ffmpeg.org/releases/ffmpeg-$ffmpeg.tar.xz" "$ffmpeg_sha256"
   local architecture library
@@ -70,8 +71,8 @@ build_ffmpeg() {
         --disable-avdevice --disable-avfilter --disable-swscale \
         --enable-static --disable-shared \
         --enable-avcodec --enable-avformat --enable-avutil --enable-swresample \
-        --enable-demuxer=smacker,bink,mp3 \
-        --enable-decoder=smacker,smackaud,bink,binkaudio_dct,binkaudio_rdft,mp3float,mp3 \
+        --enable-demuxer=smacker,bink,mp3,wav \
+        --enable-decoder=smacker,smackaud,bink,binkaudio_dct,binkaudio_rdft,mp3float,mp3,adpcm_ima_wav \
         --enable-parser=mpegaudio \
         --enable-protocol=file
       make -j"$(sysctl -n hw.ncpu)" install
@@ -89,7 +90,7 @@ build_ffmpeg() {
 }
 
 # A finished build of the same versions is used again.
-stamp="SDL $sdl, FFmpeg $ffmpeg, Dear ImGui $imgui, toml++ $tomlplusplus"
+stamp="SDL $sdl, FFmpeg $ffmpeg with WAVE, Dear ImGui $imgui, toml++ $tomlplusplus"
 if [ "$(cat "$libraries/versions" 2> /dev/null)" != "$stamp" ]; then
   rm -rf "$libraries"
   mkdir -p "$libraries"
