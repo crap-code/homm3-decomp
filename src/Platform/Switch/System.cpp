@@ -1,5 +1,4 @@
 // The Nintendo Switch.
-#include "../FileName.h"
 #include "../Host.h"
 #include "../System.h"
 #include "../Controls.h"
@@ -190,10 +189,6 @@ void giveTurn() { console::tellOverlay(); }
 // main, below, has named both folders.
 std::string playerFolder() { return host::environment("HOMM3_USER_DATA"); }
 std::optional<std::string> installedGame(Ask) { return std::nullopt; }
-
-// The card's names are Unicode.
-std::string hostName(const std::string& gameName) { return files::utf8Name(gameName); }
-std::string gameName(const std::string& hostName) { return files::nameFromUtf8(hostName); }
 
 void setSdlHints()
 {
