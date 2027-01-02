@@ -171,7 +171,7 @@ set_tests_properties(pictures PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1500)
 add_test(NAME lists
   COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/lists.py"
           "--program=$<TARGET_FILE:Heroes3>" "--data=${HOMM3_DATA}"
-          "--work=${CMAKE_CURRENT_BINARY_DIR}/lists")
+          "--work=${CMAKE_CURRENT_BINARY_DIR}/lists" ${fixes})
 set_tests_properties(lists PROPERTIES SKIP_REGULAR_EXPRESSION "skipped:" TIMEOUT 600)
 endif()
 

@@ -157,6 +157,7 @@
 +200 key Return
 +1000 click 775 215
 +600 click 775 215
+# fixes: +2500 key Return
 +1500 shot inferno-1-town
 +0 click 45 191
 +1200 shot inferno-2-hall
@@ -252,6 +253,10 @@
 +200 key Return
 +1000 click 775 215
 +600 click 775 215
+# fixes: +2500 key Return
+# fixes: +2500 key Return
+# fixes: +1500 click 352 410
+# fixes: +500 click 530 492
 +1500 shot dungeon-1-town
 +0 click 45 263
 +1200 shot dungeon-2-hall
@@ -273,6 +278,8 @@
 +1200 shot dungeon-6-market
 +0 key Escape
 +900 move 400 5
+# fixes: +0 key Return
+# fixes: +900 move 400 5
 +0 key Escape
 +1500 click 725 305
 +1500 click 566 435
@@ -352,6 +359,7 @@
 +200 key Return
 +1000 click 775 215
 +600 click 775 215
+# fixes: +2500 key Return
 +1500 shot fortress-1-town
 +0 click 211 62
 +1200 shot fortress-2-hall

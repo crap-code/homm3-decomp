@@ -1,12 +1,13 @@
 """The lists of scenarios and saved games, on a folder of maps made here.
 
-    lists.py --program heroes3 --data GAME --work DIR [--save]
+    lists.py --program heroes3 --data GAME --work DIR [--fixes] [--save]
 
 The maps differ in what the list shows and sorts by, with many ties, whose
 order is that of the original's sort. Among them are files that are no maps, a
 player's file that hides an installed one, and translations beside their maps in
 another case. Every picture, and the game that starts from the list, must be
-those of lists.txt, which --save writes.
+those of lists.txt, which --save writes. A second hash in a line is that of a
+build with HOMM3_FIX_BUGS (--fixes), whose saved games hold another rumour.
 """
 import argparse
 import gzip
@@ -232,6 +233,7 @@ def main():
     parser.add_argument('--program', required=True)
     parser.add_argument('--data', default='')
     parser.add_argument('--work', required=True)
+    parser.add_argument('--fixes', action='store_true')
     parser.add_argument('--save', action='store_true')
     args = parser.parse_args()
     if not args.data:
@@ -260,10 +262,18 @@ def main():
         print('the list does not follow the changes of the folder, see %s' % (game.work / 'reopened'))
         return 1
     if args.save:
-        EXPECTED.write_text(''.join('%s %s\n' % item for item in game.found.items()))
+        # The other kind of build keeps its hashes.
+        known = {name: hashes for name, *hashes in map(str.split, EXPECTED.read_text().splitlines())}
+        lines = []
+        for name, found in game.found.items():
+            old = known.get(name, [found])
+            plain, fixed = (old[0], found) if args.fixes else (found, old[1] if old[1:] else found)
+            lines.append(' '.join([name, plain] + [fixed] * (fixed != plain)))
+        EXPECTED.write_text('\n'.join(lines) + '\n')
         print('%d pictures and saved games noted' % len(game.found))
         return 0
-    expected = dict(line.split() for line in EXPECTED.read_text().splitlines())
+    expected = {name: hashes[-1 if args.fixes else 0]
+                for name, *hashes in map(str.split, EXPECTED.read_text().splitlines())}
     wrong = [name for name in sorted(expected.keys() | game.found.keys())
              if expected.get(name) != game.found.get(name)]
     print('%d pictures and saved games, %d differ from the expected ones: %s'
