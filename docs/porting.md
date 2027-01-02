@@ -558,7 +558,8 @@ open "build/mac/Game/Heroes III.app"
 
 A Mac runs only 64-bit programs, on an Apple or an Intel processor.
 `--universal` builds one application for both. The script builds SDL3 3.4
-and the same minimal FFmpeg 8.1 as the browser's from pinned sources into
+and the same minimal FFmpeg 8.1 as the browser's, with a reader of WAVE files
+for the test `assets_sounds`, from pinned sources into
 `build/mac-libraries` and links them into the program, so the application
 needs macOS 11 or newer and nothing else. The first start asks for the
 folder of the installed game (the one with `Data`, `Maps` and `MP3`,
@@ -1589,7 +1590,10 @@ compares the port's screenshots with the hashes in
 every pixel. A second hash in a line is the picture of a build with
 `HOMM3_FIX_BUGS`, which tells another rumour in the tavern. The two pictures of
 the System Options are the port's: More Options stands below the check boxes,
-and the line under it is lower for that. After a change
+and the line under it is lower for that. Eight pictures of `tavern` and `towns` are
+the port's too: a building's outline appears at once and not with the next step of the
+animation, which also moves the town's animations by a step, and the Dungeon's fort
+has the controls of Recruit in Castle. After a change
 that means to alter the picture, compare with the original again.
 
 **The browser.** The `timing` run of `web/test/browser-test.mjs` clicks in
