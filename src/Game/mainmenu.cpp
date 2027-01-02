@@ -70,7 +70,7 @@ public:
                  HeightFor(game, id == TMainMenu::CONTINUE_ID), id, "gspbutt.def", 0, 1, false,
                  id == TMainMenu::CONTINUE_ID ? KEYCODE_G : 0),
           m_game(game), m_isContinue(id == TMainMenu::CONTINUE_ID),
-          m_leather(PANEL_WIDTH, height), m_hasLeather(false), m_margin(-1), m_sign(false)
+          m_leather(PANEL_WIDTH, height), m_hasLeather(false), m_margin(-1), m_sign(0)
     {
         LieDown();
     }
@@ -94,7 +94,7 @@ public:
     virtual void Draw() const
     {
         m_margin = screenMargin();
-        m_sign = m_isContinue && hint_line::Wanted();
+        m_sign = signNow();
         if (!side_panel::Fits(PANEL_WIDTH))
             return;
         side_panel::Painting painting(PANEL_LEFT, this->y, PANEL_WIDTH, height);
@@ -137,7 +137,7 @@ public:
     // The leather was drawn again, or the player took the gamepad.
     bool IsOutdated() const
     {
-        return m_margin != screenMargin() || m_sign != (m_isContinue && hint_line::Wanted());
+        return m_margin != screenMargin() || m_sign != signNow();
     }
 
     void Redraw() const
@@ -150,6 +150,14 @@ private:
     static i32 titleLines(const last_game::TLastGame& game)
     {
         return smallFont->LineLength(game.title.c_str(), PANEL_WIDTH - 8) > 1 ? 2 : 1;
+    }
+
+    // 0 for none, and another number for each look.
+    u32 signNow() const
+    {
+        return m_isContinue && hint_line::Wanted()
+            ? hint_line::SignLook(platform::Button::Side, hint_line::TAPPED) + 1
+            : 0;
     }
 
     void drawHeading(Bitmap16Bit& canvas, i32 left, i32 y, bool bright) const
@@ -171,7 +179,7 @@ private:
     mutable Bitmap16Bit m_leather;
     mutable bool m_hasLeather;
     mutable i32 m_margin;
-    mutable bool m_sign;
+    mutable u32 m_sign;
 };
 
 // The first is Continue.

@@ -18,7 +18,6 @@
 #include "townmgr.h"
 #include "viewwrld.h"
 #include "window.h"
-#include "wingraph.h"
 #include "winmgr.h"
 
 #include <algorithm>
@@ -106,13 +105,18 @@ const u32 EMPTY_FOR = 350;  // milliseconds
 // The lines of the open windows.
 std::vector<const textWidget*> g_lines;
 
+struct TSignedWidget {
+    const widget* on;
+    Button button;
+    EHold hold;
+    ESignPlace place;
+    u32 shown;  // lookNow when it was drawn last
+};
+// Of all windows.
+std::vector<TSignedWidget> g_signs;
+
 const i32 TEXT_GAP = 4;
 const i32 HINT_GAP = 12;
-
-u16 shade(i32 red, i32 green, i32 blue)
-{
-    return static_cast<u16>(RGBto16(red, green, blue));
-}
 
 heroWindow* topWindow()
 {
@@ -130,11 +134,12 @@ EHints kindOf(const textWidget& line)
     return line.Hints() == MAP_HINTS && isWorldShown() ? WORLD_HINTS : line.Hints();
 }
 
+const i32 OFF = widget::WIDGET_DISABLED | widget::WIDGET_DIMMED | widget::WIDGET_DIMMED_NODRAW;
+
 bool isOn(heroWindow* window, i32 id)
 {
     const widget* const at = window ? window->GetWidget(id) : NULL;
-    const i32 off = widget::WIDGET_DISABLED | widget::WIDGET_DIMMED | widget::WIDGET_DIMMED_NODRAW;
-    return at && !(at->status & off);
+    return at && !(at->status & OFF);
 }
 
 bool hasTownBeside(i32 step)
@@ -197,14 +202,53 @@ bool isOfUse(EHints which, Button button)
     }
 }
 
+// Nothing to press on the map while another player's turn goes on.
+bool isPlayersMap()
+{
+    return gpAdvManager && gpGame && gpCurPlayer && gpCurPlayer->IsLocalHuman();
+}
+
+// Nor in a battle while the other side acts.
+bool isPlayersBattle()
+{
+    return !gpCombatManager->InPlacementPhase && gpCombatManager->mainWindow
+        && gpCombatManager->currArmyIndex >= 0 && !gpCombatManager->is_computer_action();
+}
+
+bool showsOnButtons()
+{
+    return Wanted() && gAdditions.buttonHints == HINTS_ON_BUTTONS;
+}
+
+// Whether a button of the screen has the sign, so that the line need not.
+bool hasSignElsewhere(EHints which, Button button)
+{
+    if (!showsOnButtons())
+        return false;
+    switch (which) {
+    case MAP_HINTS:
+        return button == Button::Side || button == Button::ZR || button == Button::L
+            || button == Button::Start;
+    case BATTLE_HINTS: return button != Button::ZL;
+    // The line tells more of L and R than their signs do.
+    case EXCHANGE_HINTS: return button == Button::Side;
+    default: return false;
+    }
+}
+
+EHold holdOf(EHints which, Button button)
+{
+    const bool isShoulder = button == Button::L || button == Button::R;
+    return isShoulder && (which == MAP_HINTS || which == EXCHANGE_HINTS) ? CAN_BE_HELD : TAPPED;
+}
+
 std::vector<THint> hintsOf(EHints which)
 {
     const THint* first = NULL;
     size_t count = 0;
     switch (which) {
     case MAP_HINTS:
-        // Nothing to press while another player's turn goes on.
-        if (!gpAdvManager || !gpGame || !gpCurPlayer || !gpCurPlayer->IsLocalHuman())
+        if (!isPlayersMap())
             break;
         first = g_map;
         count = std::size(g_map);
@@ -214,9 +258,7 @@ std::vector<THint> hintsOf(EHints which)
     case HERO_HINTS: first = g_hero; count = std::size(g_hero); break;
     case OVERVIEW_HINTS: first = g_overview; count = std::size(g_overview); break;
     case BATTLE_HINTS:
-        // Nor while the other side acts.
-        if (gpCombatManager->InPlacementPhase || !gpCombatManager->mainWindow
-            || gpCombatManager->currArmyIndex < 0 || gpCombatManager->is_computer_action())
+        if (!isPlayersBattle())
             break;
         first = g_battle;
         count = std::size(g_battle);
@@ -228,7 +270,7 @@ std::vector<THint> hintsOf(EHints which)
     }
     std::vector<THint> hints;
     for (size_t i = 0; i < count; ++i) {
-        if (isOfUse(which, first[i].button))
+        if (isOfUse(which, first[i].button) && !hasSignElsewhere(which, first[i].button))
             hints.push_back(first[i]);
     }
     return hints;
@@ -247,12 +289,13 @@ std::vector<THint> wantedOn(const textWidget& line)
     return Wanted() && isFree ? hintsOf(kind) : std::vector<THint>();
 }
 
-// Tells two rows of hints apart; 0 for none.
-u32 signatureOf(const std::vector<THint>& hints)
+// Tells two rows of hints apart, and their signs; 0 for none.
+u32 signatureOf(EHints kind, const std::vector<THint>& hints)
 {
     u32 signature = 0;
     for (const THint& hint : hints)
-        signature = signature * 32 + static_cast<u32>(hint.button) + 1;
+        signature = signature * 16777619u
+            + (static_cast<u32>(hint.button) + 1) * 256 + SignLook(hint.button, holdOf(kind, hint.button));
     return signature;
 }
 
@@ -284,6 +327,27 @@ i32 widthOf(const std::vector<THint>& hints)
     return width - HINT_GAP;
 }
 
+TSignedWidget* signOf(const widget& on)
+{
+    for (TSignedWidget& sign : g_signs)
+        if (sign.on == &on)
+            return &sign;
+    return NULL;
+}
+
+// 0 when there is no sign now.
+u32 lookNow(const TSignedWidget& sign)
+{
+    if (sign.place == SIGN_IN_CORNER) {
+        const heroWindow* const window = sign.on->parentWindow;
+        if (!showsOnButtons() || (sign.on->status & OFF)
+            || (gpAdvManager && window == gpAdvManager->advWindow && !isPlayersMap())
+            || (gpCombatManager && window == gpCombatManager->mainWindow && !isPlayersBattle()))
+            return 0;
+    }
+    return Wanted() ? SignLook(sign.button, sign.hold) + 1 : 0;
+}
+
 }
 
 bool Wanted()
@@ -291,35 +355,34 @@ bool Wanted()
     return gAdditions.buttonHints && platform::gamepad == platform::Gamepad::Leads;
 }
 
-i32 SignWidth(Button button)
+void AddSign(const widget* on, Button button, EHold hold, ESignPlace place)
 {
-    const i32 width = smallFont->get_string_width(platform::buttonName(button)) + 9;
-    return width < SIGN_HEIGHT ? SIGN_HEIGHT : width;
+    g_signs.push_back({ on, button, hold, place, 0 });
 }
 
-// A pill of dark brown with a gold edge. Every pixel is opaque, so that drawing
-// it twice changes nothing.
-i32 DrawSign(Button button, Bitmap16Bit* bitmap, i32 x, i32 y)
+void RemoveSign(const widget* on)
 {
-    // How far each row stands in from the side of the pill.
-    static const i32 inset[SIGN_HEIGHT] = { 5, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 5 };
-    const i32 width = SignWidth(button);
-    const u16 gold = shade(231, 206, 115);
-    const u16 dark = shade(58, 36, 16);
-    for (i32 row = 0; row < SIGN_HEIGHT; ++row)
-        bitmap->FillRect(x + inset[row], y + row, width - 2 * inset[row], 1, gold);
-    for (i32 row = 1; row < SIGN_HEIGHT - 1; ++row) {
-        const i32 above = inset[row - 1];
-        const i32 below = inset[row + 1];
-        i32 in = above > below ? above : below;
-        if (in < inset[row] + 1)
-            in = inset[row] + 1;
-        bitmap->FillRect(x + in, y + row, width - 2 * in, 1, dark);
-    }
-    smallFont->DrawBoundedString(platform::buttonName(button), bitmap, x, y, width, SIGN_HEIGHT,
-                                 font::HEADING,
-                                 font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED);
-    return x + width;
+    g_signs.erase(std::remove_if(g_signs.begin(), g_signs.end(),
+                                 [on](const TSignedWidget& at) { return at.on == on; }),
+                  g_signs.end());
+}
+
+bool NoteSign(const widget& on)
+{
+    TSignedWidget* const sign = signOf(on);
+    if (!sign)
+        return false;
+    sign->shown = lookNow(*sign);
+    return sign->shown != 0;
+}
+
+void DrawCornerSign(const widget& on, bool isDark)
+{
+    const TSignedWidget* const sign = signOf(on);
+    if (!sign || sign->place != SIGN_IN_CORNER || !NoteSign(on) || isDark)
+        return;
+    const TSignBox box = { on.parentWindow->x + on.x, on.parentWindow->y + on.y, on.width, on.height };
+    DrawSignInCorner(sign->button, gpWindowManager->screenBitmap, box, sign->hold);
 }
 
 void AddLine(const textWidget* line)
@@ -349,7 +412,8 @@ bool Draw(const textWidget& shown, Bitmap16Bit* bitmap, i32 x, i32 y, i32 width,
         }
     }
     std::vector<THint> hints = wantedOn(*line);
-    state.shown = signatureOf(hints);
+    const EHints kind = kindOf(*line);
+    state.shown = signatureOf(kind, hints);
     // A longer language loses the last ones.
     while (!hints.empty() && widthOf(hints) > width)
         hints.pop_back();
@@ -357,8 +421,9 @@ bool Draw(const textWidget& shown, Bitmap16Bit* bitmap, i32 x, i32 y, i32 width,
         return shown.Text.empty();
     i32 at = x + (width - widthOf(hints)) / 2;
     const i32 top = y + (height - SIGN_HEIGHT) / 2;
+    const TSignBox box = { x, y, width, height };
     for (const THint& hint : hints) {
-        at = DrawSign(hint.button, bitmap, at, top) + TEXT_GAP;
+        at = DrawSign(hint.button, bitmap, at, top, holdOf(kind, hint.button), &box) + TEXT_GAP;
         const char* const text = language::Tr(hint.text);
         const i32 textWidth = smallFont->get_string_width(text);
         smallFont->DrawBoundedString(text, bitmap, at, top, textWidth + 2, SIGN_HEIGHT,
@@ -376,13 +441,20 @@ void Refresh()
     for (const textWidget* line : g_lines) {
         if (dynamic_cast<const textEntryWidget*>(line) || !line->parentWindow || isTyping(line->Hints())
             || (line->parentWindow != top && kindOf(*line) != WORLD_HINTS)
-            || signatureOf(wantedOn(*line)) == line->m_hintState.shown)
+            || signatureOf(kindOf(*line), wantedOn(*line)) == line->m_hintState.shown)
             continue;
         if (const widget* const back = line->HintsBack())
             back->Draw();
         line->Draw();
         gpWindowManager->UpdateScreen(line->parentWindow->x + line->x, line->parentWindow->y + line->y,
                                       line->width, line->height);
+    }
+    for (const TSignedWidget& sign : g_signs) {
+        const widget& on = *sign.on;
+        if (on.parentWindow != top || !(on.status & widget::WIDGET_DRAWN) || lookNow(sign) == sign.shown)
+            continue;
+        on.Draw();
+        gpWindowManager->UpdateScreen(top->x + on.x, top->y + on.y, on.width, on.height);
     }
 }
 

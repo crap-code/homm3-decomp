@@ -1,6 +1,7 @@
 #include "button.h"
 
 #include "bitmap16.h"
+#include "hintline.h"
 #include "inputmgr.h"
 #include "global.h"
 #include "kb.h"
@@ -55,6 +56,7 @@ button::button(i32 x, i32 y, i32 w, i32 h, i32 id, const char* image, i32 normal
 
 button::~button()
 {
+    hint_line::RemoveSign(this);
     ResourceManager::Dispose(buttonIcon);
 }
 
@@ -296,6 +298,12 @@ void button::Draw() const
                               gpWindowManager->screenBitmap,
                               parentWindow->x + x, parentWindow->y + y,
                               false);
+    hint_line::DrawCornerSign(*this);
+}
+
+void button::SetSign(platform::Button same, hint_line::EHold hold)
+{
+    hint_line::AddSign(this, same, hold, hint_line::SIGN_IN_CORNER);
 }
 
 // Draw already selects the dimmed frame.

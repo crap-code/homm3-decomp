@@ -14,14 +14,14 @@ class TOptionButton;
 //     +------------- More Options -------------+
 //     |                Picture                 |
 //     | [v] Wide Screen     [v] Opening Movies |
-//     | [v] Soft Shadows    [v] Button Hints   |
+//     | [v] Soft Shadows    [v] Recr. in Castle|
 //     | [v] Quest Log Pict. [v] Exchange Btns. |
-//     | [v] Recruit in Castle                  |
 //     |               Atmosphere               |
 //     |  OFF  SUBTLE  NORMAL  VIVID  CUSTOM    |
 //     |  Adventure Map    |    Controller      |
 //     | Smooth Movement   | Pointer Speed      |
 //     | Autosave          | Rumble             |
+//     |                   | Button Hints       |
 //     +----------------------------------------+
 //     | ORIGINAL GAME        DEFAULT    RETURN |
 //     +----------------------------------------+
@@ -42,7 +42,9 @@ public:
         AUTOSAVE_FIRST_ID = 330,
         RUMBLE_FIRST_ID = 340,
         POINTER_SPEED_FIRST_ID = 350,
-        ORIGINAL_ID = 360
+        ORIGINAL_ID = 360,
+        // 361 is DEFAULT_ID.
+        HINTS_FIRST_ID = 370
     };
 
 protected:

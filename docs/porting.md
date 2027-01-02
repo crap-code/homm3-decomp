@@ -366,7 +366,22 @@ While a gamepad leads, an empty message line names the main buttons
 town and its castle window, a hero's window, between two heroes, the kingdom overview, the spell book and in battle. It
 leaves out a button that does nothing at the moment, and waits until the line
 was empty for a third of a second, as the game often clears it only to write it
-again. A gamepad shakes at a hit in battle,
+again.
+
+Each button has the sign that it has on the gamepad used last
+([buttonsign.h](../include/Game/buttonsign.h)): letters for Xbox and Nintendo,
+the symbols for PlayStation, in color for a PS4 and white for a PS5, with the
+words Options and Share for a PS4, and a
+cross with one arm filled for the cross. A button that only acts when it is
+held, as the one that ends the turn, has a dim ring around its sign. The ring fills while
+the button is down, and letting go before it is full does what a tap does. L and
+R, which do one thing tapped and another held, have the ring only meanwhile.
+
+With Button Hints on BUTTONS the signs are on the buttons of the screen: those of
+the map, of a battle, and the hand of the castle window. The line then keeps what has no
+button there. A button that cannot be pressed has no sign.
+
+A gamepad shakes at a hit in battle,
 a new level and a lost hero. Both, and the pace of the pointer, are in
 [More Options](#more-options).
 
@@ -689,7 +704,8 @@ or the format of a saved game.
 | Combat Options: Turn Order | `Show Turn Order` | never |
 | Combat Options: Kills in Estimate | `Show Estimated Kills` | never |
 | Combat Options: Enemy Movement | `Show Enemy Movement` | always |
-| Button Hints, Rumble, Pointer Speed | the same names | on, Low, the middle |
+| Button Hints: Off, Line, Buttons | `Button Hints`, 0 to 2 | Line |
+| Rumble, Pointer Speed | the same names | Low, the middle |
 
 Original Game turns all of it off, for battles too, and the Default of each
 window brings back what a new player gets there. [additions.h](../include/Game/additions.h) holds the settings.

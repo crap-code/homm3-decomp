@@ -25,7 +25,7 @@ struct TAdditions {
     i32 turnOrder;        // "Show Turn Order"
     i32 killsInEstimate;  // "Show Estimated Kills"
     i32 enemyReach;       // "Show Enemy Movement" (enemyreach.h)
-    i32 buttonHints;      // "Button Hints"
+    i32 buttonHints;      // "Button Hints": HINTS_OFF to HINTS_ON_BUTTONS (hintline.h)
     i32 questPictures;    // "Quest Log Pictures" (questpictures.h)
     i32 exchangeButtons;  // "Exchange Buttons" (exchangepanel.h)
     i32 castleRecruiting; // "Recruit in Castle" (castlepanel.h)
@@ -35,6 +35,7 @@ struct TAdditions {
 
 // Without AutoSave, the original's setting, none of them saves.
 enum { AUTOSAVE_AT_END, AUTOSAVE_AT_BOTH, AUTOSAVE_AT_START };
+enum { HINTS_OFF, HINTS_IN_LINE, HINTS_ON_BUTTONS };
 enum { RUMBLE_OFF, RUMBLE_LIGHT, RUMBLE_FULL };
 enum { POINTER_SPEED_SLOW, POINTER_SPEED_NORMAL, POINTER_SPEED_FAST };
 
