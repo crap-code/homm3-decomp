@@ -265,7 +265,10 @@ TLook lookOf(Button button, PadMaker maker)
 
 i32 widthOf(Button button, const TLook& look)
 {
-    if (look.picture || isOnCross(button))
+    // The four are circles, whatever the letter.
+    const bool isFace = button == Button::Use || button == Button::Back || button == Button::Side
+        || button == Button::Top;
+    if (look.picture || isFace || isOnCross(button))
         return SIGN_HEIGHT;
     return std::max(smallFont->get_string_width(platform::buttonName(button)) + 9, SIGN_HEIGHT);
 }
