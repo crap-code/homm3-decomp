@@ -134,6 +134,9 @@ const ScreenButton kScreenButtons[] = {
     { Screen::Hero, { buttonL, "PageUp" } },      // the hero before
     { Screen::Hero, { buttonR, "PageDown" } },    // the next hero
     { Screen::Exchange, { buttonSide, "S" } },     // swap; L and R are tapOrHold's
+    // Top is tapOrHold's. Return would buy in some of these and close others.
+    { Screen::Purchase, { buttonStart, nullptr } },
+    { Screen::Purchase, { buttonSide, "M" } },  // as much as possible
     { Screen::Saves, { buttonTop, "Delete", kDeleteFile } },  // the game asks first
     { Screen::Overview, { buttonL, "H" } },  // heroes
     { Screen::Overview, { buttonR, "T" } },  // towns
@@ -811,7 +814,7 @@ void tellHeld(u32 button, float seconds, float needed)
 struct Holding {
     Screen screen;
     u32 button;
-    const char* tap;
+    const char* tap;  // or none
     const char* hold;
     float left = 0;  // seconds; 0 when no press counts
 };
@@ -826,6 +829,7 @@ void tapOrHold(float seconds, const Give& give)
         { Screen::Exchange, buttonL, "PageUp", "Home" },
         { Screen::Exchange, buttonR, "PageDown", "End" },
         { Screen::Castle, buttonTop, "H", "R" },  // says how; recruits what is chosen
+        { Screen::Purchase, buttonTop, nullptr, "B" },  // buys
     };
     const Screen now = screen();
     for (Holding& at : s_holdings) {
@@ -837,7 +841,8 @@ void tapOrHold(float seconds, const Give& give)
             at.left = 0;
         } else if (!(g_pad.now.buttons & at.button)) {
             at.left = 0;
-            pressKey(at.tap, give);
+            if (at.tap)
+                pressKey(at.tap, give);
         } else {
             at.left -= seconds;
             if (at.left <= 0)

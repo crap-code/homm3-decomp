@@ -204,6 +204,7 @@ TRecruitWindow::TRecruitWindow(i32 x2, i32 y2, i32 altResource,
         134, 313, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, RECRUIT_MAXIMUM_ID,
         "ircbtns.def",
         button::eButtonNormal, button::eButtonSelected, false, KEYCODE_M);
+    m_maximumButton->SetMaximum();
     Widgets.push_back(m_maximumButton);
 
     Widgets.push_back(new bitmapBorder(
@@ -214,6 +215,7 @@ TRecruitWindow::TRecruitWindow(i32 x2, i32 y2, i32 altResource,
         212, 313, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, RECRUIT_ACCEPT_ID,
         "iBY6432.def",
         button::eButtonNormal, button::eButtonSelected, false, KEYCODE_ENTER);
+    m_acceptButton->SetBuys();
     Widgets.push_back(m_acceptButton);
 
     Widgets.push_back(new bitmapBorder(

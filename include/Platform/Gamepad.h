@@ -99,7 +99,9 @@ inline PointerSpot (PLATFORM_CALL* pointerSpot)(i32 x, i32 y) = nullptr;
 // While a text field has the keys, it is Other; but the lists of saved games
 // are Saves with the field for a name, too.
 enum class Screen {
-    Other, Menu, Map, WorldView, Battle, Town, Spellbook, Overview, Options, Hero, Exchange, Castle, Saves
+    Other, Menu, Map, WorldView, Battle, Town, Spellbook, Overview, Options, Hero, Exchange, Castle, Saves,
+    // Any window with a button to buy.
+    Purchase
 };
 inline Screen (PLATFORM_CALL* screenShown)() = nullptr;
 

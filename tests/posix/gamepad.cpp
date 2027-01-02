@@ -399,6 +399,13 @@ void checkMap()
     check(pad.press(SDL_GAMEPAD_BUTTON_NORTH) == "H", "a short press of Y recruits nothing");
     check(hold(SDL_GAMEPAD_BUTTON_NORTH) == "R", "but held it does, once");
 
+    platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Purchase; };
+    check(pad.press(SDL_GAMEPAD_BUTTON_NORTH).empty(), "where something is sold, a short press of Y does nothing");
+    check(hold(SDL_GAMEPAD_BUTTON_NORTH) == "B", "held, it buys, once");
+    check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "M", "X chooses as much as possible");
+    check(pad.press(SDL_GAMEPAD_BUTTON_START).empty(), "and Start does not buy too");
+    check(pad.press(SDL_GAMEPAD_BUTTON_EAST) == "Escape", "B closes it");
+
     platform::screenShown = []() PLATFORM_CALL { return platform::Screen::Menu; };
     check(pad.press(SDL_GAMEPAD_BUTTON_WEST) == "G", "X goes on with the last game in the main menu");
     check(pad.press(SDL_GAMEPAD_BUTTON_START) == "O", "Start opens More Options there");
