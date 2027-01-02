@@ -370,7 +370,8 @@ again.
 
 Each button has the sign that it has on the gamepad used last
 ([buttonsign.h](../include/Game/buttonsign.h)): letters for Xbox and Nintendo,
-the symbols for PlayStation, with the words Options and Share for a PS4, and a
+the symbols for PlayStation, in color for a PS4 and white for a PS5, with the
+words Options and Share for a PS4, and a
 cross with one arm filled for the cross. A button that only acts when it is
 held, as the one that ends the turn, has a dim ring around its sign. The ring fills while
 the button is down, and letting go before it is full does what a tap does. L and

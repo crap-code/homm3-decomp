@@ -202,6 +202,7 @@ const u32 EDGE = 0xe7ce73;
 const u32 FACE = 0x3a2410;
 const u32 SYMBOL = 0xf7de7b;
 const u32 FILLED = 0xfff4be;
+const u32 WHITE = 0xf0eadc;
 const u32 DIM_RING = 0x705228;
 const u32 DARK_LINE = 0x120a06;
 
@@ -221,24 +222,26 @@ bool isOnCross(Button button)
 TLook lookOf(Button button, PadMaker maker)
 {
     const bool playStation = maker == PadMaker::PlayStation4 || maker == PadMaker::PlayStation5;
+    // Its buttons have no colors, unlike those of the PS4.
+    const bool ps5 = maker == PadMaker::PlayStation5;
     const bool xbox = maker == PadMaker::Xbox;
     TLook look = { NULL, SYMBOL, &ROUND, &ROUND };
     switch (button) {
     case Button::Use:
         look.picture = playStation ? &g_cross : NULL;
-        look.rgb = playStation ? 0x8cb2ec : xbox ? 0x6ec846 : SYMBOL;
+        look.rgb = ps5 ? WHITE : playStation ? 0x8cb2ec : xbox ? 0x6ec846 : SYMBOL;
         break;
     case Button::Back:
         look.picture = playStation ? &g_circle : NULL;
-        look.rgb = playStation ? 0xf06860 : xbox ? 0xff6854 : SYMBOL;
+        look.rgb = ps5 ? WHITE : playStation ? 0xf06860 : xbox ? 0xff6854 : SYMBOL;
         break;
     case Button::Side:
         look.picture = playStation ? &g_square : NULL;
-        look.rgb = playStation ? 0xe892c8 : xbox ? 0x549cec : SYMBOL;
+        look.rgb = ps5 ? WHITE : playStation ? 0xe892c8 : xbox ? 0x549cec : SYMBOL;
         break;
     case Button::Top:
         look.picture = playStation ? &g_triangle : NULL;
-        look.rgb = playStation ? 0x5cceaa : xbox ? 0xf6c434 : SYMBOL;
+        look.rgb = ps5 ? WHITE : playStation ? 0x5cceaa : xbox ? 0xf6c434 : SYMBOL;
         break;
     case Button::L: look.left = &SLOPED; look.right = &UPRIGHT; break;
     case Button::R: look.left = &UPRIGHT; look.right = &SLOPED; break;
