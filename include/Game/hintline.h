@@ -6,6 +6,7 @@
 #include "fixed_ints.h"
 #include "Platform/Gamepad.h"
 
+class heroWindow;
 class textWidget;
 class widget;
 
@@ -60,14 +61,18 @@ bool Draw(const textWidget& shown, Bitmap16Bit* bitmap, i32 x, i32 y, i32 width,
 //     +------+
 //
 // A sign in the corner needs Button Hints On Buttons, a player whose turn it is,
-// and a button that can be pressed.
-enum ESignPlace { SIGN_IN_CORNER, SIGN_OF_ITS_OWN };
+// and a button that can be pressed. In a window without a line for hints it is
+// there with In Line too (SIGN_WITHOUT_LINE).
+enum ESignPlace { SIGN_IN_CORNER, SIGN_WITHOUT_LINE, SIGN_OF_ITS_OWN };
 void AddSign(const widget* on, platform::Button button, EHold hold, ESignPlace place);
 void RemoveSign(const widget* on);
 // Whether a sign is to be drawn now, which Refresh remembers.
 bool NoteSign(const widget& on);
 // At the end of a button's Draw. One that is dark for now shows none.
 void DrawCornerSign(const widget& on, bool isDark = false);
+
+// The window has a button to buy (button::SetBuys), dark or not.
+bool BuysHere(const heroWindow& window);
 
 // To be called often: draws the line of the top window again when it should show
 // other hints, or none, and its buttons when their signs change.

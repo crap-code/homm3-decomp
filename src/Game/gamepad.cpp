@@ -267,6 +267,8 @@ platform::Screen PLATFORM_CALL screenNow()
     const TCastleWindow* const castle = dynamic_cast<const TCastleWindow*>(top);
     if (castle && castle->HasPanel())
         return Screen::Castle;
+    if (hint_line::BuysHere(*top))
+        return Screen::Purchase;
     return dynamic_cast<const TViewWorldWindow*>(top) ? Screen::WorldView : Screen::Other;
 }
 

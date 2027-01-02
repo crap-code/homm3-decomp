@@ -3510,10 +3510,12 @@ TBlacksmithWindow::TBlacksmithWindow(THeroID heroID, TTownType townType)
                                        "StatBar.pcx", widget::BITMAP_BORDER));
     Widgets.push_back(new textWidget(8, 363, 312, 17, NULL, "smalfont.fnt",
                                      font::PRIMARY, 8, font::CENTER_JUSTIFIED));
-    Widgets.push_back(new button(
+    button* const buy = new button(
         42, 312, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT, DIALOG_RETURN_OK,
         "iBUY30.def", button::eButtonNormal, button::eButtonSelected,
-        true, KEYCODE_ENTER));
+        true, KEYCODE_ENTER);
+    buy->SetBuys();
+    Widgets.push_back(buy);
     Widgets.push_back(new button(
         224, 312, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT, DIALOG_RETURN_CANCEL,
         "iCancel.def", button::eButtonNormal, button::eButtonSelected,
@@ -3697,10 +3699,12 @@ TShipWindow::TShipWindow(TTownType townType)
                                        "StatBar.pcx", widget::BITMAP_BORDER));
     Widgets.push_back(new textWidget(8, 363, 312, 17, NULL, "smalfont.fnt",
                                      font::PRIMARY, 8, font::CENTER_JUSTIFIED));
-    Widgets.push_back(new button(
+    button* const buy = new button(
         42, 312, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT, DIALOG_RETURN_OK,
         "iBUY30.def", button::eButtonNormal, button::eButtonSelected,
-        true, KEYCODE_ENTER));
+        true, KEYCODE_ENTER);
+    buy->SetBuys();
+    Widgets.push_back(buy);
     Widgets.push_back(new button(
         224, 312, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT, DIALOG_RETURN_CANCEL,
         "iCancel.def", button::eButtonNormal, button::eButtonSelected,
@@ -5016,10 +5020,12 @@ TBuyBuildWindow::TBuyBuildWindow(i32 x2, i32 y2, i32 Id)
     Widgets.push_back(new bitmapBorder(
         44, 445, BUTTON_BOX_WIDTH, BUTTON_BOX_HEIGHT, 8,
         "Box64x30.pcx", widget::BITMAP_BORDER));
-    Widgets.push_back(new button(
+    button* const buy = new button(
         45, 446, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT, DIALOG_RETURN_OK,
         "iBUY30.def", button::eButtonNormal, button::eButtonSelected,
-        true, KEYCODE_ENTER));
+        true, KEYCODE_ENTER);
+    buy->SetBuys();
+    Widgets.push_back(buy);
     Widgets.push_back(new bitmapBorder(
         289, 445, BUTTON_BOX_WIDTH, BUTTON_BOX_HEIGHT, 9,
         "Box64x30.pcx", widget::BITMAP_BORDER));
@@ -5537,9 +5543,11 @@ TTavernWindow::TTavernWindow(i32 x2, i32 y2)
         NULL, widget::BITMAP_BORDER));
     Widgets.push_back(new border(272, 285, 96, 54, HIRE_COST_PANEL_ID,
                                   widget::BORDER));
-    Widgets.push_back(new button(272, 355, 96, 54, HIRE_BUTTON_ID,
-                                 "TPTav01.def", button::eButtonNormal, button::eButtonSelected,
-                                 false, KEYCODE_ENTER));
+    button* const hire = new button(272, 355, 96, 54, HIRE_BUTTON_ID,
+                                    "TPTav01.def", button::eButtonNormal, button::eButtonSelected,
+                                    false, KEYCODE_ENTER);
+    hire->SetBuys();
+    Widgets.push_back(hire);
     // The guild button has the same 30-pixel hit area as Close.
     // TPTav02.def draws two pixels taller.
     Widgets.push_back(new button(
