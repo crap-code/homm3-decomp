@@ -11,13 +11,13 @@
 
 namespace {
 
-const i32 WINDOW_HEIGHT = 519;
+const i32 WINDOW_HEIGHT = 553;
 const i32 UPPER_SECTION = 55;
 const i32 FIRST_CHECK = 84;
-const i32 ATMOSPHERE_SECTION = 205;
-const i32 ATMOSPHERE_ROW = 234;
-const i32 LOWER_SECTION = 276;
-const i32 FIRST_GROUP = 305;
+const i32 ATMOSPHERE_SECTION = 176;
+const i32 ATMOSPHERE_ROW = 205;
+const i32 LOWER_SECTION = 247;
+const i32 FIRST_GROUP = 276;
 
 struct TCheck {
     bool right;
@@ -37,14 +37,11 @@ const TCheck g_checks[] = {
     { false, 2, HOMM3_CODE("options.quest_pictures"),
       HOMM3_CODE("options.quest_pictures.help"),
       &TAdditions::questPictures },
-    { false, 3, HOMM3_CODE("options.castle_recruiting"),
-      HOMM3_CODE("options.castle_recruiting.help"),
-      &TAdditions::castleRecruiting },
     { true, 0, HOMM3_CODE("options.opening_movies"),
       HOMM3_CODE("options.opening_movies.help"), NULL },
-    { true, 1, HOMM3_CODE("options.button_hints"),
-      HOMM3_CODE("options.button_hints.help"),
-      &TAdditions::buttonHints },
+    { true, 1, HOMM3_CODE("options.castle_recruiting"),
+      HOMM3_CODE("options.castle_recruiting.help"),
+      &TAdditions::castleRecruiting },
     { true, 2, HOMM3_CODE("options.exchange_buttons"),
       HOMM3_CODE("options.exchange_buttons.help"),
       &TAdditions::exchangeButtons }
@@ -135,6 +132,12 @@ TMoreOptionsWindow::TMoreOptionsWindow() : TOptionWindow(WINDOW_HEIGHT), m_custo
                                    language::Tr("options.rumble.high") };
     addGroup(RIGHT, FIRST_GROUP + GROUP_STEP, language::Tr("options.rumble"), RUMBLE_FIRST_ID,
              rumble);
+    const char* const hints[] = { language::Tr("options.off"),
+                                  language::Tr("options.button_hints.line"),
+                                  language::Tr("options.button_hints.buttons") };
+    const i32 HINTS_WIDTHS[] = { 44, 54, 88 };
+    addGroup(RIGHT, FIRST_GROUP + 2 * GROUP_STEP, language::Tr("options.button_hints"),
+             HINTS_FIRST_ID, hints, 3, HINTS_WIDTHS);
 
     for (i32 i = 0; i < CHECK_COUNT; ++i) {
         const TCheck& check = g_checks[i];
@@ -158,6 +161,7 @@ void TMoreOptionsWindow::showAll()
     showRow(MAP_FIRST_ID, 3, mapChoice());
     showRow(AUTOSAVE_FIRST_ID, AUTOSAVE_CHOICES, autosaveChoice());
     showRow(RUMBLE_FIRST_ID, 3, gAdditions.rumble);
+    showRow(HINTS_FIRST_ID, 3, gAdditions.buttonHints);
     showRow(POINTER_SPEED_FIRST_ID, 3, gAdditions.pointerSpeed);
 }
 
@@ -200,6 +204,8 @@ bool TMoreOptionsWindow::choose(i32 id)
         }
     } else if (id >= RUMBLE_FIRST_ID && id < RUMBLE_FIRST_ID + 3) {
         wanted.rumble = id - RUMBLE_FIRST_ID;
+    } else if (id >= HINTS_FIRST_ID && id < HINTS_FIRST_ID + 3) {
+        wanted.buttonHints = id - HINTS_FIRST_ID;
     } else if (id >= POINTER_SPEED_FIRST_ID && id < POINTER_SPEED_FIRST_ID + 3) {
         wanted.pointerSpeed = id - POINTER_SPEED_FIRST_ID;
     } else if (id == ORIGINAL_ID || id == DEFAULT_ID) {
@@ -232,6 +238,8 @@ const char* TMoreOptionsWindow::helpOf(i32 id) const
         return language::Tr("options.autosave.help");
     if (id >= RUMBLE_FIRST_ID && id < RUMBLE_FIRST_ID + 3)
         return language::Tr("options.rumble.help");
+    if (id >= HINTS_FIRST_ID && id < HINTS_FIRST_ID + 3)
+        return language::Tr("options.button_hints.help");
     if (id >= POINTER_SPEED_FIRST_ID && id < POINTER_SPEED_FIRST_ID + 3)
         return language::Tr("options.pointer_speed.help");
     if (id == ORIGINAL_ID)

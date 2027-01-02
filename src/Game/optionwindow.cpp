@@ -120,8 +120,9 @@ void TOptionWindow::addGroup(i32 x, i32 y, const char* heading, i32 firstID,
     Widgets.push_back(new textWidget(x + 2, y + 1, 193, 20, heading, "medfont.fnt", font::HEADING,
                                      NO_WIDGET_ID,
                                      font::CENTER_JUSTIFIED | font::VERT_CENTER_JUSTIFIED));
-    TOptionButton::TKind kind = count == 3 ? TOptionButton::CHOICE : TOptionButton::LEATHER;
-    for (i32 i = 0; texts && count != 3 && i < count; ++i) {
+    const bool isPlain = count == 3 && !widths;
+    TOptionButton::TKind kind = isPlain ? TOptionButton::CHOICE : TOptionButton::LEATHER;
+    for (i32 i = 0; texts && !isPlain && i < count; ++i) {
         if (!TOptionButton::Fits(texts[i], widths ? widths[i] : equal))
             kind = TOptionButton::SMALL_LEATHER;
     }

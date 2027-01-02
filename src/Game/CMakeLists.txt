@@ -60,6 +60,7 @@ target_sources(Heroes3 PRIVATE
   layers.cpp
   dayhour.cpp
   hintline.cpp
+  buttonsign.cpp
   lastgame.cpp
   itempicture.cpp
   questpictures.cpp

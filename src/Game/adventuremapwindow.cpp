@@ -283,60 +283,70 @@ TAdventureMapWindow::TAdventureMapWindow()
         (BUTTONS_LEFT + screenMargin()), 196, 32, 32, KINGDOM_OVERVIEW_ID,
         "iam002.def");
     newButton->set_hotkey(KEYCODE_K);
+    newButton->SetSign(platform::Button::Up);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_MIDDLE + screenMargin()), 196, 32, 32, ELEVATION_TOGGLE_ID,
         "iam010.def");
     newButton->set_hotkey(KEYCODE_U);
+    newButton->SetSign(platform::Button::Top);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_LEFT + screenMargin()), 228, 32, 32, QUEST_LOG_ID,
         "iam004.def");
     newButton->set_hotkey(KEYCODE_Q);
+    newButton->SetSign(platform::Button::Left);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_MIDDLE + screenMargin()), 228, 32, 32, SLEEP_ID,
         "iam005.def");
     newButton->set_hotkey(KEYCODE_Z);
+    newButton->SetSign(platform::Button::Down);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_LEFT + screenMargin()), 260, 32, 32, MOVE_ID,
         "iam006.def");
     newButton->set_hotkey(KEYCODE_M);
+    newButton->SetSign(platform::Button::ZR);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_MIDDLE + screenMargin()), 260, 32, 32, CAST_SPELL_ID,
         "iam007.def");
     newButton->set_hotkey(KEYCODE_C);
+    newButton->SetSign(platform::Button::Side);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_LEFT + screenMargin()), 292, 32, 32, ADVENTURE_OPTIONS_ID,
         "iam008.def");
     newButton->set_hotkey(KEYCODE_A);
+    newButton->SetSign(platform::Button::Right);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_MIDDLE + screenMargin()), 292, 32, 32, SYSTEM_OPTIONS_ID,
         "iam009.def");
     newButton->set_hotkey(KEYCODE_O);
+    newButton->SetSign(platform::Button::Start);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_LEFT + screenMargin()), 324, 64, 32, NEXT_HERO_ID,
         "iam000.def");
     newButton->set_hotkey(KEYCODE_H);
+    newButton->SetSign(platform::Button::L, hint_line::CAN_BE_HELD);
     Widgets.push_back(newButton);
 
     newButton = new button(
         (BUTTONS_LEFT + screenMargin()), 356, 64, 32, END_TURN_ID,
         "iam001.def");
     newButton->set_hotkey(KEYCODE_E);
+    newButton->SetSign(platform::Button::Top, hint_line::MUST_BE_HELD);
     Widgets.push_back(newButton);
 
     Widgets.push_back(new button(

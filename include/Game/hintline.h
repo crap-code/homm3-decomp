@@ -2,10 +2,12 @@
 #define HOMM3_HINTLINE_H
 
 #include "bitmap16.h"
+#include "buttonsign.h"
 #include "fixed_ints.h"
 #include "Platform/Gamepad.h"
 
 class textWidget;
+class widget;
 
 // What the gamepad's buttons do here, in the message line of a screen while
 // the line says nothing else and the player holds a gamepad:
@@ -50,13 +52,25 @@ void RemoveLine(const textWidget* line);
 // drawn. The chat's field lies on the line and shows the same.
 bool Draw(const textWidget& shown, Bitmap16Bit* bitmap, i32 x, i32 y, i32 width, i32 height);
 
-// The sign of a button. Gives the x behind it.
-i32 DrawSign(platform::Button button, Bitmap16Bit* bitmap, i32 x, i32 y);
-i32 SignWidth(platform::Button button);
-const i32 SIGN_HEIGHT = 16;
+// The signs on the screen's own buttons, in the corner of each:
+//
+//     +------+      a widget of the class button draws its own (SIGN_IN_CORNER);
+//     |  __  |      another one calls NoteSign and draws it where it wants to
+//     |(Y)_\ |      (SIGN_OF_ITS_OWN)
+//     +------+
+//
+// A sign in the corner needs Button Hints On Buttons, a player whose turn it is,
+// and a button that can be pressed.
+enum ESignPlace { SIGN_IN_CORNER, SIGN_OF_ITS_OWN };
+void AddSign(const widget* on, platform::Button button, EHold hold, ESignPlace place);
+void RemoveSign(const widget* on);
+// Whether a sign is to be drawn now, which Refresh remembers.
+bool NoteSign(const widget& on);
+// At the end of a button's Draw. One that is dark for now shows none.
+void DrawCornerSign(const widget& on, bool isDark = false);
 
 // To be called often: draws the line of the top window again when it should show
-// other hints, or none.
+// other hints, or none, and its buttons when their signs change.
 void Refresh();
 
 }

@@ -793,6 +793,16 @@ void pressKeys(const Give& give)
     }
 }
 
+// The game draws how far it is (Platform/Gamepad.h).
+void tellHeld(u32 button, float seconds, float needed)
+{
+    const Button which = button == buttonTop ? Button::Top
+        : button == buttonStart              ? Button::Start
+        : button == buttonL                  ? Button::L
+                                             : Button::R;
+    heldButton = { true, which, seconds, needed };
+}
+
 // Held for a while these do what a slip should not, or what is needed less
 // often. A press counts that began on that screen and stays there.
 //
@@ -832,6 +842,8 @@ void tapOrHold(float seconds, const Give& give)
             at.left -= seconds;
             if (at.left <= 0)
                 pressKey(at.hold, give);
+            else
+                tellHeld(at.button, kHoldSeconds - at.left, kHoldSeconds);
         }
     }
 }
@@ -893,6 +905,8 @@ void openByHolding(float seconds, const Give& give)
             s_opening.reset();
         else
             s_opening = Opening { &by, Opening::Step::Choosing };
+    } else {
+        tellHeld(by.button, s_opening->seconds, kOpenSeconds);
     }
 }
 
@@ -984,6 +998,7 @@ void comeBackFromKeyboard()
 void poll(bool others, const Give& give)
 {
     const Devices before = g_pad.now;
+    heldButton = {};
     g_pad.before = before.buttons;
     g_pad.now = readDevices();
     // What went down in the keyboard on the screen was not for the game.

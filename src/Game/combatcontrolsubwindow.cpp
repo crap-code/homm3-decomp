@@ -64,6 +64,7 @@ type_combat_sub_window::type_combat_sub_window(
         gCombatWindowHelp[COMBAT_HELP_OPTIONS].Rollover,
         gCombatWindowHelp[COMBAT_HELP_OPTIONS].RightClick, true);
     b->set_hotkey(KEYCODE_O);
+    b->SetSign(platform::Button::Start);
     Widgets.push_back(b);
 
     b = new button(156, 5, 48, 36,
@@ -80,6 +81,7 @@ type_combat_sub_window::type_combat_sub_window(
         gCombatWindowHelp[COMBAT_HELP_CAST_SPELL].Rollover,
         gCombatWindowHelp[COMBAT_HELP_CAST_SPELL].RightClick, true);
     b->set_hotkey(KEYCODE_C);
+    b->SetSign(platform::Button::Side);
     Widgets.push_back(b);
 
     b = new button(696, 5, 48, 36,
@@ -88,6 +90,7 @@ type_combat_sub_window::type_combat_sub_window(
         gCombatWindowHelp[COMBAT_HELP_WAIT].Rollover,
         gCombatWindowHelp[COMBAT_HELP_WAIT].RightClick, true);
     b->set_hotkey(KEYCODE_W);
+    b->SetSign(platform::Button::L);
     Widgets.push_back(b);
 
     b = new button(747, 5, 48, 36,
@@ -96,6 +99,7 @@ type_combat_sub_window::type_combat_sub_window(
         gCombatWindowHelp[COMBAT_HELP_DEFEND].Rollover,
         gCombatWindowHelp[COMBAT_HELP_DEFEND].RightClick, true);
     b->set_hotkey(KEYCODE_D);
+    b->SetSign(platform::Button::R);
     b->set_hotkey(KEYCODE_SPACE);
     Widgets.push_back(b);
 
