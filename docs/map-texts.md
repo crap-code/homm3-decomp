@@ -168,7 +168,8 @@ until it is chosen; insert the texts once more to mend that.
 
 The original programs read a map to its last event and a campaign by
 its sizes. The original editors discard an embedded section when saving.
-The game writes version 43 saves with UTF-8 text.
+The game writes version 43 saves with UTF-8 text, and reads
+[version 42](formats/saves.md#revision-42) as well.
 
 ## The code page of a map
 

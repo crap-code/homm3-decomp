@@ -25,8 +25,8 @@ enum EGamePathSize {
 // The save version covers the player, hero and campaign records.
 // The embedded map has its own format number.
 //
-// Only current saves are read. Version 43 stores UTF-8 hero names
-// with a byte length. The numbers below describe earlier record layouts.
+// Version 43 stores its texts in UTF-8 with a byte length. Version 42 is
+// read as well (oldsave.h). The numbers below describe earlier record layouts.
 #define SAVE_FORMAT_FIRST_ROE 16
 #define SAVE_FORMAT_LAST_ROE 18
 

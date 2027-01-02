@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "oldsave.h"
 #include "town.h"
 
 #include "owntext.h"
@@ -297,7 +298,13 @@ i32 town::load(TAbstractFile* infile, i32 saveVersion)
         return -1;
     bIsGrouped = char_buffer;
 
-    cName = read_string32(infile);
+    if (infile->oldTexts) {
+        utf8::Text name;
+        old_save::ReadString16(infile, name);
+        cName = name;
+    } else {
+        cName = read_string32(infile);
+    }
 
     count = infile->read(population, sizeof(population));
     if (count < sizeof(population))

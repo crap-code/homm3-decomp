@@ -138,6 +138,7 @@ target_sources(Heroes3 PRIVATE
   mainmenu.cpp
   mapcell.cpp
   map_input.cpp
+  oldsave.cpp
   mapscroll.cpp
   maptext.cpp
   misc.cpp

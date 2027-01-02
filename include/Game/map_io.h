@@ -138,7 +138,7 @@ inline i32 read_string32(TAbstractFile* infile, utf8::Text& text)
     std::string bytes;
     const i32 size = read_bytes32(infile, bytes);
     if (size >= 0)
-        text = utf8::Text::fromBytes(std::move(bytes));
+        text = infile->oldTexts ? infile->oldTexts->decode(bytes) : utf8::Text::fromBytes(std::move(bytes));
     return size;
 }
 

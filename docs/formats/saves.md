@@ -15,13 +15,27 @@ here refer to the expanded stream.
 
 ## UTF-8 saves
 
-The port writes and reads revision 43 only. The older layouts below
+The port writes revision 43. It reads that and [revision 42](#revision-42),
+which Complete wrote. The older layouts below
 document the original releases. Revision 43 stores UTF-8 strings with a
 32-bit byte count followed by that many bytes without a terminator. These
 include the game filename, the map name and description, town and hero
 names, biographies, object messages, signs and rumours. A custom hero
 name may contain twelve Unicode scalar values. The [map importer](../map-texts.md#the-code-page-of-a-map)
-never decodes save fields.
+never decodes the fields of revision 43.
+
+### Revision 42
+
+A game saved by Complete or by an earlier build of the port loads as before,
+and the next save of it is of revision 43, which those programs do not read.
+[oldsave.h](../../include/Game/oldsave.h) lists the few fields that differ.
+
+Such a file does not name its code page. The texts are decoded with the page of
+its map or campaign, where the [importer](../map-texts.md#the-code-page-of-a-map)
+knows it. Without the map they are judged by the texts of the header, and if
+those tell nothing the page follows the system's language. A name from the
+game's own tables of heroes and towns is recognized in any page. Revisions
+below 42 are not read.
 
 The [header loader and game loader](../../src/Game/game.cpp) run in
 sequence. The browser can stop after the header. Loading a game continues

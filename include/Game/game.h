@@ -560,6 +560,8 @@ public:
     TMapOfText get_map() const;
 
 private:
+    i32 loadRecords(TAbstractFile* infile);
+
     // The scenario's file. The list of saved games puts the save's own name into
     // m_mapSetup.
     utf8::Text m_mapFile;

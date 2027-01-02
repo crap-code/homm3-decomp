@@ -1,6 +1,7 @@
 #include "terrain.h"
 #include "artifact.h"
 #include "gamepad.h"
+#include "oldsave.h"
 #include "textresource.h"
 #include "text.h"
 #include "objnames.h"
@@ -700,6 +701,7 @@ void hero::PlaceInMap(i32 iPlayer, type_point point, bool reset_flags)
 
 i32 hero::load(TAbstractFile* infile, i32 saveVersion)
 {
+    const size_t kOldNameSize = 13;
     if (!type_obscuring_object::load(infile))
         return -1;
 
@@ -764,7 +766,7 @@ i32 hero::load(TAbstractFile* infile, i32 saveVersion)
 
     heroArmy.load(infile);
 
-    name = THeroName(read_string32(infile));
+    name = THeroName(infile->oldTexts ? old_save::ReadFixed(infile, kOldNameSize) : read_string32(infile));
     infile->read(SSLevel, sizeof(SSLevel));
     infile->read(SSOrder, sizeof(SSOrder));
     infile->read(stats, sizeof(stats));

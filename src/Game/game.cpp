@@ -1,4 +1,5 @@
 #include "messages.h"
+#include "oldsave.h"
 #include "terrain.h"
 #include "prefs.h"
 #include "text.h"
@@ -1942,7 +1943,7 @@ i32 game::GetGarrisonId(i32 x, i32 y, i32 z)
 
 i32 game::loadString(TAbstractFile* infile, utf8::Text& text)
 {
-    return read_string32(infile, text);
+    return infile->oldTexts ? old_save::ReadString16(infile, text) : read_string32(infile, text);
 }
 
 i32 game::saveString(TAbstractFile* outfile, utf8::View text)
@@ -2246,14 +2247,38 @@ i32 t_save_game_header::load(TAbstractFile* infile)
         return -1;
 
     version = read_long(infile);
-    if (version != game::SavedGameVersion)
+    if (version == old_save::VERSION) {
+        const auto samples = std::make_shared<old_save::TSamples>();
+        old_save::THeaderBytes header(infile);
+        header.oldTexts = samples;
+        if (loadRecords(&header) < 0)
+            return -1;
+        header.Rewind();
+        infile->oldTexts = header.oldTexts = samples->Texts(get_map());
+        if (loadRecords(&header) < 0)
+            return -1;
+    } else if (version != game::SavedGameVersion || loadRecords(infile) < 0) {
         return -1;
+    }
 
+    m_mapFile = m_mapSetup.cFilename;
+    if (!inputWasProvided)
+        m_mapSetup.cFilename = openedName;
+    return 0;
+}
+
+// What follows the version.
+i32 t_save_game_header::loadRecords(TAbstractFile* infile)
+{
     m_gameType = static_cast<type_game_type>(read_long(infile));
     if (m_gameType == GAME_TYPE_AB &&
         g_installedGameContext == GAME_CONTEXT_SOD)
         return -1;
 
+    if (infile->oldTexts) {
+        char unused[32];
+        infile->read(unused, sizeof(unused));
+    }
     if (m_mapHeader.Load(infile, version) < 0)
         return -1;
     if (m_mapSetup.load(infile, version) < 0)
@@ -2263,17 +2288,14 @@ i32 t_save_game_header::load(TAbstractFile* infile)
     if (m_campaignGame)
         m_campaign.read(infile, version);
 
-    m_fileName = read_string32(infile);
+    m_fileName = infile->oldTexts ? old_save::ReadFixed(infile, GAME_PATH_SIZE) : read_string32(infile);
 
     m_difficultyRating = read_short(infile);
     m_numDeadPlayers = read_char(infile);
     infile->read(m_playerDead, sizeof(m_playerDead));
     infile->read(m_wasHuman, sizeof(m_wasHuman));
     m_currentPlayer = read_long(infile);
-
     m_mapFile = m_mapSetup.cFilename;
-    if (!inputWasProvided)
-        m_mapSetup.cFilename = openedName;
     return 0;
 }
 
@@ -2605,8 +2627,13 @@ i32 SGameSetupOptions::load(TAbstractFile* infile, i32 saveVersion)
     infile->read(playerPos, sizeof(playerPos));
 
     difficulty = read_char(infile);
-    infile->read(&cFilename, sizeof(cFilename));
-    infile->read(&m_path, sizeof(m_path));
+    if (infile->oldTexts) {
+        cFilename = old_save::ReadFixed(infile, sizeof(cFilename));
+        m_path = old_save::ReadFixed(infile, sizeof(m_path));
+    } else {
+        infile->read(&cFilename, sizeof(cFilename));
+        infile->read(&m_path, sizeof(m_path));
+    }
     if (saveVersion < SAVE_FORMAT_EXTENDED_AB)
         m_path = "maps";
     infile->read(canFlipFromToComputer, sizeof(canFlipFromToComputer));

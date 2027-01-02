@@ -22,6 +22,8 @@ public:
 
     utf8::Text decode(std::string bytes) const;
     utf8::Text label() const;
+    // 0 when neither the file nor the player tells it.
+    i32 codePage() const { return source == Source::None || source == Source::Unknown ? 0 : page; }
     void selectNext(utf8::View name, MapSettings& settings) const;
 
 private:
