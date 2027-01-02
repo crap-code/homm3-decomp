@@ -338,6 +338,8 @@ TSignedWidget* signOf(const widget& on)
 // 0 when there is no sign now.
 u32 lookNow(const TSignedWidget& sign)
 {
+    if (sign.place == SIGN_WITHOUT_LINE && (sign.on->status & OFF))
+        return 0;
     if (sign.place == SIGN_IN_CORNER) {
         const heroWindow* const window = sign.on->parentWindow;
         if (!showsOnButtons() || (sign.on->status & OFF)
@@ -379,10 +381,19 @@ bool NoteSign(const widget& on)
 void DrawCornerSign(const widget& on, bool isDark)
 {
     const TSignedWidget* const sign = signOf(on);
-    if (!sign || sign->place != SIGN_IN_CORNER || !NoteSign(on) || isDark)
+    if (!sign || sign->place == SIGN_OF_ITS_OWN || !NoteSign(on) || isDark)
         return;
     const TSignBox box = { on.parentWindow->x + on.x, on.parentWindow->y + on.y, on.width, on.height };
     DrawSignInCorner(sign->button, gpWindowManager->screenBitmap, box, sign->hold);
+}
+
+bool BuysHere(const heroWindow& window)
+{
+    for (const TSignedWidget& sign : g_signs)
+        if (sign.place == SIGN_WITHOUT_LINE && sign.hold == MUST_BE_HELD
+            && sign.on->parentWindow == &window && (sign.on->status & widget::WIDGET_DRAWN))
+            return true;
+    return false;
 }
 
 void AddLine(const textWidget* line)

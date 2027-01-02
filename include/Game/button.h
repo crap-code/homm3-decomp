@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "fixed_ints.h"
-#include "buttonsign.h"
 #include "csprite.h"
 #include "font.h"
+#include "hintline.h"
 #include "inputmgr.h"
 #include "resource.h"
 #include "widget.h"
@@ -79,7 +79,13 @@ public:
     virtual void Draw() const;
     virtual void Dim() const;
     // The gamepad's button that does the same, as a sign in the corner.
-    void SetSign(platform::Button same, hint_line::EHold hold = hint_line::TAPPED);
+    void SetSign(platform::Button same, hint_line::EHold hold = hint_line::TAPPED,
+                 hint_line::ESignPlace place = hint_line::SIGN_IN_CORNER);
+    // The button of a window that sells something, and the one for as much as
+    // possible. They take B and M, which a gamepad gives for its button that is
+    // held and the one that is tapped (platform::Screen::Purchase).
+    void SetBuys();
+    void SetMaximum();
 
     virtual ~button();
 

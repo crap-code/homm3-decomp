@@ -351,12 +351,12 @@ Xbox gamepad; on Nintendo's the button at the right is A too.
 | cross | moves the focus of a window, or makes its choice as the arrow keys do, goes from hex to hex in battle, moves View World. On the map up is the kingdom overview, left the quest log, right the adventure options, and down lets the hero sleep or wakes it |
 | A | clicks, or presses what has the focus |
 | B | goes back: closes or cancels a window |
-| X | the spell book; in the main menu, goes on with the last game; between two heroes, swaps. In a town the castle window, and there all of a creature or none |
-| Y | on the map and in View World, underground and back; held on the map, ends the turn. In battle the spell of a Faerie Dragon, in the spell book the other kind of spells. Held in the castle window, recruits what is chosen. Deletes the chosen saved game |
+| X | the spell book; in the main menu, goes on with the last game; between two heroes, swaps. In a town the castle window, and there all of a creature or none. Where something is sold, as much as possible |
+| Y | on the map and in View World, underground and back; held on the map, ends the turn. In battle the spell of a Faerie Dragon, in the spell book the other kind of spells. Held in the castle window, recruits what is chosen, and held where something is sold, buys it. Deletes the chosen saved game |
 | LB, RB | the next hero and the next town; held, they open the chosen one. In a town or a hero's window the one before and the next one, in the spell book a page. In battle wait and defend. In View World the scale. Between two heroes they give what has the focus to the left or the right one; held, the whole army or all artifacts. In the castle window fewer and more of a creature, on and on while held |
 | LT | the right button: hold it for the description |
 | RT | on the map, the hero goes on; elsewhere the left button at the pointer |
-| Menu | the options, on the map, in battle and in the main menu; held on the map, saves the game. The puzzle map in View World; elsewhere Return |
+| Menu | the options, on the map, in battle and in the main menu; held on the map, saves the game. The puzzle map in View World; nothing where something is sold; elsewhere Return |
 | View | View World, and back |
 | left stick pressed | on the map, the hero visits the place it stands on once more; elsewhere Backspace |
 | right stick pressed | Tab, for the chat line and its codes |
@@ -383,6 +383,15 @@ R, which do one thing tapped and another held, have the ring only meanwhile.
 With Button Hints on BUTTONS the signs are on the buttons of the screen: those of
 the map, of a battle, and the hand of the castle window. The line then keeps what has no
 button there. A button that cannot be pressed has no sign.
+
+Every window that sells something takes the same: recruiting, building, the
+tavern, the shipyard, the blacksmith, a university, the marketplace and the other
+trade windows, and Upgrade All in a Hill Fort. Its button to buy is told apart by
+`button::SetBuys`, which gives it the key B, and the one for the maximum by
+`button::SetMaximum`, with the key M. These windows have no line for hints, so
+their signs are there with Button Hints on LINE too. Return would buy in some of
+them and close others, so the gamepad does not give it there; Enter on the
+keyboard does what it did.
 
 A gamepad shakes at a hit in battle,
 a new level and a lost hero. Both, and the pace of the pointer, are in

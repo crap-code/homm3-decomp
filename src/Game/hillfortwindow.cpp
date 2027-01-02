@@ -163,6 +163,7 @@ THillFortWindow::THillFortWindow()
         30, 232, 58, 29, UPGRADE_ALL_BUTTON_ID,
         "aphlf4y.def");
     newButton->set_hotkey(KEYCODE_A);
+    newButton->SetBuys();
     Widgets.push_back(newButton);
 
     for (std::vector<widget*>::iterator it = Widgets.begin(); it != Widgets.end(); ++it) {

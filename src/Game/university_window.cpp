@@ -224,6 +224,7 @@ type_university_window::type_university_window(
     purchase_button = new type_func_button(
         148, 300, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT,
         widgetId++, "iBuy30.def", purchase_click);
+    purchase_button->SetBuys();
     Widgets.push_back(purchase_button);
     purchase_widgets.push_back(purchase_button);
 

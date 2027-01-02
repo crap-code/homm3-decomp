@@ -301,9 +301,22 @@ void button::Draw() const
     hint_line::DrawCornerSign(*this);
 }
 
-void button::SetSign(platform::Button same, hint_line::EHold hold)
+void button::SetSign(platform::Button same, hint_line::EHold hold, hint_line::ESignPlace place)
 {
-    hint_line::AddSign(this, same, hold, hint_line::SIGN_IN_CORNER);
+    hint_line::AddSign(this, same, hold, place);
+}
+
+void button::SetBuys()
+{
+    set_hotkey(KEYCODE_B);
+    SetSign(platform::Button::Top, hint_line::MUST_BE_HELD, hint_line::SIGN_WITHOUT_LINE);
+}
+
+void button::SetMaximum()
+{
+    if (!has_hotkey(KEYCODE_M))
+        set_hotkey(KEYCODE_M);
+    SetSign(platform::Button::Side, hint_line::TAPPED, hint_line::SIGN_WITHOUT_LINE);
 }
 
 // Draw already selects the dimmed frame.

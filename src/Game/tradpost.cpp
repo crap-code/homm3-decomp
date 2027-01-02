@@ -91,9 +91,11 @@ TTradeResourceWindow::TTradeResourceWindow(i32 x2, i32 y2)
         "smalfont.fnt",
         font::PRIMARY, MARKET_RIGHT_HEADING_ID, font::CENTER_JUSTIFIED));
 
-    Widgets.push_back(new button(
+    button* const deal = new button(
         306, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_DEAL_ID,
-        "TPMrkB.def"));
+        "TPMrkB.def");
+    deal->SetBuys();
+    Widgets.push_back(deal);
     Widgets.push_back(new button(
         18, 521, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_GIVE_ID,
         "TPMrkBu1.def"));
@@ -103,9 +105,11 @@ TTradeResourceWindow::TTradeResourceWindow(i32 x2, i32 y2)
     Widgets.push_back(new button(
         515, 451, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_SELL_CREATURE_ID,
         "TPMrkBu4.def"));
-    Widgets.push_back(new button(
+    button* const maximum = new button(
         228, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_MAX_ID,
-        "TPMrkBu6.def"));
+        "TPMrkBu6.def");
+    maximum->SetMaximum();
+    Widgets.push_back(maximum);
 
     Widgets.push_back(new iconWidget(
         58, 190, RESOURCE_ICON_SIZE, RESOURCE_ICON_SIZE,
@@ -309,18 +313,22 @@ TGiveResourceWindow::TGiveResourceWindow(i32 x2, i32 y2)
         "smalfont.fnt",
         font::PRIMARY, MARKET_RIGHT_HEADING_ID, font::CENTER_JUSTIFIED));
 
-    Widgets.push_back(new button(
+    button* const deal = new button(
         306, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_DEAL_ID,
-        "TPMrkB.def"));
+        "TPMrkB.def");
+    deal->SetBuys();
+    Widgets.push_back(deal);
     Widgets.push_back(new button(
         515, 451, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_TRADE_ID,
         "TPMrkBu5.def"));
     Widgets.push_back(new button(
         18, 451, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_BUY_ARTIFACT_ID,
         "TPMrkBu2.def"));
-    Widgets.push_back(new button(
+    button* const maximum = new button(
         228, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_MAX_ID,
-        "TPMrkBu6.def"));
+        "TPMrkBu6.def");
+    maximum->SetMaximum();
+    Widgets.push_back(maximum);
 
     Widgets.push_back(new iconWidget(
         58, 190, RESOURCE_ICON_SIZE, RESOURCE_ICON_SIZE,
@@ -528,9 +536,11 @@ TBuyArtifactWindow::TBuyArtifactWindow(i32 x2, i32 y2)
         "smalfont.fnt",
         font::PRIMARY, MARKET_RIGHT_HEADING_ID, font::CENTER_JUSTIFIED));
 
-    Widgets.push_back(new button(
+    button* const deal = new button(
         268, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_DEAL_ID,
-        "TPMrkB.def"));
+        "TPMrkB.def");
+    deal->SetBuys();
+    Widgets.push_back(deal);
     Widgets.push_back(new button(
         515, 451, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_TRADE_ID,
         "TPMrkBu5.def"));
@@ -743,9 +753,11 @@ TSellArtifactWindow::TSellArtifactWindow(i32 x2, i32 y2)
         "smalfont.fnt",
         font::PRIMARY, MARKET_RIGHT_HEADING_ID, font::CENTER_JUSTIFIED));
 
-    Widgets.push_back(new button(
+    button* const deal = new button(
         268, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_DEAL_ID,
-        "TPMrkB.def"));
+        "TPMrkB.def");
+    deal->SetBuys();
+    Widgets.push_back(deal);
     Widgets.push_back(new button(
         515, 471, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_TRADE_ID,
         "TPMrkBu5.def"));
@@ -1060,18 +1072,22 @@ TSellCreatureWindow::TSellCreatureWindow(i32 x2, i32 y2)
         "smalfont.fnt",
         font::PRIMARY, MARKET_RIGHT_HEADING_ID, font::CENTER_JUSTIFIED));
 
-    Widgets.push_back(new button(
+    button* const deal = new button(
         306, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_DEAL_ID,
-        "TPMrkB.def"));
+        "TPMrkB.def");
+    deal->SetBuys();
+    Widgets.push_back(deal);
     Widgets.push_back(new button(
         515, 451, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_TRADE_ID,
         "TPMrkBu5.def"));
     Widgets.push_back(new button(
         18, 521, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_TAB_GIVE_ID,
         "TPMrkBu1.def"));
-    Widgets.push_back(new button(
+    button* const maximum = new button(
         228, 520, DIALOG_BUTTON_WIDTH, TALL_BUTTON_HEIGHT, MARKET_MAX_ID,
-        "TPMrkBu6.def"));
+        "TPMrkBu6.def");
+    maximum->SetMaximum();
+    Widgets.push_back(maximum);
 
     Widgets.push_back(new textWidget(41, 230, 66, 20, NULL,
         "smalfont.fnt",
