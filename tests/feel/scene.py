@@ -9,6 +9,9 @@ the form "# name: value" at its top say what it needs:
                                each such line's settings
     # arguments: /s0 /i0       the program's switches (these by default)
     # allow: shot-name 12 why  so many pixels may differ, and why
+
+A line "# fixes: +2500 key Return" anywhere in it is a step that only a
+build with HOMM3_FIX_BUGS plays, where a fix changes what the game asks.
 """
 import hashlib
 import pathlib
@@ -21,13 +24,15 @@ HERE = pathlib.Path(__file__).resolve().parent
 # "scene/shot hash" of each of the port's pictures that equalled the
 # original's when "feel -- pictures --save-reference" ran. A second hash is
 # the picture of a build with HOMM3_FIX_BUGS where one of the fixes changes
-# it: the tavern's rumour is another one (SetCannedRumour).
+# it: the tavern's rumour is another one (SetCannedRumour), and the town cheat
+# works in every game and not in every second one.
 HASHES = HERE / "pictures.txt"
 
 
 class Scene:
-    def __init__(self, path):
+    def __init__(self, path, fixes=False):
         self.path = pathlib.Path(path)
+        self.fixes = fixes
         self.name = self.path.stem
         self.saves, self.settings, self.arguments, self.allowed = [], {}, ["/s0", "/i0"], {}
         self.variants = []
@@ -57,7 +62,12 @@ class Scene:
     def start(self, game, display, port, folder):
         saves = [saved_game(name, port, folder, games.Display if display else games.NoDisplay)
                  for name in self.saves]
-        return game.start(self.name, display, replay=self.path, settings=self.settings,
+        replay = self.path
+        if self.fixes:
+            replay = pathlib.Path(folder) / (self.name + "-fixes.replay")
+            replay.parent.mkdir(parents=True, exist_ok=True)
+            replay.write_text(re.sub(r"^# fixes: ", "", self.path.read_text(), flags=re.M))
+        return game.start(self.name, display, replay=replay, settings=self.settings,
                           saves=saves, arguments=self.arguments)
 
 
@@ -95,7 +105,7 @@ def check(port, saves, fixes=False):
     stored = {name: hashes[-1 if fixes else 0] for name, *hashes in lines}
     bad = 0
     for path in sorted((HERE / "scenes").glob("*.replay")):
-        scene = Scene(path)
+        scene = Scene(path, fixes)
         run = scene.start(port, None, port, saves)
         status = run.wait(900)
         if status:

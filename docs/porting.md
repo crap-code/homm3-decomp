@@ -1619,7 +1619,8 @@ compares the port's screenshots with the hashes in
 [pictures.txt](../tests/feel/pictures.txt), which
 `pictures --save-reference` writes for those that equalled the original's in
 every pixel. A second hash in a line is the picture of a build with
-`HOMM3_FIX_BUGS`, which tells another rumour in the tavern. The two pictures of
+`HOMM3_FIX_BUGS`, which tells another rumour in the tavern and in which the town cheat
+works in every game; a line `# fixes:` of a scene is a step for that build alone. The two pictures of
 the System Options are the port's: More Options stands below the check boxes,
 and the line under it is lower for that. Eight pictures of `tavern` and `towns` are
 the port's too: a building's outline appears at once and not with the next step of the
